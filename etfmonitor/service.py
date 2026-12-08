@@ -2,6 +2,8 @@
 import threading
 import time
 import uuid
+import math
+from . import __version__
 from datetime import datetime
 from .market import now_cn,session,quote_ready
 from .rules import DEFAULTS,analyze,nearby,resolve_episode
@@ -13,40 +15,71 @@ class Monitor:
         self.store,self.market,self.notifier=store,market,notifier
         self.lock=threading.RLock();self.stop=threading.Event();self.busy=False
         self.last_check=None;self.next_check=None;self.worker=None
+        self.sender_lock=threading.Lock();self.sender=None;self.scheduler_thread=None
+        self.reconciled_dates={}
         # A crashed in-flight send is ambiguous: never blindly repeat an external message.
         for e in store.pending_deliveries():
             if e['delivery'] in ('待发送','发送中'):store.delivery(e['id'],'结果未知','上次发送时运行中断，请核对微信，不自动重复发送')
-            else:self.deliver(e['id'],e['kind'],e['body'])
+
     def parameters(self):return {**DEFAULTS,**self.store.setting('parameters',{})}
     def state(self):
         rows=[{**w,'data':self.store.cache(w['code'])} for w in self.store.watches()]
-        return dict(version='0.1.0',watches=rows,events=self.store.events(),episodes=self.store.episodes(),
+        return dict(version=__version__,watches=rows,events=self.store.events(),episodes=self.store.episodes(),
                     candidates=CANDIDATES,enabled=self.store.setting('enabled',True),parameters=self.parameters(),
                     wechat_configured=self.notifier.configured(),busy=self.busy,last_check=self.last_check,
                     next_check=self.next_check,server_time=now_cn().isoformat(),phase=session(now_cn()))
     def add(self,code):
-        with self.lock:
-            quote=self.market.quote(code);self.store.add(code,quote['name'])
+        quote=self.market.quote(code)
+        with self.lock:self.store.add(code,quote['name'])
         self.launch_check()
         return quote
     def configure(self,data):
         with self.lock:
+            values={}
             if 'enabled' in data:
                 if type(data['enabled']) is not bool:raise ValueError('监控开关必须为布尔值。')
-                self.store.set_setting('enabled',data['enabled'])
+                values['enabled']=data['enabled']
             if 'parameters' in data:
                 p=data['parameters']
-                band=float(p.get('band_atr',0.5));days=int(p.get('confirm_days',3));interval=int(p.get('interval_seconds',300))
-                if not 0.1<=band<=2 or not 1<=days<=10 or interval not in (60,300,900):raise ValueError('参数超出可调整范围。')
-                self.store.set_setting('parameters',dict(band_atr=band,confirm_days=days,interval_seconds=interval))
+                if not isinstance(p,dict):raise ValueError('监控参数格式无效。')
+                merged={**self.parameters(),**p}
+                band=merged['band_atr'];days=merged['confirm_days'];interval=merged['interval_seconds']
+                if type(band) not in (int,float) or not math.isfinite(band) or not 0.1<=band<=2 or type(days) is not int or not 1<=days<=10 or type(interval) is not int or interval not in (60,300,900):
+                    raise ValueError('参数超出可调整范围。')
+                values['parameters']=dict(band_atr=band,confirm_days=days,interval_seconds=interval)
+            if data.get('token') and data.get('clear_token'):raise ValueError('不能同时保存和清除密钥。')
+            # Validate and protect credentials before committing any settings.
             if data.get('token'):self.notifier.save(data['token'])
             if data.get('clear_token'):self.notifier.clear()
+            self.store.set_settings(values)
+            self.next_check=None
+    def flush_notifications(self,clock=None):
+        # One sender; network requests never hold the application lock.
+        if not self.sender_lock.acquire(blocking=False):return
+        try:
+            for e in self.store.pending_deliveries():
+                if self.stop.is_set():break
+                if e['delivery']!='等待发送':continue
+                with self.lock:
+                    now=clock or now_cn()
+                    watch=next((w for w in self.store.watches() if w['code']==e['code']),None)
+                    if e['code'] and (not self.store.setting('enabled',True) or not watch or not watch['enabled']):
+                        self.store.delivery(e['id'],'已取消','监控已暂停或关注项已移除');continue
+                    try:age=(now-datetime.fromisoformat(e['created'])).total_seconds()
+                    except (ValueError,TypeError):age=float('inf')
+                    if age>900 or age < -60:
+                        self.store.delivery(e['id'],'已过期','未发送旧提醒；请查看原发生时间与当前监控状态');continue
+                    if not self.store.claim_delivery(e['id']):continue
+                self.deliver(e['id'],e['kind'],e['body']+'\n记录时间：'+e['created'])
+        finally:self.sender_lock.release()
+    def notification_loop(self):
+        while not self.stop.is_set():
+            self.flush_notifications()
+            self.stop.wait(.5)
     def notify_event(self,code,kind,body,key,push=True):
         id=self.store.event(code,kind,now_cn().isoformat(),body,key,'等待发送' if push else '仅记录')
-        if id and push:self.deliver(id,kind,body)
         return id
     def deliver(self,id,kind,body):
-        self.store.delivery(id,'发送中')
         try:status,detail=self.notifier.send('ETF观察 · '+kind,body)
         except Exception:status,detail='发送失败','通知模块失败，请检查本机设置'
         self.store.delivery(id,status,detail)
@@ -59,7 +92,7 @@ class Monitor:
             return next(e for e in self.store.events() if e['id']==id)
     def launch_check(self):
         with self.lock:
-            if self.busy:return False
+            if self.busy or self.stop.is_set():return False
             self.busy=True
         self.worker=threading.Thread(target=self.check,args=(True,),daemon=True);self.worker.start();return True
     def check(self,claimed=False,clock=None):
@@ -69,13 +102,14 @@ class Monitor:
         now=clock or now_cn()
         try:
             for watch in self.store.watches():
+                if self.stop.is_set():break
                 if not watch['enabled']:continue
                 code=watch['code'];old=self.store.cache(code)
                 try:
                     q=self.market.quote(code)
                     # Reuse history within the same date; closing must obtain complete bars.
                     cached=old.get('bars',[])
-                    if old.get('history_date')==now.date().isoformat() and session(now)!='closing' and cached:
+                    if old.get('history_date')==now.date().isoformat() and session(now)=='intraday' and cached and cached[-1]['date']==q['date']:
                         bars=cached
                     else:bars=self.market.history(code)
                     now=clock or now_cn()
@@ -88,7 +122,12 @@ class Monitor:
                     ready,reason=quote_ready(q,now)
                     phase=session(now)
                     complete=prior
-                    if ready and phase=='closing':
+                    stamp=datetime.fromisoformat(q['timestamp'])
+                    finished=ready and now.hour*60+now.minute>=910 and stamp.hour*60+stamp.minute>=900
+                    if q['date']<now.date().isoformat():
+                        # Historical final bars outrank an old intraday quote snapshot.
+                        complete=bars
+                    elif finished:
                         complete=prior+[dict(date=q['date'],open=q['open'],close=q['price'],high=q['high'],low=q['low'],volume=q['volume'])]
                     # UI can change/remove a watch while network I/O is in flight.
                     # Re-read and compute under the same lock as configuration edits.
@@ -98,24 +137,25 @@ class Monitor:
                         analysis=analyze(prior,self.parameters(),current['mode'])
                         data=dict(quote=q,bars=bars,analysis=analysis,history_date=now.date().isoformat(),checked=now.isoformat(),
                                   health='正常' if ready else '等待行情',message=reason,signal='非监控时段' if phase=='closed' else '条件未触发')
-                        if ready and phase!='closed' and current['enabled'] and self.store.setting('enabled',True):
-                            self.evaluate(current,data,complete,phase,now)
+                        if current['enabled'] and self.store.setting('enabled',True) and not self.stop.is_set():
+                            self.evaluate(current,data,complete,phase,now,allow_new=ready and phase!='closed')
                         elif not self.store.setting('enabled',True) or not current['enabled']:data['signal']='监控已暂停'
-                        if not ready:data['signal']='本次未判断'
+                        if not ready and data['signal'] not in ('确认','失效','到期','基准变化'):data['signal']='无当日行情；仅核对历史观察'
                         self.store.put_cache(code,data)
+                        if finished:self.reconciled_dates[code]=now.date().isoformat()
                 except Exception as exc:
                     now=clock or now_cn()
                     error=str(exc) if isinstance(exc,ValueError) else '行情服务暂不可用，请稍后重试（'+type(exc).__name__+'）'
                     with self.lock:
                         current=next((w for w in self.store.watches() if w['code']==code),None)
-                        if not current or not current['enabled']:continue
+                        if not current or not current['enabled'] or self.stop.is_set():continue
                         self.store.put_cache(code,{**old,'health':'数据异常','message':error,'checked':now.isoformat(),'signal':'本次未判断'})
                         self.notify_event(code,'数据异常',watch['name']+' '+code+'\n'+error,'error:'+code+':'+now.date().isoformat(),push=self.store.setting('enabled',True))
             self.last_check=now.isoformat()
         finally:
             self.busy=False;self.next_check=time.time()+self.parameters()['interval_seconds']
         return True
-    def evaluate(self,watch,data,complete,phase,now):
+    def evaluate(self,watch,data,complete,phase,now,allow_new=True):
         code=watch['code'];q=data['quote'];today=q['date'];all_events=self.store.episodes(code)
         active=[e for e in all_events if e['status']=='观察中']
         for e in active:
@@ -125,27 +165,25 @@ class Monitor:
                 body=f"{watch['name']} {code}\n{status} · {date}\n{reason}\n支撑 {e['payload']['value']:.3f}；来源 {'、'.join(e['payload']['labels'])}"
                 push=status in ('确认','失效','基准变化')
                 event_id=self.store.close_observation(e['id'],status,now.isoformat(),body,push)
-                if event_id and push:self.deliver(event_id,status,body)
                 data['signal']=status
             else:data['signal']='等待收盘企稳确认'
         active=[e for e in self.store.episodes(code) if e['status']=='观察中']
         # One active observation per symbol: prevents nearby overlapping supports spamming.
-        if active:return
-        if any(e['date']==today for e in all_events):return
         last=next(iter(all_events),None)
         if last and abs(q['price']-last['payload']['value'])>last['payload']['width']*1.5:
             self.store.set_setting('rearmed:'+code,True)
+        if active or not allow_new:return
+        if any(e['date']==today for e in all_events):return
         support=nearby(data['analysis'],q['price'])
         if not support:return
         # Continuing to sit in the same support zone does not create another daily event.
         if last and abs(q['price']-last['payload']['value'])<=last['payload']['width'] and not self.store.setting('rearmed:'+code,False):
             return
-        payload={**support,'date':today,'price':q['price'],'confirm_days':self.parameters()['confirm_days'],'rule_version':'0.1.0'}
+        payload={**support,'date':today,'price':q['price'],'confirm_days':self.parameters()['confirm_days'],'rule_version':__version__}
         body=f"{watch['name']} {code}\n接近支撑，尚未确认企稳\n现价 {q['price']:.3f}；支撑 {support['value']:.3f} ± {support['width']:.3f}\n依据：{'、'.join(support['labels'])}\n行情时间：{q['timestamp']}\n来源：{q['source']}"
         id,event_id=self.store.open_observation(code,today,payload,now.isoformat(),body)
         self.store.set_setting('rearmed:'+code,False)
         data['signal']='接近支撑'
-        self.deliver(event_id,'接近支撑',body)
         if phase=='closing':
             result=resolve_episode(payload,complete,payload['confirm_days'])
             if result:
@@ -153,13 +191,23 @@ class Monitor:
                 body=f"{watch['name']} {code}\n{reason}\n收盘 {q['price']:.3f}；支撑 {support['value']:.3f}"
                 push=status in ('确认','失效')
                 event_id=self.store.close_observation(id,status,now.isoformat(),body,push)
-                if event_id and push:self.deliver(event_id,status,body)
     def scheduler(self):
         while not self.stop.is_set():
-            if self.store.setting('enabled',True) and session(now_cn())!='closed' and not self.busy and (self.next_check is None or time.time()>=self.next_check):
+            now=now_cn()
+            catchup=now.hour*60+now.minute>=910 and any(e['status']=='观察中' and self.reconciled_dates.get(e['code'])!=now.date().isoformat() for e in self.store.episodes())
+            if self.store.setting('enabled',True) and (session(now)!='closed' or catchup) and not self.busy and (self.next_check is None or time.time()>=self.next_check):
                 self.launch_check()
             self.stop.wait(5)
-    def start(self):threading.Thread(target=self.scheduler,daemon=True).start()
+    def start(self):
+        self.sender=threading.Thread(target=self.notification_loop,daemon=True);self.sender.start()
+        self.scheduler_thread=threading.Thread(target=self.scheduler,daemon=True);self.scheduler_thread.start()
+        # Startup also reconciles observations if the computer missed the close.
+        self.launch_check()
+    def close(self):
+        self.stop.set()
+        for thread in (self.worker,self.sender,self.scheduler_thread):
+            if thread and thread is not threading.current_thread():thread.join(26)
+
     def demo(self):
         # Isolated deterministic fixtures: no database writes, live quotes or messages.
         ep=dict(date='2026-11-03',value=1.0,width=.02,basis_date='2026-11-02',basis_close=1.03)

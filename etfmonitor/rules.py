@@ -97,6 +97,10 @@ def nearby(analysis, price):
 def resolve_episode(episode,bars,max_days=3):
     """Evaluate completed daily bars after entry, retaining the first terminal state."""
     basis=next((b for b in bars if b['date']==episode['basis_date']),None)
+    if basis is None:
+        raise ValueError('缺少原预警的历史基准日，暂停核对，等待完整历史数据。')
+    if bars[-1]['date'] >= episode['date'] and not any(b['date']==episode['date'] for b in bars):
+        raise ValueError('缺少预警当日日线，暂停核对，避免漏判失效或到期。')
     if basis and abs(basis['close']-episode['basis_close']) > 0.002:
         return '基准变化',episode['date'],'历史复权基准发生变化，原事件停止判断'
     elapsed=0

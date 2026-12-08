@@ -75,23 +75,27 @@ class ServiceTest(unittest.TestCase):
         now=datetime(2026,11,3,10,tzinfo=CN)
         self.monitor.evaluate(watch,d,base,'intraday',now)
         self.monitor.evaluate(watch,d,base,'intraday',now)
+        self.monitor.flush_notifications(clock=now)
         restored=Monitor(Store(self.temp.name),FakeMarket(),self.push)
+        restored.flush_notifications(clock=now)
         restored.evaluate(watch,d,base,'intraday',now)
         self.assertEqual(len(self.store.episodes()),1);self.assertEqual(len(self.push.sent),1)
         self.assertEqual(self.store.events()[0]['delivery'],'平台已接收')
     def test_existing_event_uses_frozen_parameters(self):
         watch=self.store.watches()[0];d=self.support_data();base=[dict(date='2026-11-02',close=1.03,high=1.05)]
         self.monitor.evaluate(watch,d,base,'intraday',datetime(2026,11,3,10,tzinfo=CN))
+        self.monitor.flush_notifications(clock=datetime(2026,11,3,10,tzinfo=CN))
         self.monitor.configure({'parameters':{'band_atr':1.5,'confirm_days':1,'interval_seconds':60}})
         ep=self.store.episodes()[0]['payload'];self.assertEqual(ep['width'],.02);self.assertEqual(ep['confirm_days'],3)
         completed=base+[dict(date='2026-11-03',close=1.01,high=1.02),dict(date='2026-11-04',close=1.04,high=1.05)]
         self.monitor.evaluate(watch,self.support_data('2026-11-04',1.04),completed,'closing',datetime(2026,11,4,16,tzinfo=CN))
         self.assertEqual(self.store.episodes()[0]['status'],'确认')
+        self.monitor.flush_notifications(clock=datetime(2026,11,4,16,tzinfo=CN))
         self.assertEqual(len(self.push.sent),2)
     def test_failed_market_does_not_claim_condition_not_met(self):
         self.monitor.check(clock=datetime(2026,12,8,10,tzinfo=CN))
         c=self.store.cache('159516');self.assertEqual(c['health'],'数据异常');self.assertEqual(c['signal'],'本次未判断')
-        self.monitor.check(clock=datetime(2026,12,8,10,5,tzinfo=CN));self.assertEqual(len(self.push.sent),1)
+        self.monitor.check(clock=datetime(2026,12,8,10,5,tzinfo=CN));self.monitor.flush_notifications();self.assertEqual(len(self.push.sent),1)
     def test_crashed_notification_is_marked_unknown_not_resent(self):
         id=self.store.event('159516','预警','now','body','key')
         Monitor(self.store,FakeMarket(),self.push)
@@ -105,16 +109,17 @@ class ServiceTest(unittest.TestCase):
         self.store.remove('159516');self.assertEqual(Store(self.temp.name).watches(),[])
     def test_pending_event_survives_crash_before_send(self):
         payload={**self.support_data()['analysis']['supports'][0], 'labels':['测试平台'], 'basis_date':'2026-11-02','basis_close':1.03,'date':'2026-11-03','confirm_days':3}
-        episode,event=self.store.open_observation('159516','2026-11-03',payload,'now','prewarning')
-        self.assertEqual(self.store.events()[0]['delivery'],'等待发送')
-        # A new instance sees both the observation and its durable outbox entry.
-        Monitor(Store(self.temp.name),FakeMarket(),self.push)
+        now=datetime(2026,11,3,10,tzinfo=CN)
+        episode,event=self.store.open_observation('159516','2026-11-03',payload,now.isoformat(),'prewarning')
+        restored=Monitor(Store(self.temp.name),FakeMarket(),self.push)
+        self.assertEqual(self.push.sent,[]) # Construction must never send.
+        restored.flush_notifications(clock=now)
         self.assertEqual(len(self.push.sent),1)
-        self.store.close_observation(episode,'确认','later','confirmed',True)
-        Monitor(Store(self.temp.name),FakeMarket(),self.push)
+        self.store.close_observation(episode,'确认',now.isoformat(),'confirmed',True)
+        restored=Monitor(Store(self.temp.name),FakeMarket(),self.push)
+        restored.flush_notifications(clock=now)
         self.assertEqual(len(self.push.sent),2)
-        self.assertEqual(self.store.episodes()[0]['status'],'确认')
-        Monitor(Store(self.temp.name),FakeMarket(),self.push)
+        restored.flush_notifications(clock=now)
         self.assertEqual(len(self.push.sent),2)
     def test_pause_or_remove_during_failed_request_does_not_notify(self):
         for remove in (False,True):

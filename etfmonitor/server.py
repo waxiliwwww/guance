@@ -3,6 +3,7 @@ import argparse
 import json
 import secrets
 import threading
+import os
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -10,6 +11,8 @@ from .market import TencentMarket
 from .notify import PushPlus
 from .service import Monitor
 from .storage import Store
+from .instance import InstanceLock
+from . import __version__
 
 ROOT=Path(__file__).resolve().parent.parent
 
@@ -29,7 +32,7 @@ def make_server(monitor,port=18765):
         def do_GET(self):
             if not self.host_allowed():return self.reply({'error':'仅允许本机访问'},403)
             path=urlparse(self.path).path
-            if path=='/api/state':return self.reply({**monitor.state(),'csrf':token})
+            if path=='/api/state':return self.reply({**monitor.state(),'csrf':token,'app_id':'local.etf.observer', 'source_root':str(ROOT),'data_dir':str(monitor.store.directory.resolve()),'pid':os.getpid()})
             if path=='/api/demo':return self.reply(monitor.demo())
             files={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
             if path in files:
@@ -70,11 +73,17 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=18765)
     parser.add_argument('--data-dir',type=Path,default=ROOT/'data')
     args=parser.parse_args()
-    store=Store(args.data_dir);monitor=Monitor(store,TencentMarket(),PushPlus(args.data_dir))
-    server=make_server(monitor,args.port);monitor.start()
-    print(f'ETF 观察 0.1.0 http://127.0.0.1:{server.server_port}',flush=True)
-    try:server.serve_forever()
-    except KeyboardInterrupt:pass
-    finally:monitor.stop.set();server.server_close()
+    ownership=InstanceLock(args.data_dir)
+    monitor=server=None
+    try:
+        store=Store(args.data_dir);monitor=Monitor(store,TencentMarket(),PushPlus(args.data_dir))
+        server=make_server(monitor,args.port);monitor.start()
+        print(f'ETF 观察 {__version__} http://127.0.0.1:{server.server_port}',flush=True)
+        try:server.serve_forever()
+        except KeyboardInterrupt:pass
+    finally:
+        if monitor:monitor.close()
+        if server:server.server_close()
+        ownership.close()
 
 if __name__=='__main__':main()

@@ -1,10 +1,18 @@
 """Market boundary: normalize provider data before exposing it to rules."""
 import json
 import re
+import math
 from datetime import datetime, timezone, timedelta
 from urllib.request import Request, urlopen
 
 CN = timezone(timedelta(hours=8))
+
+def validate_prices(row, close='close'):
+    values=[row[k] for k in ('open',close,'high','low')]
+    if any(not math.isfinite(v) or v<=0 for v in values) or not math.isfinite(row['volume']) or row['volume']<0:
+        raise ValueError('行情包含无效价格或成交量，暂停判断。')
+    if row['low']>min(row['open'],row[close]) or row['high']<max(row['open'],row[close]):
+        raise ValueError('行情高低价不一致，暂停判断。')
 
 def now_cn():
     return datetime.now(CN)
@@ -39,6 +47,8 @@ class TencentMarket:
                  source=self.name)
         if min(q[k] for k in ('price', 'previous', 'open', 'high', 'low')) <= 0:
             raise ValueError('行情价格缺失或尚未开盘，暂停信号判断。')
+        validate_prices(q,'price')
+        if not math.isfinite(q['previous']):raise ValueError('昨收价无效。')
         return q
 
     def history(self, code):
@@ -58,6 +68,8 @@ class TencentMarket:
                        high=float(row[3]), low=float(row[4]), volume=float(row[5]),price_basis=field)
             if min(bar[k] for k in ('open', 'close', 'high', 'low')) <= 0:
                 raise ValueError('历史数据包含无效价格。')
+            datetime.strptime(bar['date'],'%Y-%m-%d')
+            validate_prices(bar)
             bars.append(bar)
         if bars != sorted(bars, key=lambda b: b['date']) or len({b['date'] for b in bars}) != len(bars):
             raise ValueError('历史行情日期异常。')
@@ -75,6 +87,8 @@ def session(now):
 
 def quote_ready(q, now):
     stamp = datetime.fromisoformat(q['timestamp'])
+    if (now-stamp).total_seconds() < -60:
+        return False, '行情时间超前，暂停判断，请检查本机时钟或数据源'
     if stamp.date() != now.date():
         return False, '等待当日行情（可能为休市日）；不使用旧价格触发提醒'
     phase = session(now)

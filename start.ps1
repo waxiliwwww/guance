@@ -1,28 +1,43 @@
 param([switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
-$appRoot = $PSScriptRoot
+$appRoot = [IO.Path]::GetFullPath($PSScriptRoot)
 $appUrl = 'http://127.0.0.1:18765'
+function Test-Identity($state) {
+    return ($state.app_id -eq 'local.etf.observer' -and $state.source_root -eq $appRoot -and $state.data_dir -eq (Join-Path $appRoot 'data') -and $state.version -eq '0.1.1')
+}
 try {
-    $existing = Invoke-RestMethod "$appUrl/api/state" -TimeoutSec 2
-    if ($existing.version -eq '0.1.0' -and $null -ne $existing.candidates) {
+    $existing = $null
+    try { $existing = Invoke-RestMethod "$appUrl/api/state" -TimeoutSec 2 } catch {}
+    if ($null -ne $existing) {
+        if (-not (Test-Identity $existing)) { throw 'Port 18765 belongs to another service or another version. Close the previous ETF Observer from its Settings page, then try again.' }
         if (-not $NoBrowser) { Start-Process $appUrl }
         exit 0
     }
-    throw 'Port 18765 is used by another application.'
+    $pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
+    if (-not $pythonCommand) { throw 'Python 3.10+ is required. Please install Python with PATH enabled, then click again.' }
+    $pythonExe = $pythonCommand.Source
+    & $pythonExe -c 'import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)'
+    if ($LASTEXITCODE -ne 0) { throw 'Python 3.10+ is required.' }
+    $logDir = Join-Path $appRoot 'data'
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+    $launchId = [Guid]::NewGuid().ToString('N')
+    $errorLog = Join-Path $logDir "startup-$launchId.log"
+    $child = Start-Process -FilePath $pythonExe -ArgumentList @('-m','etfmonitor.server') -WorkingDirectory $appRoot -WindowStyle Hidden -RedirectStandardError $errorLog -PassThru
+    for ($attempt=0; $attempt -lt 40; $attempt++) {
+        Start-Sleep -Milliseconds 500
+        $ready = $null
+        try { $ready = Invoke-RestMethod "$appUrl/api/state" -TimeoutSec 1 } catch {}
+        if ($null -ne $ready) {
+            if (-not (Test-Identity $ready)) { throw 'Port 18765 is occupied by another service. ETF Observer did not take it over.' }
+            if (-not $NoBrowser) { Start-Process $appUrl }
+            exit 0
+        }
+        if ($child.HasExited) { break }
+    }
+    throw "Startup did not finish. Diagnostic log: $errorLog"
 } catch {
-    if ($_.Exception.Message -like '*another application*') { throw }
+    if ($NoBrowser) { Write-Error $_.Exception.Message; exit 1 }
+    Add-Type -AssemblyName PresentationFramework
+    [System.Windows.MessageBox]::Show($_.Exception.Message, 'ETF Observer - startup failed', 'OK', 'Error') | Out-Null
+    exit 1
 }
-$pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
-if (-not $pythonCommand) { throw 'Python 3.10+ is required. Install Python and enable PATH, then retry.' }
-$pythonExe = $pythonCommand.Source
-$pythonw = Join-Path (Split-Path $pythonExe) 'pythonw.exe'
-if (Test-Path -LiteralPath $pythonw) { $pythonExe = $pythonw }
-Start-Process -FilePath $pythonExe -ArgumentList @('-m','etfmonitor.server') -WorkingDirectory $appRoot -WindowStyle Hidden
-for ($attempt=0; $attempt -lt 30; $attempt++) {
-    Start-Sleep -Milliseconds 500
-    try {
-        $ready = Invoke-RestMethod "$appUrl/api/state" -TimeoutSec 1
-        if ($ready.version -eq '0.1.0') { if (-not $NoBrowser) { Start-Process $appUrl }; exit 0 }
-    } catch {}
-}
-throw 'Startup failed. Run: python -m etfmonitor.server from this directory to see the error.'

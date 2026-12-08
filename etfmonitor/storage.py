@@ -31,8 +31,10 @@ class Store:
             row=db.execute('SELECT value FROM settings WHERE key=?',(key,)).fetchone()
             return json.loads(row[0]) if row else default
     def set_setting(self,key,value):
+        self.set_settings({key:value})
+    def set_settings(self,values):
         with self.connect() as db:
-            db.execute('INSERT OR REPLACE INTO settings VALUES (?,?)',(key,json.dumps(value,ensure_ascii=False)))
+            db.executemany('INSERT OR REPLACE INTO settings VALUES (?,?)',[(key,json.dumps(value,ensure_ascii=False,allow_nan=False)) for key,value in values.items()])
     def watches(self):
         with self.connect() as db:return [dict(r) for r in db.execute('SELECT * FROM watch ORDER BY rowid')]
     def add(self,code,name):
@@ -84,6 +86,9 @@ class Store:
             return cur.lastrowid if cur.rowcount else None
     def delivery(self,id,status,detail=''):
         with self.connect() as db:db.execute('UPDATE events SET delivery=?,detail=? WHERE id=?',(status,detail,id))
+    def claim_delivery(self,id):
+        with self.connect() as db:
+            return db.execute("UPDATE events SET delivery='发送中' WHERE id=? AND delivery='等待发送'",(id,)).rowcount==1
     def events(self):
         with self.connect() as db:return [dict(r) for r in db.execute('SELECT * FROM events ORDER BY id DESC LIMIT 200')]
     def pending_deliveries(self):

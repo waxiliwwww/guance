@@ -27,10 +27,13 @@ class PushPlus:
         return protect(self.path.read_bytes(),True).decode()
     def configured(self):return bool(os.environ.get('ETF_PUSHPLUS_TOKEN') or self.path.exists())
     def save(self,token):
-        if not token or len(token)>256 or any(c.isspace() for c in token):raise ValueError('请输入有效 token，不包含空格。')
+        if os.environ.get('ETF_PUSHPLUS_TOKEN'):raise ValueError('当前使用环境变量密钥，请先移除 ETF_PUSHPLUS_TOKEN 再在页面保存。')
+        if not isinstance(token,str) or not token or len(token)>256 or any(c.isspace() for c in token):raise ValueError('请输入有效 token，不包含空格。')
         encrypted=protect(token.encode())
         temporary=self.path.with_suffix('.tmp');temporary.write_bytes(encrypted);temporary.replace(self.path)
-    def clear(self):self.path.unlink(missing_ok=True)
+    def clear(self):
+        if os.environ.get('ETF_PUSHPLUS_TOKEN'):raise ValueError('当前使用环境变量密钥，页面无法清除；请先移除 ETF_PUSHPLUS_TOKEN。')
+        self.path.unlink(missing_ok=True)
     def send(self,title,content):
         token=self.token()
         if not token:return '未配置','请先在微信设置中保存 PushPlus token'
