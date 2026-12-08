@@ -1,0 +1,80 @@
+"""Loopback-only HTTP adapter. No dependencies or remote scripts in the UI."""
+import argparse
+import json
+import secrets
+import threading
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+from .market import TencentMarket
+from .notify import PushPlus
+from .service import Monitor
+from .storage import Store
+
+ROOT=Path(__file__).resolve().parent.parent
+
+def make_server(monitor,port=18765):
+    token=secrets.token_urlsafe(32)
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self,*args):pass
+        def reply(self,value,status=200,ctype='application/json; charset=utf-8'):
+            raw=value if isinstance(value,bytes) else json.dumps(value,ensure_ascii=False).encode()
+            self.send_response(status)
+            self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(raw)))
+            self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
+            self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.end_headers();self.wfile.write(raw)
+        def host_allowed(self):
+            return self.headers.get('Host') in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}')
+        def do_GET(self):
+            if not self.host_allowed():return self.reply({'error':'仅允许本机访问'},403)
+            path=urlparse(self.path).path
+            if path=='/api/state':return self.reply({**monitor.state(),'csrf':token})
+            if path=='/api/demo':return self.reply(monitor.demo())
+            files={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
+            if path in files:
+                file,kind=files[path];return self.reply((ROOT/'web'/file).read_bytes(),ctype=kind)
+            self.reply({'error':'未找到'},404)
+        def do_POST(self):
+            if not self.host_allowed() or self.headers.get('X-App-Token')!=token:
+                return self.reply({'error':'本机会话已变化，请刷新页面'},403)
+            origin=self.headers.get('Origin')
+            if origin and origin not in (f'http://127.0.0.1:{self.server.server_port}',f'http://localhost:{self.server.server_port}'):
+                return self.reply({'error':'不允许跨站操作'},403)
+            try:
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=16384:raise ValueError('请求大小无效')
+                data=json.loads(self.rfile.read(size))
+                if not isinstance(data,dict):raise ValueError('请求格式错误')
+                path=urlparse(self.path).path
+                if path=='/api/watch/add':result=monitor.add(str(data.get('code','')).strip())
+                elif path=='/api/watch/update':
+                    if data.get('mode') not in ('both','range','pullback') or type(data.get('enabled')) is not bool:raise ValueError('监控设置无效')
+                    with monitor.lock:monitor.store.update_watch(str(data['code']),data['enabled'],data['mode'])
+                    result={'ok':True}
+                elif path=='/api/watch/remove':
+                    with monitor.lock:monitor.store.remove(str(data['code']))
+                    result={'ok':True}
+                elif path=='/api/settings':monitor.configure(data);result={'ok':True}
+                elif path=='/api/check':result={'started':monitor.launch_check()}
+                elif path=='/api/notify/test':result=monitor.test_notification()
+                elif path=='/api/shutdown':
+                    monitor.stop.set();threading.Thread(target=self.server.shutdown,daemon=True).start();result={'ok':True}
+                else:return self.reply({'error':'未找到操作'},404)
+                self.reply(result)
+            except (ValueError,KeyError,TypeError) as exc:self.reply({'error':str(exc)},400)
+            except Exception:self.reply({'error':'操作未完成，请重试；行情连接可能暂不可用。'},500)
+    return ThreadingHTTPServer(('127.0.0.1',port),Handler)
+
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=18765)
+    parser.add_argument('--data-dir',type=Path,default=ROOT/'data')
+    args=parser.parse_args()
+    store=Store(args.data_dir);monitor=Monitor(store,TencentMarket(),PushPlus(args.data_dir))
+    server=make_server(monitor,args.port);monitor.start()
+    print(f'ETF 观察 0.1.0 http://127.0.0.1:{server.server_port}',flush=True)
+    try:server.serve_forever()
+    except KeyboardInterrupt:pass
+    finally:monitor.stop.set();server.server_close()
+
+if __name__=='__main__':main()

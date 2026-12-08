@@ -1,0 +1,90 @@
+"""SQLite persistence. Secrets are not stored in this database or returned by APIs."""
+import json
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+class Store:
+    def __init__(self, directory):
+        self.directory=Path(directory); self.directory.mkdir(parents=True,exist_ok=True)
+        self.path=self.directory/'monitor.sqlite3'
+        with self.connect() as db:
+            db.executescript('''
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS watch(code TEXT PRIMARY KEY,name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,mode TEXT NOT NULL DEFAULT 'both');
+            CREATE TABLE IF NOT EXISTS cache(code TEXT PRIMARY KEY,value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS episodes(id INTEGER PRIMARY KEY,code TEXT NOT NULL,date TEXT NOT NULL,status TEXT NOT NULL,payload TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,code TEXT,kind TEXT NOT NULL,created TEXT NOT NULL,body TEXT NOT NULL,delivery TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '',unique_key TEXT UNIQUE);
+            ''')
+    @contextmanager
+    def connect(self):
+        db=sqlite3.connect(self.path,timeout=15);db.row_factory=sqlite3.Row
+        try:
+            yield db;db.commit()
+        except Exception:
+            db.rollback();raise
+        finally:
+            db.close()
+    def setting(self,key,default=None):
+        with self.connect() as db:
+            row=db.execute('SELECT value FROM settings WHERE key=?',(key,)).fetchone()
+            return json.loads(row[0]) if row else default
+    def set_setting(self,key,value):
+        with self.connect() as db:
+            db.execute('INSERT OR REPLACE INTO settings VALUES (?,?)',(key,json.dumps(value,ensure_ascii=False)))
+    def watches(self):
+        with self.connect() as db:return [dict(r) for r in db.execute('SELECT * FROM watch ORDER BY rowid')]
+    def add(self,code,name):
+        with self.connect() as db:
+            if db.execute('SELECT COUNT(*) FROM watch').fetchone()[0]>=30:raise ValueError('首版最多监控 30 只 ETF。')
+            db.execute('INSERT OR IGNORE INTO watch(code,name) VALUES (?,?)',(code,name))
+    def update_watch(self,code,enabled,mode):
+        with self.connect() as db:
+            db.execute('UPDATE watch SET enabled=?,mode=? WHERE code=?',(int(enabled),mode,code))
+    def remove(self,code):
+        with self.connect() as db:
+            db.execute('DELETE FROM watch WHERE code=?',(code,))
+            db.execute("UPDATE episodes SET status='已移除' WHERE code=? AND status='观察中'",(code,))
+    def put_cache(self,code,value):
+        with self.connect() as db:db.execute('INSERT OR REPLACE INTO cache VALUES (?,?)',(code,json.dumps(value,ensure_ascii=False)))
+    def cache(self,code):
+        with self.connect() as db:
+            row=db.execute('SELECT value FROM cache WHERE code=?',(code,)).fetchone()
+            return json.loads(row[0]) if row else {}
+    def episodes(self,code=None):
+        with self.connect() as db:
+            rows=db.execute('SELECT * FROM episodes'+(' WHERE code=?' if code else '')+' ORDER BY id DESC', (code,) if code else ())
+            return [{**dict(r),'payload':json.loads(r['payload'])} for r in rows]
+    def create_episode(self,code,date,payload):
+        with self.connect() as db:
+            cursor=db.execute("INSERT INTO episodes(code,date,status,payload) VALUES (?,?,'观察中',?)",(code,date,json.dumps(payload,ensure_ascii=False)))
+            return cursor.lastrowid
+    def open_observation(self,code,date,payload,created,body):
+        """Observation and its outbox record either both commit, or neither does."""
+        with self.connect() as db:
+            cur=db.execute("INSERT INTO episodes(code,date,status,payload) VALUES (?,?,'观察中',?)",(code,date,json.dumps(payload,ensure_ascii=False)))
+            episode_id=cur.lastrowid
+            event=db.execute('INSERT INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)',
+                             (code,'接近支撑',created,body,'等待发送',f'episode:{episode_id}:预警'))
+            return episode_id,event.lastrowid
+    def close_observation(self,id,status,created,body,push):
+        with self.connect() as db:
+            row=db.execute('SELECT code,status FROM episodes WHERE id=?',(id,)).fetchone()
+            if not row or row['status']!='观察中':return None
+            db.execute('UPDATE episodes SET status=? WHERE id=?',(status,id))
+            event=db.execute('INSERT INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)',
+                             (row['code'],status,created,body,'等待发送' if push else '仅记录',f'episode:{id}:{status}'))
+            return event.lastrowid
+    def finish(self,id,status):
+        with self.connect() as db:db.execute('UPDATE episodes SET status=? WHERE id=?',(status,id))
+    def event(self,code,kind,created,body,key,delivery='待发送'):
+        with self.connect() as db:
+            cur=db.execute('INSERT OR IGNORE INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)',(code,kind,created,body,delivery,key))
+            return cur.lastrowid if cur.rowcount else None
+    def delivery(self,id,status,detail=''):
+        with self.connect() as db:db.execute('UPDATE events SET delivery=?,detail=? WHERE id=?',(status,detail,id))
+    def events(self):
+        with self.connect() as db:return [dict(r) for r in db.execute('SELECT * FROM events ORDER BY id DESC LIMIT 200')]
+    def pending_deliveries(self):
+        with self.connect() as db:return [dict(r) for r in db.execute("SELECT * FROM events WHERE delivery IN ('等待发送','发送中','待发送') ORDER BY id")]

@@ -1,0 +1,85 @@
+"""Market boundary: normalize provider data before exposing it to rules."""
+import json
+import re
+from datetime import datetime, timezone, timedelta
+from urllib.request import Request, urlopen
+
+CN = timezone(timedelta(hours=8))
+
+def now_cn():
+    return datetime.now(CN)
+
+def symbol_for(code):
+    if not re.fullmatch(r'(?:1[56]\d{4}|5\d{5})', code):
+        raise ValueError('请输入沪深场内 ETF 的 6 位代码，例如 159516。')
+    return ('sh' if code.startswith('5') else 'sz') + code
+
+def get_text(url, encoding='utf-8'):
+    request = Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Referer': 'https://gu.qq.com/'})
+    with urlopen(request, timeout=12) as response:
+        raw = response.read(4_000_000)
+    return raw.decode(encoding)
+
+class TencentMarket:
+    name = '腾讯公开行情'
+
+    def quote(self, code):
+        symbol = symbol_for(code)
+        text = get_text('https://qt.gtimg.cn/q=' + symbol, 'gbk')
+        match = re.search(r'="([^"]+)"', text)
+        fields = match.group(1).split('~') if match else []
+        if len(fields) < 35 or fields[2] != code:
+            raise ValueError('行情接口未返回该代码，请核对是否为场内 ETF。')
+        if 'ETF' not in fields[1].upper():
+            raise ValueError('首版仅支持名称中含 ETF 的场内基金。')
+        stamp = datetime.strptime(fields[30], '%Y%m%d%H%M%S').replace(tzinfo=CN)
+        q = dict(code=code, name=fields[1], price=float(fields[3]), previous=float(fields[4]),
+                 open=float(fields[5]), high=float(fields[33]), low=float(fields[34]),
+                 volume=float(fields[6]), timestamp=stamp.isoformat(), date=stamp.date().isoformat(),
+                 source=self.name)
+        if min(q[k] for k in ('price', 'previous', 'open', 'high', 'low')) <= 0:
+            raise ValueError('行情价格缺失或尚未开盘，暂停信号判断。')
+        return q
+
+    def history(self, code):
+        symbol = symbol_for(code)
+        url = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=' + symbol + ',day,,,320,qfq'
+        payload = json.loads(get_text(url))
+        data = payload.get('data', {}).get(symbol, {})
+        # Tencent can return day for a qfq request (also handled by AKShare's
+        # stock_hist_tx). Preserve that distinction instead of claiming qfqday.
+        field = 'qfqday' if data.get('qfqday') else 'day'
+        rows = data.get(field)
+        if not rows:
+            raise ValueError('前复权历史行情不可用，暂不判断形态。')
+        bars = []
+        for row in rows:
+            bar = dict(date=row[0], open=float(row[1]), close=float(row[2]),
+                       high=float(row[3]), low=float(row[4]), volume=float(row[5]),price_basis=field)
+            if min(bar[k] for k in ('open', 'close', 'high', 'low')) <= 0:
+                raise ValueError('历史数据包含无效价格。')
+            bars.append(bar)
+        if bars != sorted(bars, key=lambda b: b['date']) or len({b['date'] for b in bars}) != len(bars):
+            raise ValueError('历史行情日期异常。')
+        return bars
+
+def session(now):
+    if now.weekday() >= 5:
+        return 'closed'
+    hm = now.hour * 60 + now.minute
+    if 570 <= hm <= 690 or 780 <= hm < 900:
+        return 'intraday'
+    if 910 <= hm <= 1080:
+        return 'closing'
+    return 'closed'
+
+def quote_ready(q, now):
+    stamp = datetime.fromisoformat(q['timestamp'])
+    if stamp.date() != now.date():
+        return False, '等待当日行情（可能为休市日）；不使用旧价格触发提醒'
+    phase = session(now)
+    if phase == 'intraday' and not -60 <= (now - stamp).total_seconds() <= 600:
+        return False, '行情已过期，信号判断暂停'
+    if phase == 'closing' and (stamp.hour * 60 + stamp.minute < 900):
+        return False, '等待完整收盘行情'
+    return True, ''
