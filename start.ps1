@@ -4,7 +4,7 @@ $appRoot = [IO.Path]::GetFullPath($PSScriptRoot)
 $appUrl = 'http://127.0.0.1:18765'
 $openUrl = if ($Research) { "$appUrl/research" } else { $appUrl }
 function Test-Identity($state) {
-    return ($state.app_id -eq 'local.etf.observer' -and $state.source_root -eq $appRoot -and $state.data_dir -eq (Join-Path $appRoot 'data') -and $state.version -eq '0.3.1')
+    return ($state.app_id -eq 'local.etf.observer' -and $state.source_root -eq $appRoot -and $state.data_dir -eq (Join-Path $appRoot 'data') -and $state.version -eq '0.4.0')
 }
 try {
     $existing = $null

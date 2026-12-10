@@ -9,6 +9,7 @@ from .market import now_cn,session,quote_ready
 from .rules import DEFAULTS,analyze,nearby,resolve_episode
 from .research import Research
 from .daily import overview,save_brief
+from .desk import Desk
 
 CANDIDATES=[{'code':'159516','name':'半导体设备ETF国泰'},{'code':'518880','name':'黄金ETF华安'},{'code':'513120','name':'港股创新药ETF广发'}]
 
@@ -20,6 +21,7 @@ class Monitor:
         self.sender_lock=threading.Lock();self.sender=None;self.scheduler_thread=None
         self.reconciled_dates={}
         self.research=Research(self)
+        self.desk=Desk(self)
         self.quote_worker=None
         # A crashed in-flight send is ambiguous: never blindly repeat an external message.
         for e in store.pending_deliveries():
@@ -33,7 +35,7 @@ class Monitor:
                     wechat_configured=self.notifier.configured(),busy=self.busy,last_check=self.last_check,
                     next_check=self.next_check,server_time=now_cn().isoformat(),phase=session(now_cn()),
                     research_runs=self.store.research_list(),subscriptions=self.research.subscriptions(),
-                    groups=self.store.groups(),metadata=self.store.metadata(),brief=overview(self),
+                    price_alerts=self.desk.alerts(),groups=self.store.groups(),metadata=self.store.metadata(),brief=overview(self),
                     briefs={p:self.store.setting('brief:'+now_cn().date().isoformat()+':'+p) for p in ('盘前','盘中','盘后')})
     def add(self,code):
         quote=self.market.quote(code)
@@ -72,9 +74,11 @@ class Monitor:
                 with self.lock:
                     now=clock or now_cn()
                     watch=next((w for w in self.store.watches() if w['code']==e['code']),None)
+                    if e['kind']=='涨跌幅条件' and not any(r['id'] in e['unique_key'] for r in self.desk.alerts()):
+                        self.store.delivery(e['id'],'已取消','条件已删除');continue
                     if e['kind'].startswith('策略') and not self.store.setting('strategy:'+e['code'],{}).get('enabled'):
                         self.store.delivery(e['id'],'已取消','策略已暂停或替换');continue
-                    if e['code'] and (not self.store.setting('enabled',True) or not watch or not watch['enabled']):
+                    if e['code'] and (not self.store.setting('enabled',True) or not watch or (not watch['enabled'] and e['kind']!='涨跌幅条件')):
                         self.store.delivery(e['id'],'已取消','监控已暂停或关注项已移除');continue
                     try:age=(now-datetime.fromisoformat(e['created'])).total_seconds()
                     except (ValueError,TypeError):age=float('inf')
@@ -239,6 +243,7 @@ class Monitor:
                         if quote:data['quote']=quote
                         data.update(quote_checked=now_cn().isoformat(),quote_error=error)
                         self.store.put_cache(code,data)
+                        if quote:self.desk.evaluate_alerts(code,quote,now_cn())
                 if not self.stop.is_set():save_brief(self)
                 first=False
             self.stop.wait(30)

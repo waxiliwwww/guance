@@ -80,6 +80,13 @@ class TencentMarket:
             raise ValueError('行情价格缺失或尚未开盘，暂停信号判断。')
         validate_prices(q,'price')
         if not math.isfinite(q['previous']):raise ValueError('昨收价无效。')
+        def optional(i):
+            try:
+                v=float(fields[i]);return v if math.isfinite(v) else None
+            except (IndexError,ValueError):return None
+        q.update(amount=(optional(37)*10000 if optional(37) is not None else None),turnover_pct=optional(38),amplitude_pct=(q['high']-q['low'])/q['previous']*100,volume_unit='手',
+                 bids=[dict(price=optional(i),volume_lots=optional(i+1)) for i in (9,11,13,15,17)],
+                 asks=[dict(price=optional(i),volume_lots=optional(i+1)) for i in (19,21,23,25,27)])
         return q
 
     def history(self, code):

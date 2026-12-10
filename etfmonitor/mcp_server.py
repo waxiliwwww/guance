@@ -22,10 +22,20 @@ def build_server(port=18765,mcp_port=18766):
                                    'validation':{k:x for k,x in v['validation'].items() if k not in ('equity','signals')}} for v in run['variants']],
                 'chart_url':base+'/research'}
     @app.tool()
+    def get_chart(code:str,period:str='day',adjust:str='qfq')->dict:
+        """真实K线及10种指标，带时间/复权/来源。period=intraday,1,5,15,30,60,day,week,month。未完成K线不可冒充收盘信号。"""
+        from urllib.parse import urlencode
+        return request('/api/chart?'+urlencode(dict(code=code,period=period,adjust=adjust)))
+    @app.tool()
+    def get_interval_statistics(code:str,start:str,end:str,adjust:str='qfq')->dict:
+        """指定日期区间涨幅/收盘最大回撤/成交量。首根收盘至末根收盘口径；返回实际覆盖范围。"""
+        from urllib.parse import urlencode
+        return request('/api/interval?'+urlencode(dict(code=code,start=start,end=end,adjust=adjust)))
+    @app.tool()
     def get_watchlist()->dict:
         """查询关注ETF、策略订阅、提醒和最近研究。不返回凭据。"""
         s=request('/api/state')
-        return {k:s[k] for k in ('watches','subscriptions','research_runs','events','wechat_configured','groups','metadata','brief','briefs')}
+        return {k:s[k] for k in ('watches','subscriptions','research_runs','events','wechat_configured','groups','metadata','brief','briefs','price_alerts')}
     @app.tool()
     def compare_etf_strategies(code:str,mode:str='pullback',band_atr:float=.5,
                               confirm_days:int=3,hold_days:int=10,target_atr:float=2.)->dict:

@@ -41,11 +41,21 @@ def make_server(monitor,port=18765):
                     return self.reply(result)
                 except ValueError as exc:return self.reply({'error':str(exc)},400)
                 except Exception:return self.reply({'error':'行情服务暂不可用，请稍后重试。'},502)
+            if path in ('/api/chart','/api/interval','/api/price-alerts'):
+                query=parse_qs(urlparse(self.path).query)
+                def arg(k,default=None):return query.get(k,[default])[0]
+                try:
+                    if path=='/api/price-alerts':return self.reply(monitor.desk.alerts())
+                    if path=='/api/chart':return self.reply(monitor.desk.bars(arg('code',''),arg('period','day'),arg('adjust','qfq')))
+                    return self.reply(monitor.desk.interval(arg('code',''),arg('period','day'),arg('adjust','qfq'),arg('start'),arg('end')))
+                except ValueError as exc:return self.reply({'error':str(exc)},400)
+                except Exception:return self.reply({'error':'该周期行情暂不可用，未使用旧数据替代。'},502)
             if path=='/api/research/run':
                 run=monitor.store.research_run(parse_qs(urlparse(self.path).query).get('id',[''])[0])
                 return self.reply(run if run else {'error':'研究记录不存在'},200 if run else 404)
             files={'/':('daily.html','text/html; charset=utf-8'),'/monitor':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),
                    '/daily.js':('daily.js','text/javascript; charset=utf-8'),'/daily.css':('daily.css','text/css; charset=utf-8')}
+            files.update({'/desk.js':('desk.js','text/javascript; charset=utf-8'),'/desk.css':('desk.css','text/css; charset=utf-8')})
             files.update({'/research':('research.html','text/html; charset=utf-8'),
                 '/research.js':('research.js','text/javascript; charset=utf-8'),
                 '/research.css':('research.css','text/css; charset=utf-8'),
@@ -79,6 +89,8 @@ def make_server(monitor,port=18765):
                 elif path=='/api/watch/organize':
                     with monitor.lock:monitor.store.organize(str(data.get('code','')),data.get('group',''),data.get('pinned',False))
                     result={'ok':True}
+                elif path=='/api/price-alert':
+                    with monitor.lock:result=monitor.desk.set_alert(data)
                 elif path=='/api/research/compare':result=monitor.research.compare(str(data.get('code','')),data.get('config'))
                 elif path=='/api/research/activate':result=monitor.research.activate(str(data.get('run_id','')),str(data.get('variant','')))
                 elif path=='/api/research/pause':

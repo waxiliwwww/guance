@@ -47,7 +47,7 @@ class Store:
     def update_watch(self,code,enabled,mode):
         with self.connect() as db:
             db.execute('UPDATE watch SET enabled=?,mode=? WHERE code=?',(int(enabled),mode,code))
-            if not enabled:db.execute("UPDATE events SET delivery='已取消',detail='提醒已关闭' WHERE code=? AND delivery='等待发送'",(code,))
+            if not enabled:db.execute("UPDATE events SET delivery='已取消',detail='提醒已关闭' WHERE code=? AND kind!='涨跌幅条件' AND delivery='等待发送'",(code,))
     def groups(self):
         with self.connect() as db:return [r[0] for r in db.execute('SELECT name FROM watch_groups ORDER BY rowid')]
     def metadata(self):
@@ -74,6 +74,7 @@ class Store:
             if group and not db.execute('SELECT 1 FROM watch_groups WHERE name=?',(group,)).fetchone():raise ValueError('分组不存在。')
             db.execute('INSERT OR REPLACE INTO watch_meta VALUES (?,?,?)',(code,group,int(pinned)))
     def remove(self,code):
+        self.set_setting('price_alerts',[r for r in self.setting('price_alerts',[]) if r['code']!=code])
         with self.connect() as db:
             db.execute('DELETE FROM watch WHERE code=?',(code,))
             db.execute('DELETE FROM watch_meta WHERE code=?',(code,))
