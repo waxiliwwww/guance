@@ -40,6 +40,6 @@ class AuctionTests(unittest.TestCase):
             first=desk.auction('159516');desk.cache[('auction','159516')]=(0,first)
             self.assertEqual(desk.auction('159516'),first)
             self.assertEqual(fetch.call_count,1)
-        with patch('etfmonitor.desk.urlopen',side_effect=OSError('offline')) as fetch,patch('etfmonitor.desk.now_cn',return_value=datetime(2026,12,11,9,20,tzinfo=CN)):
+        with patch('etfmonitor.desk.fetch_tdx',side_effect=OSError('offline')),patch('etfmonitor.desk.urlopen',side_effect=OSError('offline')) as fetch,patch('etfmonitor.desk.now_cn',return_value=datetime(2026,12,11,9,20,tzinfo=CN)):
             with self.assertRaises(OSError):desk.auction('159516')
-            self.assertEqual(fetch.call_count,2)
+            self.assertEqual(fetch.call_count,1)

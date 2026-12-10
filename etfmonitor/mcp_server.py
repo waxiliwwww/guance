@@ -23,17 +23,17 @@ def build_server(port=18765,mcp_port=18766):
                 'chart_url':base+'/research'}
     @app.tool()
     def get_market_overview(code:str)->dict:
-        """近5/20交易日涨幅、成交额较昨日同一时刻比较；current_amount与change_amount分别为总额和增减额，单位元，含时间与来源；不是全天预测。"""
+        """近5/20日涨幅与成交额。activity.current_amount/change_amount是同刻累计额/较昨同刻增减；activity.forecast是历史轮廓法全天粗估，含available、total、change_amount、样本数与依据，actual表示收盘实际值。金额单位元。"""
         from urllib.parse import urlencode
         return request('/api/overview?'+urlencode(dict(code=code)))
     @app.tool()
     def get_etf_auction(code:str)->dict:
-        """ETF当日盘前竞价分钟参考价与源报告的成交，非逐笔撮合，不含虚拟匹配/未匹配量。"""
+        """ETF当日竞价参考价；保留原始采样时刻、来源、失败原因与缓存标识。东方财富优先、通达信个人研究源备用；未经核验的成交快照不返回。"""
         from urllib.parse import urlencode
         return request('/api/auction?'+urlencode(dict(code=code)))
     @app.tool()
     def get_chart(code:str,period:str='day',adjust:str='qfq')->dict:
-        """真实K线及10种指标，带时间/复权/来源。period=intraday,1,5,15,30,60,day,week,month。未完成K线不可冒充收盘信号。"""
+        """真实K线及10种指标，带时间/复权/来源。period=intraday,1,5,15,30,60,day,week,month,year。未完成K线不可冒充收盘信号。"""
         from urllib.parse import urlencode
         return request('/api/chart?'+urlencode(dict(code=code,period=period,adjust=adjust)))
     @app.tool()

@@ -4,7 +4,7 @@ $appRoot = [IO.Path]::GetFullPath($PSScriptRoot)
 $appUrl = 'http://127.0.0.1:18765'
 $openUrl = if ($Research) { "$appUrl/research" } else { $appUrl }
 function Test-Identity($state) {
-    return ($state.app_id -eq 'local.etf.observer' -and $state.source_root -eq $appRoot -and $state.data_dir -eq (Join-Path $appRoot 'data') -and $state.version -eq '0.4.7')
+    return ($state.app_id -eq 'local.etf.observer' -and $state.source_root -eq $appRoot -and $state.data_dir -eq (Join-Path $appRoot 'data') -and $state.version -eq '0.4.8')
 }
 try {
     $existing = $null
@@ -21,6 +21,17 @@ try {
     if (Test-Path -LiteralPath $researchPython) { $pythonExe = $researchPython }
     & $pythonExe -c 'import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)'
     if ($LASTEXITCODE -ne 0) { throw 'Python 3.10+ is required.' }
+    # Keep the personal-research market adapter inside this application's environment.
+    if (-not (Test-Path -LiteralPath $researchPython)) {
+        & $pythonExe -m venv (Join-Path $appRoot '.venv')
+        if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the local Python environment.' }
+        $pythonExe = $researchPython
+    }
+    & $pythonExe -c 'import sys, importlib.util as u, importlib.metadata as m; sys.exit(0 if u.find_spec("eltdx") and m.version("eltdx") == "3.3.8" else 1)' 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        & $pythonExe -m pip install --only-binary=:all: -r (Join-Path $appRoot 'requirements-market.txt')
+        if ($LASTEXITCODE -ne 0) { throw 'Could not install the free auction adapter. Check network access and click again.' }
+    }
     $logDir = Join-Path $appRoot 'data'
     New-Item -ItemType Directory -Force -Path $logDir | Out-Null
     $launchId = [Guid]::NewGuid().ToString('N')

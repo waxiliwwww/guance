@@ -10,9 +10,9 @@ def wait(page,expr):
 with sync_playwright() as p:
  b=p.chromium.launch(channel='chrome',headless=True);page=b.new_page(viewport={'width':1440,'height':1050});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(os.environ.get('ETF_TEST_URL','http://127.0.0.1:18766'))
  wait(page,"typeof deskCharts!=='undefined'&&deskCharts.get(selected)?.data.bars[0].auction")
- wait(page,"document.querySelector('.amount-difference')?.textContent.includes('较昨同时')")
+ wait(page,"document.querySelector('.amount-difference')?.textContent.includes('全天')")
  assert not page.locator('.auction-strip').is_visible()
- assert page.evaluate("(()=>{const r=deskCharts.get(selected),a=r.data.bars.filter(b=>b.auction),raw=r.data.bars.filter(b=>!b.auction);return a.length>=10&&a.at(-1).timestamp<raw[0].timestamp&&a.every(b=>b.volume===undefined)})()")
+ assert page.evaluate("(()=>{const r=deskCharts.get(selected),a=r.data.bars.filter(b=>b.auction),raw=r.data.bars.filter(b=>!b.auction&&!b.placeholder);return a.length>=10&&a.at(-1).timestamp<raw[0].timestamp&&a.every(b=>b.volume===undefined)})()")
  # Real indicator results remain blank for auction and equal backend results at regular timestamps.
  page.wait_for_timeout(600)
  assert page.evaluate("(()=>{const r=deskCharts.get(selected),i=r.c.getIndicatorByPaneId('candle_pane','live_'+selected+'_MA'),m=new Map(r.data.indicators.map(x=>[x.timestamp,x.values.MA]));return r.data.bars.every((b,k)=>JSON.stringify(i.result[k]||{})===JSON.stringify(m.get(b.timestamp)||{}))})()")

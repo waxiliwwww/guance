@@ -3,17 +3,18 @@ import json,math,time,threading,uuid
 from datetime import datetime,timedelta
 from urllib.request import Request,urlopen
 from urllib.parse import urlencode
-from statistics import mean,pstdev
+from statistics import mean,pstdev,median
+from .auction import fetch_tdx
 from .market import CN,now_cn,get_text,symbol_for,validate_prices,quote_ready,session
 
-PERIODS=('intraday','1','5','15','30','60','day','week','month')
+PERIODS=('intraday','1','5','15','30','60','day','week','month','year')
 INDICATORS=('MA','BOLL','VOL','MACD','RSI','KDJ','ATR','CCI','ROC','OBV')
 
 def aggregate(bars,period):
-    if period not in ('week','month'):return bars
+    if period not in ('week','month','year'):return bars
     groups={}
     for b in bars:
-        d=datetime.fromisoformat(b['date'][:10]);key=d.strftime('%Y-%m') if period=='month' else (d-timedelta(days=d.weekday())).date().isoformat()
+        d=datetime.fromisoformat(b['date'][:10]);key=d.strftime('%Y') if period=='year' else d.strftime('%Y-%m') if period=='month' else (d-timedelta(days=d.weekday())).date().isoformat()
         if key not in groups:groups[key]={**b,'start_date':b['date']}
         else:
             g=groups[key];g.update(close=b['close'],high=max(g['high'],b['high']),low=min(g['low'],b['low']),volume=g['volume']+b['volume'],date=b['date'],timestamp=b['timestamp'])
@@ -62,7 +63,7 @@ def statistics(bars,start=None,end=None):
     return dict(start=selected[0]['date'],end=selected[-1]['date'],count=len(selected),change_pct=(selected[-1]['close']/selected[0]['close']-1)*100,max_drawdown_pct=dd*100,volume_lots=sum(b['volume'] for b in selected),basis='首根收盘至末根收盘；回撤按收盘序列')
 
 class Desk:
-    def __init__(self,monitor):self.monitor=monitor;self.cache={};self.lock=threading.RLock()
+    def __init__(self,monitor):self.monitor=monitor;self.cache={};self.lock=threading.RLock();self.auction_lock=threading.RLock()
     def bars(self,code,period='day',adjust='qfq'):
         symbol=symbol_for(code)
         if period not in PERIODS or adjust not in ('qfq','hfq','none'):raise ValueError('周期或复权参数无效。')
@@ -84,12 +85,12 @@ class Desk:
                 field='m'+period;raw=json.loads(get_text('https://ifzq.gtimg.cn/appstock/app/kline/mkline?param='+symbol+','+field+',,320'))['data'][symbol];source=raw.get(field,[]);actual='none';kind=period+'分钟K'
             else:
                 suffix='' if adjust=='none' else adjust
-                raw=json.loads(get_text('https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param='+symbol+',day,,,640,'+suffix))['data'][symbol];field=suffix+'day' if suffix and raw.get(suffix+'day') else 'day';source=raw.get(field,[]);actual=adjust if field!='day' else 'none';kind={'day':'日K','week':'周K','month':'月K'}[period]
+                raw=json.loads(get_text('https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param='+symbol+',day,,,640,'+suffix))['data'][symbol];field=suffix+'day' if suffix and raw.get(suffix+'day') else 'day';source=raw.get(field,[]);actual=adjust if field!='day' else 'none';kind={'day':'日K','week':'周K','month':'月K','year':'年K'}[period]
             for f in source:
                 date=f[0]
                 stamp=datetime.strptime(date,'%Y%m%d%H%M').replace(tzinfo=CN) if period.isdigit() else datetime.strptime(date,'%Y-%m-%d').replace(hour=15,tzinfo=CN)
                 row=dict(date=stamp.isoformat()[:16],timestamp=int(stamp.timestamp()*1000),open=float(f[1]),close=float(f[2]),high=float(f[3]),low=float(f[4]),volume=float(f[5]));validate_prices(row);rows.append(row)
-            if period in ('day','week','month') and actual in ('qfq','none'):
+            if period in ('day','week','month','year') and actual in ('qfq','none'):
                 q=self.monitor.store.cache(code).get('quote')
                 prior=[b for b in rows if q and b['date'][:10]<q['date']]
                 if q and prior and rows[-1]['date'][:10]==q['date'] and abs(prior[-1]['close']-q['previous'])<0.00051:
@@ -123,27 +124,59 @@ class Desk:
                 self.cache[key]=(time.monotonic(),payload)
             if not prior:raise ValueError('缺少上一交易日基准。')
             result['activity']=same_time_amount(payload,symbol,q,prior)
+            result['activity']['forecast']=forecast_amount(payload,symbol,result['activity'])
         except Exception as e:result['errors']['activity']=str(e)
         return result
     def auction(self,code):
-        symbol_for(code);key=('auction',code)
-        with self.lock:
+        symbol_for(code);key=('auction',code);now=now_cn()
+        path=self.monitor.store.directory/'auction'/f'{code}.json' if self.monitor else None
+        def valid(d):
+            if d['code']!=code or d['date']!=now.date().isoformat() or not d['points']:return False
+            if not math.isfinite(d['previous']) or d['previous']<=0:return False
+            last=''
+            for p in d['points']:
+                if p['timestamp']<=last or p['timestamp'][:10]!=d['date'] or not '09:15'<=p['time']<'09:30' or not math.isfinite(p['price']) or p['price']<=0:return False
+                last=p['timestamp']
+            q=self.monitor.store.cache(code).get('quote') if self.monitor else None
+            return not q or (q['date']==d['date'] and abs(q['previous']-d['previous'])<.0006)
+        def complete(d):return (d.get('complete') or d['points'][-1]['time']=='09:29') and now.strftime('%H:%M')>='09:30'
+        # Serialize cold loads so refreshes cannot create competing source attempts.
+        with self.auction_lock:
             old=self.cache.get(key)
-            if old:
-                d=old[1];now=now_cn()
-                complete=d['date']==now.date().isoformat() and d['points'][-1]['time']=='09:29' and now.strftime('%H:%M')>='09:30'
-                if complete or time.monotonic()-old[0]<30:return d
-        params=dict(fields1='f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13',fields2='f51,f52,f53,f54,f55,f56,f57,f58',ndays='1',iscr='1',iscca='0',secid=('1.' if code.startswith('5') else '0.')+code)
-        req=Request('https://push2.eastmoney.com/api/qt/stock/trends2/get?'+urlencode(params),headers={'User-Agent':'Mozilla/5.0','Referer':'https://quote.eastmoney.com/'})
-        for attempt in range(2):
+            if old and valid(old[1]) and (complete(old[1]) or time.monotonic()-old[0]<30):return old[1]
+            if path and path.exists():
+                try:
+                    saved=json.loads(path.read_text(encoding='utf-8'))
+                    if valid(saved) and complete(saved):
+                        saved['cache']='disk';self.cache[key]=(time.monotonic(),saved);return saved
+                except (OSError,ValueError,KeyError,TypeError):pass
+            failed=self.cache.get(('auction_error',code))
+            if failed and time.monotonic()-failed[0]<30:raise OSError(failed[1])
+            errors=[];result=None
+            params=dict(fields1='f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13',fields2='f51,f52,f53,f54,f55,f56,f57,f58',ndays='1',iscr='1',iscca='0',secid=('1.' if code.startswith('5') else '0.')+code)
+            req=Request('https://push2.eastmoney.com/api/qt/stock/trends2/get?'+urlencode(params),headers={'User-Agent':'Mozilla/5.0','Referer':'https://quote.eastmoney.com/'})
             try:
-                with urlopen(req,timeout=6) as r:payload=json.loads(r.read(4000000))
-                break
-            except (OSError,ValueError):
-                if attempt:raise
-        result=normalize_auction(payload,code)
-        with self.lock:self.cache[key]=(time.monotonic(),result)
-        return result
+                with urlopen(req,timeout=4) as r:result=normalize_auction(json.loads(r.read(4000000)),code)
+                if not valid(result):raise ValueError('日期或昨收不匹配')
+            except Exception as e:
+                errors.append('东方财富: '+type(e).__name__+': '+str(e));result=None
+            if result is None:
+                try:
+                    result=fetch_tdx(code)
+                    if not valid(result):raise ValueError('日期或昨收不匹配')
+                except Exception as e:
+                    errors.append('通达信: '+type(e).__name__+': '+str(e));result=None
+            if result is None:
+                error='；'.join(errors);self.cache[('auction_error',code)]=(time.monotonic(),error)
+                raise OSError(error)
+            result['source_errors']=errors;result['cache']='live';result['complete']=complete(result)
+            self.cache[key]=(time.monotonic(),result)
+            if path and result['complete']:
+                try:
+                    path.parent.mkdir(parents=True,exist_ok=True);temp=path.with_suffix('.tmp')
+                    temp.write_text(json.dumps(result,ensure_ascii=False),encoding='utf-8');temp.replace(path)
+                except OSError:pass # A read-only disk must not discard a verified live response.
+            return result
     def interval(self,code,period='day',adjust='qfq',start=None,end=None):
         for date in (start,end):
             if date:datetime.strptime(date,'%Y-%m-%d')
@@ -231,3 +264,30 @@ def same_time_amount(payload,symbol,quote,prior):
     mins=lambda t:int(t[:2])*60+int(t[2:])
     if mins(expected)-mins(tm)>3:raise ValueError('成交额数据延迟。')
     return dict(change_pct=(current[tm]/previous[tm]-1)*100,change_amount=current[tm]-previous[tm],current_amount=current[tm],previous_amount=previous[tm],date=quote['date'],previous_date=prior,time=tm[:2]+':'+tm[2:],source='腾讯五日分时累计成交额',basis='同一时刻累计成交额比较，含开盘成交；不是全天预测')
+
+
+def forecast_amount(payload,symbol,activity):
+    """Estimate by past intraday profiles, excluding today's eventual full total."""
+    tm=activity['time'].replace(':','');day=activity['date'];prior=activity['previous_date']
+    profiles=[];yesterday=None
+    for d in payload.get('data',{}).get(symbol,{}).get('data',[]):
+        date=datetime.strptime(d['date'],'%Y%m%d').date().isoformat()
+        if date>=day:continue
+        points={};last=-1;last_time='';valid=True
+        for raw in d['data']:
+            f=raw.split();t=f[0]
+            if not ('0930'<=t<='1130' or '1300'<=t<='1500'):continue
+            amount=float(f[3])
+            if not math.isfinite(amount) or amount<last or t<=last_time:valid=False;break
+            points[t]=amount;last=amount;last_time=t
+        total=points.get('1500',0)
+        if not valid or total<=0:continue
+        if date==prior:yesterday=total
+        if points.get(tm,0)>0:profiles.append(dict(date=date,fraction=points[tm]/total))
+    if not yesterday:return dict(available=False,reason='缺少昨日全天成交额')
+    current=activity['current_amount']
+    if tm=='1500':return dict(available=True,total=current,change_amount=current-yesterday,previous_total=yesterday,actual=True,samples=0,basis='收盘实际成交额对比昨日全天')
+    if tm<'1000' or len(profiles)<3:return dict(available=False,reason='10:00起且至少3个完整历史日才估算',samples=len(profiles))
+    fraction=median(p['fraction'] for p in profiles);total=current/fraction
+    candidates=[current/p['fraction'] for p in profiles]
+    return dict(available=True,total=total,change_amount=total-yesterday,previous_total=yesterday,actual=False,samples=len(profiles),profiles=profiles,low=min(candidates),high=max(candidates),basis='当前累计额 ÷ 过去完整交易日同刻成交占全天比例的中位数；范围为历史轮廓敏感性，不是概率区间')

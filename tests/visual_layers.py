@@ -9,7 +9,7 @@ def wait(page,expr):
  raise AssertionError(expr)
 with sync_playwright() as p:
  b=p.chromium.launch(channel='chrome',headless=True);page=b.new_page(viewport={'width':1440,'height':1050});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(os.environ.get('ETF_TEST_URL','http://127.0.0.1:18766'));wait(page,'typeof deskCharts!=="undefined"&&deskCharts.size===1');wait(page,"document.querySelector('#market-summary').dataset.ready===selected")
- name=page.locator('#name').bounding_box();price=page.locator('#price').bounding_box();assert 0<=price['x']-(name['x']+name['width'])<65,(name,price)
+ name=page.locator('#name').bounding_box();price=page.locator('#price').bounding_box();assert abs(price['x']-name['x'])<5 and 0<=price['y']-(name['y']+name['height'])<35,(name,price)
  assert '亿' in page.locator('#market-summary').inner_text()
  for entry in ['搜索ETF','行情详情 ›','指标设置','对比']:
   assert page.get_by_role('button',name=entry,exact=True).is_visible(),entry

@@ -51,7 +51,7 @@ def make_server(monitor,port=18765):
                     if path=='/api/chart':return self.reply(monitor.desk.bars(arg('code',''),arg('period','day'),arg('adjust','qfq')))
                     return self.reply(monitor.desk.interval(arg('code',''),arg('period','day'),arg('adjust','qfq'),arg('start'),arg('end')))
                 except ValueError as exc:return self.reply({'error':str(exc)},400)
-                except Exception:return self.reply({'error':'该周期行情暂不可用，未使用旧数据替代。'},502)
+                except Exception as exc:return self.reply({'error':('竞价源连接失败：'+str(exc)) if path=='/api/auction' else '该周期行情暂不可用，未使用旧数据替代。'},502)
             if path=='/api/research/run':
                 run=monitor.store.research_run(parse_qs(urlparse(self.path).query).get('id',[''])[0])
                 return self.reply(run if run else {'error':'研究记录不存在'},200 if run else 404)
