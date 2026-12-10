@@ -12,6 +12,7 @@ class Store:
             db.executescript('''
             PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS research(id TEXT PRIMARY KEY,created TEXT NOT NULL,code TEXT NOT NULL,payload TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS watch(code TEXT PRIMARY KEY,name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,mode TEXT NOT NULL DEFAULT 'both');
             CREATE TABLE IF NOT EXISTS cache(code TEXT PRIMARY KEY,value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS episodes(id INTEGER PRIMARY KEY,code TEXT NOT NULL,date TEXT NOT NULL,status TEXT NOT NULL,payload TEXT NOT NULL);
@@ -48,6 +49,8 @@ class Store:
         with self.connect() as db:
             db.execute('DELETE FROM watch WHERE code=?',(code,))
             db.execute("UPDATE episodes SET status='已移除' WHERE code=? AND status='观察中'",(code,))
+            db.execute('DELETE FROM settings WHERE key=?',('strategy:'+code,))
+            db.execute("UPDATE events SET delivery='已取消',detail='关注项已移除' WHERE code=? AND delivery='等待发送'",(code,))
     def put_cache(self,code,value):
         with self.connect() as db:db.execute('INSERT OR REPLACE INTO cache VALUES (?,?)',(code,json.dumps(value,ensure_ascii=False)))
     def cache(self,code):
@@ -93,3 +96,20 @@ class Store:
         with self.connect() as db:return [dict(r) for r in db.execute('SELECT * FROM events ORDER BY id DESC LIMIT 200')]
     def pending_deliveries(self):
         with self.connect() as db:return [dict(r) for r in db.execute("SELECT * FROM events WHERE delivery IN ('等待发送','发送中','待发送') ORDER BY id")]
+
+    def save_research(self,run):
+        with self.connect() as db:
+            db.execute('INSERT INTO research VALUES (?,?,?,?)',(run['id'],run['created'],run['code'],json.dumps(run,ensure_ascii=False,allow_nan=False)))
+    def research_run(self,id):
+        with self.connect() as db:
+            row=db.execute('SELECT payload FROM research WHERE id=?',(id,)).fetchone()
+            return json.loads(row[0]) if row else None
+    def research_list(self):
+        with self.connect() as db:return [dict(r) for r in db.execute('SELECT id,created,code FROM research ORDER BY created DESC LIMIT 30')]
+    def commit_strategy(self,code,sub,signals,created,push):
+        with self.connect() as db:
+            db.execute('INSERT OR REPLACE INTO settings VALUES (?,?)',('strategy:'+code,json.dumps(sub,ensure_ascii=False,allow_nan=False)))
+            for s in signals:
+                db.execute('INSERT OR IGNORE INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)',
+                    (code,'策略入场候选' if s['action']=='entry' else '策略退出候选',created,s['body'],
+                     '等待发送' if push else '仅记录',f"strategy:{sub['run_id']}:{sub['activated']}:{s['date']}:{s['action']}"))

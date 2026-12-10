@@ -1,21 +1,24 @@
-param([switch]$NoBrowser)
+param([switch]$NoBrowser,[switch]$Research)
 $ErrorActionPreference = 'Stop'
 $appRoot = [IO.Path]::GetFullPath($PSScriptRoot)
 $appUrl = 'http://127.0.0.1:18765'
+$openUrl = if ($Research) { "$appUrl/research" } else { $appUrl }
 function Test-Identity($state) {
-    return ($state.app_id -eq 'local.etf.observer' -and $state.source_root -eq $appRoot -and $state.data_dir -eq (Join-Path $appRoot 'data') -and $state.version -eq '0.1.1')
+    return ($state.app_id -eq 'local.etf.observer' -and $state.source_root -eq $appRoot -and $state.data_dir -eq (Join-Path $appRoot 'data') -and $state.version -eq '0.2.0')
 }
 try {
     $existing = $null
     try { $existing = Invoke-RestMethod "$appUrl/api/state" -TimeoutSec 2 } catch {}
     if ($null -ne $existing) {
         if (-not (Test-Identity $existing)) { throw 'Port 18765 belongs to another service or another version. Close the previous ETF Observer from its Settings page, then try again.' }
-        if (-not $NoBrowser) { Start-Process $appUrl }
+        if (-not $NoBrowser) { Start-Process $openUrl }
         exit 0
     }
     $pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
     if (-not $pythonCommand) { throw 'Python 3.10+ is required. Please install Python with PATH enabled, then click again.' }
     $pythonExe = $pythonCommand.Source
+    $researchPython = Join-Path $appRoot '.venv\Scripts\python.exe'
+    if (Test-Path -LiteralPath $researchPython) { $pythonExe = $researchPython }
     & $pythonExe -c 'import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)'
     if ($LASTEXITCODE -ne 0) { throw 'Python 3.10+ is required.' }
     $logDir = Join-Path $appRoot 'data'
@@ -29,7 +32,7 @@ try {
         try { $ready = Invoke-RestMethod "$appUrl/api/state" -TimeoutSec 1 } catch {}
         if ($null -ne $ready) {
             if (-not (Test-Identity $ready)) { throw 'Port 18765 is occupied by another service. ETF Observer did not take it over.' }
-            if (-not $NoBrowser) { Start-Process $appUrl }
+            if (-not $NoBrowser) { Start-Process $openUrl }
             exit 0
         }
         if ($child.HasExited) { break }

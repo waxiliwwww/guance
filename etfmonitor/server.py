@@ -6,7 +6,7 @@ import threading
 import os
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse,parse_qs
 from .market import TencentMarket
 from .notify import PushPlus
 from .service import Monitor
@@ -34,7 +34,14 @@ def make_server(monitor,port=18765):
             path=urlparse(self.path).path
             if path=='/api/state':return self.reply({**monitor.state(),'csrf':token,'app_id':'local.etf.observer', 'source_root':str(ROOT),'data_dir':str(monitor.store.directory.resolve()),'pid':os.getpid()})
             if path=='/api/demo':return self.reply(monitor.demo())
+            if path=='/api/research/run':
+                run=monitor.store.research_run(parse_qs(urlparse(self.path).query).get('id',[''])[0])
+                return self.reply(run if run else {'error':'研究记录不存在'},200 if run else 404)
             files={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
+            files.update({'/research':('research.html','text/html; charset=utf-8'),
+                '/research.js':('research.js','text/javascript; charset=utf-8'),
+                '/research.css':('research.css','text/css; charset=utf-8'),
+                '/vendor/klinecharts.js':('vendor/klinecharts.js','text/javascript; charset=utf-8')})
             if path in files:
                 file,kind=files[path];return self.reply((ROOT/'web'/file).read_bytes(),ctype=kind)
             self.reply({'error':'未找到'},404)
@@ -57,6 +64,17 @@ def make_server(monitor,port=18765):
                     result={'ok':True}
                 elif path=='/api/watch/remove':
                     with monitor.lock:monitor.store.remove(str(data['code']))
+                    result={'ok':True}
+                elif path=='/api/research/compare':result=monitor.research.compare(str(data.get('code','')),data.get('config'))
+                elif path=='/api/research/activate':result=monitor.research.activate(str(data.get('run_id','')),str(data.get('variant','')))
+                elif path=='/api/research/pause':
+                    code=str(data.get('code',''))
+                    with monitor.lock:
+                        sub=monitor.store.setting('strategy:'+code)
+                        if not sub:raise ValueError('没有已订阅策略。')
+                        sub.update(enabled=False,health='已暂停');monitor.store.set_setting('strategy:'+code,sub)
+                        with monitor.store.connect() as db:
+                            db.execute("UPDATE events SET delivery='已取消',detail='策略已暂停' WHERE code=? AND kind LIKE '策略%' AND delivery='等待发送'",(code,))
                     result={'ok':True}
                 elif path=='/api/settings':monitor.configure(data);result={'ok':True}
                 elif path=='/api/check':result={'started':monitor.launch_check()}

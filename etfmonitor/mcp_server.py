@@ -1,0 +1,54 @@
+"""MCP adapter for the running local service; one database/monitoring owner."""
+import argparse
+import json
+from urllib.request import Request,urlopen
+
+def build_server(port=18765,mcp_port=18766):
+    from mcp.server.mcpserver import MCPServer
+    app=MCPServer('ETF研究与观察',version='0.2.0')
+    base=f'http://127.0.0.1:{int(port)}'
+    def request(path,data=None):
+        headers={}
+        if data is not None:
+            with urlopen(base+'/api/state',timeout=5) as r:state=json.load(r)
+            if state.get('app_id')!='local.etf.observer':raise ValueError('目标不是ETF观察服务。')
+            headers={'Content-Type':'application/json','X-App-Token':state['csrf']}
+        req=Request(base+path,data=json.dumps(data).encode() if data is not None else None,headers=headers)
+        with urlopen(req,timeout=120) as r:return json.load(r)
+    def compact(run):
+        return {**{k:v for k,v in run.items() if k not in ('bars','variants')},
+                'variants':[{**v,'development':{k:x for k,x in v['development'].items() if k not in ('equity','signals')},
+                                   'validation':{k:x for k,x in v['validation'].items() if k not in ('equity','signals')}} for v in run['variants']],
+                'chart_url':base+'/research'}
+    @app.tool()
+    def get_watchlist()->dict:
+        """查询关注ETF、策略订阅、提醒和最近研究。不返回凭据。"""
+        s=request('/api/state')
+        return {k:s[k] for k in ('watches','subscriptions','research_runs','events','wechat_configured')}
+    @app.tool()
+    def compare_etf_strategies(code:str,mode:str='pullback',band_atr:float=.5,
+                              confirm_days:int=3,hold_days:int=10,target_atr:float=2.)->dict:
+        """回测接近支撑与企稳确认两方案，保存不可变记录。胜率为历史统计，不是预测概率。"""
+        return compact(request('/api/research/compare',dict(code=code,config=dict(mode=mode,
+            band_atr=band_atr,confirm_days=confirm_days,hold_days=hold_days,target_atr=target_atr))))
+    @app.tool()
+    def get_research(run_id:str)->dict:
+        """读取一次已保存研究的参数、数据指纹、交易记录和验证结果。"""
+        if not run_id.isalnum():raise ValueError('研究编号无效。')
+        return compact(request('/api/research/run?id='+run_id))
+    @app.tool()
+    def activate_strategy(run_id:str,variant:str)->dict:
+        """用户明确选定已回测方案后启用监控；替换该ETF订阅。variant=near或confirmed。不会下单。"""
+        return request('/api/research/activate',dict(run_id=run_id,variant=variant))
+    @app.tool()
+    def pause_strategy(code:str)->dict:
+        """暂停该ETF的策略提醒，保留研究和历史。"""
+        return request('/api/research/pause',dict(code=code))
+    return app
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument('--transport',choices=['stdio','streamable-http'],default='stdio')
+    p.add_argument('--backend-port',type=int,default=18765);p.add_argument('--port',type=int,default=18766)
+    a=p.parse_args();app=build_server(a.backend_port,a.port)
+    app.run(transport=a.transport,**({'host':'127.0.0.1','port':a.port} if a.transport!='stdio' else {}))
+if __name__=='__main__':main()

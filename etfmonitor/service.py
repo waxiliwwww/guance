@@ -7,6 +7,7 @@ from . import __version__
 from datetime import datetime
 from .market import now_cn,session,quote_ready
 from .rules import DEFAULTS,analyze,nearby,resolve_episode
+from .research import Research
 
 CANDIDATES=[{'code':'159516','name':'半导体设备ETF国泰'},{'code':'518880','name':'黄金ETF华安'},{'code':'513120','name':'港股创新药ETF广发'}]
 
@@ -17,6 +18,7 @@ class Monitor:
         self.last_check=None;self.next_check=None;self.worker=None
         self.sender_lock=threading.Lock();self.sender=None;self.scheduler_thread=None
         self.reconciled_dates={}
+        self.research=Research(self)
         # A crashed in-flight send is ambiguous: never blindly repeat an external message.
         for e in store.pending_deliveries():
             if e['delivery'] in ('待发送','发送中'):store.delivery(e['id'],'结果未知','上次发送时运行中断，请核对微信，不自动重复发送')
@@ -27,7 +29,8 @@ class Monitor:
         return dict(version=__version__,watches=rows,events=self.store.events(),episodes=self.store.episodes(),
                     candidates=CANDIDATES,enabled=self.store.setting('enabled',True),parameters=self.parameters(),
                     wechat_configured=self.notifier.configured(),busy=self.busy,last_check=self.last_check,
-                    next_check=self.next_check,server_time=now_cn().isoformat(),phase=session(now_cn()))
+                    next_check=self.next_check,server_time=now_cn().isoformat(),phase=session(now_cn()),
+                    research_runs=self.store.research_list(),subscriptions=self.research.subscriptions())
     def add(self,code):
         quote=self.market.quote(code)
         with self.lock:self.store.add(code,quote['name'])
@@ -63,6 +66,8 @@ class Monitor:
                 with self.lock:
                     now=clock or now_cn()
                     watch=next((w for w in self.store.watches() if w['code']==e['code']),None)
+                    if e['kind'].startswith('策略') and not self.store.setting('strategy:'+e['code'],{}).get('enabled'):
+                        self.store.delivery(e['id'],'已取消','策略已暂停或替换');continue
                     if e['code'] and (not self.store.setting('enabled',True) or not watch or not watch['enabled']):
                         self.store.delivery(e['id'],'已取消','监控已暂停或关注项已移除');continue
                     try:age=(now-datetime.fromisoformat(e['created'])).total_seconds()
@@ -139,6 +144,7 @@ class Monitor:
                                   health='正常' if ready else '等待行情',message=reason,signal='非监控时段' if phase=='closed' else '条件未触发')
                         if current['enabled'] and self.store.setting('enabled',True) and not self.stop.is_set():
                             self.evaluate(current,data,complete,phase,now,allow_new=ready and phase!='closed')
+                            self.research.forward(code,complete,now)
                         elif not self.store.setting('enabled',True) or not current['enabled']:data['signal']='监控已暂停'
                         if not ready and data['signal'] not in ('确认','失效','到期','基准变化'):data['signal']='无当日行情；仅核对历史观察'
                         self.store.put_cache(code,data)
@@ -194,7 +200,7 @@ class Monitor:
     def scheduler(self):
         while not self.stop.is_set():
             now=now_cn()
-            catchup=now.hour*60+now.minute>=910 and any(e['status']=='观察中' and self.reconciled_dates.get(e['code'])!=now.date().isoformat() for e in self.store.episodes())
+            catchup=now.hour*60+now.minute>=910 and (any(e['status']=='观察中' and self.reconciled_dates.get(e['code'])!=now.date().isoformat() for e in self.store.episodes()) or any(s['enabled'] and self.reconciled_dates.get(code)!=now.date().isoformat() for code,s in self.research.subscriptions().items()))
             if self.store.setting('enabled',True) and (session(now)!='closed' or catchup) and not self.busy and (self.next_check is None or time.time()>=self.next_check):
                 self.launch_check()
             self.stop.wait(5)
