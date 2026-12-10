@@ -14,7 +14,7 @@ with sync_playwright() as p:
  before=page.evaluate('deskCharts.get(selected).c.getVisibleRange()');page.mouse.wheel(0,-400);page.wait_for_timeout(400);after=page.evaluate('deskCharts.get(selected).c.getVisibleRange()');assert before!=after
  page.mouse.move(box['x']+400,box['y']+180);page.mouse.down();page.mouse.move(box['x']+700,box['y']+180,steps=10);page.mouse.up();page.wait_for_timeout(200)
  before=page.evaluate('deskCharts.get(selected).c.getVisibleRange()');page.evaluate('plot()');page.wait_for_timeout(1000);after=page.evaluate('deskCharts.get(selected).c.getVisibleRange()');assert abs(before['to']-after['to'])<=2,(before,after)
- page.locator('#chart-latest').click();page.locator('#compare-view').click();wait(page,'deskCharts.size===3');page.wait_for_timeout(1800)
+ page.locator('#chart-latest').locator('xpath=ancestor::details').locator('summary').click();page.locator('#chart-latest').click();page.locator('#compare-view').click();wait(page,'deskCharts.size===3');page.wait_for_timeout(1800)
  boxes=page.locator('.live-canvas').evaluate_all('(els)=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})');assert len({x['y'] for x in boxes})==1 and all(x['w']>=280 for x in boxes)
  page.screenshot(path=str(out/'compare.png'),full_page=True)
  page.locator('#desk-settings-open').click();page.locator('#indicator-options input[value="BOLL"]').check();page.locator('#save-desk-settings').click();wait(page,'deskPrefs.multi.length===3');page.wait_for_timeout(2000)

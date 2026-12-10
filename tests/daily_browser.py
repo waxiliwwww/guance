@@ -11,6 +11,13 @@ def wait(page,expr,seconds=60):
         if page.evaluate(expr):return
         page.wait_for_timeout(100)
     raise AssertionError(expr)
+
+def click_secondary(page,selector):
+    target=page.locator(selector)
+    menu=target.locator('xpath=ancestor::details[contains(@class,"menu")]')
+    if menu.count() and menu.get_attribute('open') is None:menu.locator('summary').first.click()
+    target.click()
+
 def state():
     with urllib.request.urlopen(base+'/api/state',timeout=5) as r:return json.load(r)
 with tempfile.TemporaryDirectory(dir=out) as folder:
@@ -31,16 +38,16 @@ with tempfile.TemporaryDirectory(dir=out) as folder:
             wait(page,'deskCharts.size===1');wait(page,'!state.busy')
             assert page.locator('#price-block').get_attribute('class') in ('up','down','flat')
             assert state()['events']==[]
-            page.locator('#groups-open').click();page.locator('#group-name').fill('宽基观察');page.locator('#new-group button').click()
+            click_secondary(page,'#groups-open');page.locator('#group-name').fill('宽基观察');page.locator('#new-group button').click()
             wait(page,'state.groups.includes("宽基观察")');page.locator('[data-close="group-dialog"]').click()
-            page.locator('#organize').click();page.locator('#move-group').select_option('宽基观察');page.locator('#save-group').click()
+            click_secondary(page,'#organize');page.locator('#move-group').select_option('宽基观察');page.locator('#save-group').click()
             wait(page,'state.metadata["510300"]?.group_name==="宽基观察"')
-            page.locator('#pin').click();wait(page,'state.metadata["510300"]?.pinned===1')
+            click_secondary(page,'#pin');wait(page,'state.metadata["510300"]?.pinned===1')
             page.reload();wait(page,'state && state.metadata["510300"]?.pinned===1')
             page.locator('[data-group="宽基观察"]').click();assert page.locator('#watchlist .watch').count()==1
-            page.locator('#alert-open').click();page.locator('#alert-mode').select_option('pullback');page.locator('#enable-alert').click()
+            click_secondary(page,'#alert-open');page.locator('#alert-mode').select_option('pullback');page.locator('#enable-alert').click()
             wait(page,'state.watches[0].enabled===1 && state.watches[0].mode==="pullback"')
-            page.locator('#alert-open').click();page.locator('#disable-alert').click();wait(page,'state.watches[0].enabled===0')
+            click_secondary(page,'#alert-open');page.locator('#disable-alert').click();wait(page,'state.watches[0].enabled===0')
             for period in ['5','day','week','month','intraday']:
                 page.locator('#desk-period').select_option(period)
                 wait(page,f"deskCharts.get(selected)?.data.period==='{period}'",90)
@@ -48,23 +55,23 @@ with tempfile.TemporaryDirectory(dir=out) as folder:
             for box in page.locator('#indicator-options input').all():box.check()
             page.locator('#save-desk-settings').click()
             wait(page,"deskPrefs.single.length===10 && deskCharts.size===1");page.wait_for_timeout(2500)
-            page.locator('#price-rule-open').click();page.locator('#price-threshold').fill('49')
+            click_secondary(page,'#price-rule-open');page.locator('#price-threshold').fill('49')
             page.locator('#save-price-rule').click();wait(page,'state.price_alerts.length===1')
             assert state()['watches'][0]['enabled']==0
             page.locator('[data-delete-rule]').click();wait(page,'state.price_alerts.length===0')
             page.locator('[data-close="price-rule-dialog"]').click()
-            page.locator('#range-open').click();page.locator('#range-visible').click()
+            click_secondary(page,'#range-open');page.locator('#range-visible').click()
             assert '涨跌' in page.locator('#range-result').inner_text()
             page.locator('[data-close="range-dialog"]').click()
-            page.locator('#book-open').click();assert page.locator('.book-table td').count()==40
+            click_secondary(page,'#book-open');assert page.locator('.book-table td').count()==40
             page.locator('[data-close="book-dialog"]').click()
             page.screenshot(path=str(out/'desktop.png'),full_page=True)
             page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(500)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             page.screenshot(path=str(out/'mobile.png'),full_page=True)
-            page.locator('#groups-open').click();page.locator('[data-delete="宽基观察"]').click();wait(page,'!state.groups.length')
+            click_secondary(page,'#groups-open');page.locator('[data-delete="宽基观察"]').click();wait(page,'!state.groups.length')
             assert len(state()['watches'])==1;page.locator('[data-close="group-dialog"]').click()
-            page.locator('#remove').click();page.locator('#confirm-remove').click();wait(page,'!state.watches.length')
+            click_secondary(page,'#remove');page.locator('#confirm-remove').click();wait(page,'!state.watches.length')
             assert not errors,errors
             (out/'result.json').write_text(json.dumps({'errors':errors,'flows':['search outside presets','favorite without alerts','intraday real data','red green quote','create group','move','pin','reload','filter group','enable and disable alert','daily K','phase record missing truthfully','mobile no overflow','delete group preserves favorite','remove favorite']},ensure_ascii=False,indent=2),encoding='utf-8')
             browser.close()
