@@ -27,7 +27,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the local Python environment.' }
         $pythonExe = $researchPython
     }
-    & $pythonExe -c 'import sys, importlib.util as u, importlib.metadata as m; sys.exit(0 if u.find_spec("eltdx") and m.version("eltdx") == "3.3.8" else 1)' 2>$null
+    & $pythonExe (Join-Path $appRoot 'etfmonitor\check_market_dependency.py')
     if ($LASTEXITCODE -ne 0) {
         & $pythonExe -m pip install --only-binary=:all: -r (Join-Path $appRoot 'requirements-market.txt')
         if ($LASTEXITCODE -ne 0) { throw 'Could not install the free auction adapter. Check network access and click again.' }
