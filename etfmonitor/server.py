@@ -41,11 +41,12 @@ def make_server(monitor,port=18765):
                     return self.reply(result)
                 except ValueError as exc:return self.reply({'error':str(exc)},400)
                 except Exception:return self.reply({'error':'行情服务暂不可用，请稍后重试。'},502)
-            if path in ('/api/chart','/api/interval','/api/price-alerts'):
+            if path in ('/api/chart','/api/interval','/api/price-alerts','/api/auction'):
                 query=parse_qs(urlparse(self.path).query)
                 def arg(k,default=None):return query.get(k,[default])[0]
                 try:
                     if path=='/api/price-alerts':return self.reply(monitor.desk.alerts())
+                    if path=='/api/auction':return self.reply(monitor.desk.auction(arg('code','')))
                     if path=='/api/chart':return self.reply(monitor.desk.bars(arg('code',''),arg('period','day'),arg('adjust','qfq')))
                     return self.reply(monitor.desk.interval(arg('code',''),arg('period','day'),arg('adjust','qfq'),arg('start'),arg('end')))
                 except ValueError as exc:return self.reply({'error':str(exc)},400)

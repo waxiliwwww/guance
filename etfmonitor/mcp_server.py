@@ -22,6 +22,11 @@ def build_server(port=18765,mcp_port=18766):
                                    'validation':{k:x for k,x in v['validation'].items() if k not in ('equity','signals')}} for v in run['variants']],
                 'chart_url':base+'/research'}
     @app.tool()
+    def get_etf_auction(code:str)->dict:
+        """ETF当日盘前竞价分钟参考价与源报告的成交，非逐笔撮合，不含虚拟匹配/未匹配量。"""
+        from urllib.parse import urlencode
+        return request('/api/auction?'+urlencode(dict(code=code)))
+    @app.tool()
     def get_chart(code:str,period:str='day',adjust:str='qfq')->dict:
         """真实K线及10种指标，带时间/复权/来源。period=intraday,1,5,15,30,60,day,week,month。未完成K线不可冒充收盘信号。"""
         from urllib.parse import urlencode

@@ -1,6 +1,8 @@
 """Read-only chart/data contract plus explicit percentage alert rules."""
 import json,math,time,threading,uuid
 from datetime import datetime,timedelta
+from urllib.request import Request,urlopen
+from urllib.parse import urlencode
 from statistics import mean,pstdev
 from .market import CN,now_cn,get_text,symbol_for,validate_prices,quote_ready,session
 
@@ -100,6 +102,25 @@ class Desk:
         result=dict(code=code,period=period,kind=kind,adjust=actual,requested_adjust=adjust,source='腾讯公开行情',fetched_at=now_cn().isoformat(),bars=rows,indicators=indicators(rows),volume_unit='手',last_bar_may_be_incomplete=True)
         with self.lock:self.cache[key]=(time.monotonic(),result)
         return result
+    def auction(self,code):
+        symbol_for(code);key=('auction',code)
+        with self.lock:
+            old=self.cache.get(key)
+            if old:
+                d=old[1];now=now_cn()
+                complete=d['date']==now.date().isoformat() and d['points'][-1]['time']=='09:29' and now.strftime('%H:%M')>='09:30'
+                if complete or time.monotonic()-old[0]<30:return d
+        params=dict(fields1='f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13',fields2='f51,f52,f53,f54,f55,f56,f57,f58',ndays='1',iscr='1',iscca='0',secid=('1.' if code.startswith('5') else '0.')+code)
+        req=Request('https://push2.eastmoney.com/api/qt/stock/trends2/get?'+urlencode(params),headers={'User-Agent':'Mozilla/5.0','Referer':'https://quote.eastmoney.com/'})
+        for attempt in range(2):
+            try:
+                with urlopen(req,timeout=6) as r:payload=json.loads(r.read(4000000))
+                break
+            except (OSError,ValueError):
+                if attempt:raise
+        result=normalize_auction(payload,code)
+        with self.lock:self.cache[key]=(time.monotonic(),result)
+        return result
     def interval(self,code,period='day',adjust='qfq',start=None,end=None):
         for date in (start,end):
             if date:datetime.strptime(date,'%Y-%m-%d')
@@ -133,3 +154,28 @@ class Desk:
                 self.monitor.notify_event(code,'涨跌幅条件',body,'price:'+r['id']+':'+now.date().isoformat(),True)
                 r['last_day']=now.date().isoformat();changed=True
         if changed:self.monitor.store.set_setting('price_alerts',rules)
+
+
+def normalize_auction(payload,code):
+    data=payload.get('data') or {}
+    if data.get('code')!=code:raise ValueError('竞价代码不匹配。')
+    previous=float(data.get('preClose',0))
+    if not math.isfinite(previous) or previous<=0:raise ValueError('竞价昨收无效。')
+    points=[];reported=None;trades=[];day=None
+    for raw in data.get('trends',[]):
+        f=raw.split(',');stamp=datetime.strptime(f[0],'%Y-%m-%d %H:%M').replace(tzinfo=CN)
+        if not '09:15'<=stamp.strftime('%H:%M')<'09:30':continue
+        date=stamp.date().isoformat()
+        if day and day!=date:raise ValueError('竞价日期混杂。')
+        day=date;price=float(f[2]);volume=float(f[5]);amount=float(f[6])
+        if any(not math.isfinite(x) for x in (price,volume,amount)) or price<=0 or min(volume,amount)<0:raise ValueError('竞价数据无效。')
+        point=dict(timestamp=stamp.isoformat(),time=stamp.strftime('%H:%M'),price=price,change_pct=(price/previous-1)*100)
+        if points and point['timestamp']<=points[-1]['timestamp']:raise ValueError('竞价时间顺序异常。')
+        points.append(point)
+        if volume>0 and amount>0:
+            trades.append(dict(reported_at=stamp.isoformat(),price=amount/(volume*100),volume_lots=volume,amount=amount))
+    if not points:raise ValueError('当前数据源没有返回竞价时段记录。')
+    if trades:
+        total_volume=sum(t['volume_lots'] for t in trades);total_amount=sum(t['amount'] for t in trades)
+        reported=dict(reported_at=trades[-1]['reported_at'],price=total_amount/(total_volume*100),volume_lots=total_volume,amount=total_amount)
+    return dict(code=code,date=day,previous=previous,points=points,reported_trade=reported,trade_records=trades,source='东方财富公开盘前分时',fetched_at=now_cn().isoformat(),note='分钟采样参考价，不是逐笔撮合；成交时刻按源记录显示，未提供虚拟匹配量和未匹配量。')

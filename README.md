@@ -1,4 +1,4 @@
-# ETF 观察 0.4.3
+# ETF 观察 0.4.4
 
 双击“打开ETF观察.vbs”，或访问已启动的 http://127.0.0.1:18765 。这是接真实公开行情的本机应用，不是离线模拟样例。日常流程见 [DAILY.md](DAILY.md)，研究工具保留 /research 二级入口。
 
@@ -20,7 +20,7 @@
 
 形态规则及原有通知队列保留；未配置微信时仅本机记录。到“微信与设置”保存 PushPlus token并测试，必须在手机确认送达，HTTP接收不等于微信收到。Windows DPAPI保护token，别把data目录公开。没有自动下单。
 
-时间线展示真实条件记录和当前量价变化，不虚构新闻或AI点评。完整盘前/盘中/盘后研判、新闻接入和策略讨论仍待后续完善；旧时段快照保留在后台API，不伪造错过的历史。当前只有腾讯一个公开行情源，网络失败显示错误/保留旧图及时间，不能保证免费源的可用率。闭市、休眠、关机或退出后台期间不监控，无自动开机设置。
+时间线展示真实条件记录和当前量价变化，不虚构新闻或AI点评。完整盘前/盘中/盘后研判、新闻接入和策略讨论仍待后续完善；旧时段快照保留在后台API，不伪造错过的历史。行情与K线使用腾讯公开源，分时图上方的集合竞价使用东方财富公开盘前分钟源（09:15—09:29参考价，成交按源记录时间，不含虚拟匹配/未匹配量；并非逐笔撮合），两者不是互相降级的替代源，网络失败显示错误/保留旧图及时间，不能保证免费源的可用率。闭市、休眠、关机或退出后台期间不监控，无自动开机设置。
 
 网页有手机宽度适配，但服务仍只绑定本机127.0.0.1；手机远程访问、鉴权和公网部署尚未做。
 
@@ -28,7 +28,7 @@
 
 HTTP：GET /api/chart?code=159516&period=day&adjust=qfq 返回行情、10项指标、时间、实际复权和来源；GET /api/interval?code=159516&start=2026-11-01&end=2026-12-09 返回真实区间统计；GET /api/price-alerts；POST /api/price-alert管理条件，保留本机Host/Origin/CSRF校验。
 
-MCP沿已有入口 python -m etfmonitor.mcp_server，支持stdio或 --transport streamable-http。新增get_chart、get_interval_statistics，与网页共用业务计算；get_watchlist含提醒规则。未修改宿主MCP配置。已有研究/回测见 RESEARCH.md；其历史胜率不是未来成功概率。
+MCP沿已有入口 python -m etfmonitor.mcp_server，支持stdio或 --transport streamable-http。新增get_etf_auction（HTTP /api/auction）、get_chart、get_interval_statistics，与网页共用业务计算；get_watchlist含提醒规则。未修改宿主MCP配置。已有研究/回测见 RESEARCH.md；其历史胜率不是未来成功概率。
 
 ## 开发与验证
 

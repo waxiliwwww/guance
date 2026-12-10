@@ -8,7 +8,7 @@ with sync_playwright() as p:
   if page.evaluate('typeof deskCharts!=="undefined" && deskCharts.size===1'):break
   page.wait_for_timeout(100)
  page.wait_for_timeout(1200)
- def chart_top():return page.locator('.live-canvas').first.bounding_box()['y']
+ def chart_top():return page.locator('.live-chart').first.bounding_box()['y']
  assert chart_top()<330,chart_top()
  # Verify the criterion rejects the previous type of explanatory blocks above charts.
  page.evaluate("()=>{const n=document.createElement('div');n.id='noise-regression';n.style.height='240px';document.querySelector('#live-charts').before(n)}")
