@@ -6,7 +6,7 @@ from urllib.request import Request,urlopen
 
 def build_server(port=18765,mcp_port=18766):
     from mcp.server.mcpserver import MCPServer
-    app=MCPServer('ETF研究与观察',version=__version__)
+    app=MCPServer('观策',version=__version__)
     base=f'http://127.0.0.1:{int(port)}'
     def request(path,data=None):
         headers={}

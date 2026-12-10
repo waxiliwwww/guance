@@ -130,7 +130,7 @@ def main():
     try:
         store=Store(args.data_dir);monitor=Monitor(store,TencentMarket(),PushPlus(args.data_dir))
         server=make_server(monitor,args.port);monitor.start()
-        print(f'ETF 观察 {__version__} http://127.0.0.1:{server.server_port}',flush=True)
+        print(f'观策 {__version__} http://127.0.0.1:{server.server_port}',flush=True)
         try:server.serve_forever()
         except KeyboardInterrupt:pass
     finally:
