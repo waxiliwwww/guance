@@ -14,16 +14,16 @@ with sync_playwright() as p:
  assert not page.locator('.quote-facts').is_visible() and not page.locator('#desk-facts').is_visible()
  assert page.locator('#period-returns').inner_text()==''
  initial=page.locator('#market-summary').inner_text()
- page.locator('#price-block').click();assert page.locator('#book-dialog').is_visible();assert '昨收' in page.locator('.quote-detail').inner_text();page.locator('[data-close="book-dialog"]').click()
+ page.get_by_role('button',name='行情详情 ›').click();assert page.locator('#book-dialog').is_visible();assert '昨收' in page.locator('.quote-detail').inner_text();page.locator('[data-close="book-dialog"]').click()
  page.screenshot(path=str(out/'desktop.png'),full_page=True)
  page.locator('#desk-period').select_option('week');wait(page,"deskCharts.get(selected)?.data.period==='week'");assert page.locator('#market-summary').inner_text()==initial
  page.locator('#desk-period').select_option('intraday');wait(page,"deskCharts.get(selected)?.data.period==='intraday'")
  page.locator('#compare-view').click();wait(page,'deskCharts.size===3');assert not page.locator('#compare-picks').is_visible()
- page.locator('summary[aria-label="更多看盘操作"]').click();assert page.locator('#compare-picks').is_visible();page.locator('summary[aria-label="更多看盘操作"]').click()
+ page.locator('#compare-selection summary').click();assert page.locator('#compare-picks').is_visible();page.locator('#compare-selection summary').click()
  page.screenshot(path=str(out/'compare.png'),full_page=True)
  page.locator('#compare-view').click();wait(page,'deskCharts.size===1');page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(800)
  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
- page.locator('#price-block').click();assert page.locator('#book-dialog').is_visible();page.locator('[data-close="book-dialog"]').click();page.screenshot(path=str(out/'mobile.png'),full_page=True)
+ page.get_by_role('button',name='行情详情 ›').click();assert page.locator('#book-dialog').is_visible();page.locator('[data-close="book-dialog"]').click();page.screenshot(path=str(out/'mobile.png'),full_page=True)
  # Missing comparisons cannot look like zero turnover change or leave another symbol's data.
  page.route('**/api/overview?*',lambda r:r.fulfill(content_type='application/json',body='{"code":"518880","date":"2026-12-10","returns":{},"activity":null,"errors":{"activity":"缺少昨日同刻数据"}}'))
  page.locator('.watch[data-code="518880"]').click();wait(page,"document.querySelector('#market-summary').dataset.ready==='518880'")
