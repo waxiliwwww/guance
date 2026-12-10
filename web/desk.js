@@ -24,10 +24,10 @@ function renderQuick(){$('compare-selection').hidden=deskMode!=='compare';const 
 function timelineEntries(){
  const w=state.watches.find(w=>w.code===selected);if(!w)return [];
  const entries=state.events.filter(e=>e.code===selected&&e.kind!=='测试').slice(0,35).map(e=>({id:'event-'+e.id,time:e.created,type:e.kind==='数据异常'?'数据异常':'条件提醒',title:e.kind,body:e.body.split('\n').filter(l=>l&&!l.includes('行情时间')&&!l.includes('记录时间')).slice(0,2).join('；'),source:e.body+'\n通知状态：'+e.delivery+(e.detail?'；'+e.detail:'')}));
+ for(const e of state.movements?.events||[]){if(e.code!==selected)continue;const basis={strong:'较昨收上涨',retreat:'较日内最高回落',rebound:'较日内最低回升'}[e.rule];entries.push({id:'movement-'+e.id,time:e.first_time,type:'自选异动',title:e.title+' '+e.value.toFixed(2)+'%',body:basis+'达到 '+e.threshold+'%。',source:e.source+'；首次观察 '+e.first_time+'；最近观察 '+e.time+'。首次记录表示观察时已满足，不代表刚刚突破；同日持续满足合并。'})}
  function snapshot(id,type,r){if(!r?.created)return;const f=(r.focus||[]).find(x=>x.code===selected);const lead=(r.leaders||[]).find(x=>x.code===selected);const issue=(r.issues||[]).find(x=>x.code===selected);if(!f&&!lead&&!issue)return;entries.push({id,time:r.created,type,title:issue?'行情需核对':f?f.status:w.name+' '+pct(lead.change),body:issue?issue.reason:f?[f.why,f.missing].filter(Boolean).join('；'):'记录时涨跌幅 '+pct(lead.change)+'。',source:'实际记录 '+r.created+(f?'\n'+[f.invalidation,f.wait,'依据 '+f.basis].filter(Boolean).join('；'):lead?'\n报价时间 '+lead.timestamp:'')})}
  for(const [phase,r] of Object.entries(state.briefs||{})){if(phase!==state.brief?.phase||phase==='盘前')snapshot('phase-'+phase,{'盘前':'盘前计划','盘中':'盘中回看','盘后':'盘后复盘'}[phase]||phase,r)}
  for(const n of state.brief?.nodes||[])snapshot('node-'+n.time,n.label,n.record);
- const q=w.data.quote;if(q&&!w.data.quote_error&&q.date===state.server_time.slice(0,10)){const retreat=(q.price/q.high-1)*100;if(retreat<=-1)entries.push({id:'quote-'+q.date,time:q.timestamp,type:'盘中变化',title:`较日内高点回落 ${Math.abs(retreat).toFixed(2)}%`,body:`当前 ${pct(q.price/q.previous-1)}，日内最高 ${pct(q.high/q.previous-1)}。`,source:`${q.source||'腾讯公开行情'} · ${q.timestamp}\n最新行情快照，随报价更新。`})}
  if(state.brief?.phase==='盘后')snapshot('phase-盘后','盘后复盘',state.briefs?.['盘后']);
  return entries.sort((a,b)=>a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
 }

@@ -33,6 +33,8 @@ def make_server(monitor,port=18765):
             if not self.host_allowed():return self.reply({'error':'仅允许本机访问'},403)
             path=urlparse(self.path).path
             if path=='/api/state':return self.reply({**monitor.state(),'csrf':token,'app_id':'local.etf.observer', 'source_root':str(ROOT),'data_dir':str(monitor.store.directory.resolve()),'pid':os.getpid()})
+            if path=='/api/market-context':return self.reply(monitor.context.get())
+            if path=='/api/movements':return self.reply(monitor.movements.get())
             if path=='/api/demo':return self.reply(monitor.demo())
             if path in ('/api/search','/api/intraday'):
                 query=parse_qs(urlparse(self.path).query)
@@ -57,6 +59,7 @@ def make_server(monitor,port=18765):
                 return self.reply(run if run else {'error':'研究记录不存在'},200 if run else 404)
             files={'/':('daily.html','text/html; charset=utf-8'),'/monitor':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),
                    '/daily.js':('daily.js','text/javascript; charset=utf-8'),'/daily.css':('daily.css','text/css; charset=utf-8')}
+            files.update({'/context.js':('context.js','text/javascript; charset=utf-8'),'/context.css':('context.css','text/css; charset=utf-8')})
             files.update({'/desk.js':('desk.js','text/javascript; charset=utf-8'),'/desk.css':('desk.css','text/css; charset=utf-8')})
             files.update({'/research':('research.html','text/html; charset=utf-8'),
                 '/research.js':('research.js','text/javascript; charset=utf-8'),
@@ -104,6 +107,9 @@ def make_server(monitor,port=18765):
                         with monitor.store.connect() as db:
                             db.execute("UPDATE events SET delivery='已取消',detail='策略已暂停' WHERE code=? AND kind LIKE '策略%' AND delivery='等待发送'",(code,))
                     result={'ok':True}
+                elif path=='/api/movements/config':
+                    with monitor.lock:monitor.movements.configure(data)
+                    result=monitor.movements.get()
                 elif path=='/api/settings':monitor.configure(data);result={'ok':True}
                 elif path=='/api/check':result={'started':monitor.launch_check()}
                 elif path=='/api/notify/test':result=monitor.test_notification()

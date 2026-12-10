@@ -10,6 +10,8 @@ from .rules import DEFAULTS,analyze,nearby,resolve_episode
 from .research import Research
 from .daily import overview,save_brief
 from .desk import Desk
+from .market_context import MarketContext
+from .movements import Movements
 
 CANDIDATES=[{'code':'159516','name':'半导体设备ETF国泰'},{'code':'518880','name':'黄金ETF华安'},{'code':'513120','name':'港股创新药ETF广发'}]
 
@@ -22,6 +24,7 @@ class Monitor:
         self.reconciled_dates={}
         self.research=Research(self)
         self.desk=Desk(self)
+        self.context=MarketContext();self.movements=Movements(store)
         self.quote_worker=None
         # A crashed in-flight send is ambiguous: never blindly repeat an external message.
         for e in store.pending_deliveries():
@@ -30,7 +33,7 @@ class Monitor:
     def parameters(self):return {**DEFAULTS,**self.store.setting('parameters',{})}
     def state(self):
         rows=[{**w,'data':self.store.cache(w['code'])} for w in self.store.watches()]
-        return dict(version=__version__,watches=rows,events=self.store.events(),episodes=self.store.episodes(),
+        return dict(version=__version__,movements=self.movements.get(),watches=rows,events=self.store.events(),episodes=self.store.episodes(),
                     candidates=CANDIDATES,enabled=self.store.setting('enabled',True),parameters=self.parameters(),
                     wechat_configured=self.notifier.configured(),busy=self.busy,last_check=self.last_check,
                     next_check=self.next_check,server_time=now_cn().isoformat(),phase=session(now_cn()),
@@ -243,7 +246,9 @@ class Monitor:
                         if quote:data['quote']=quote
                         data.update(quote_checked=now_cn().isoformat(),quote_error=error)
                         self.store.put_cache(code,data)
-                        if quote:self.desk.evaluate_alerts(code,quote,now_cn())
+                        if quote:
+                            self.desk.evaluate_alerts(code,quote,now_cn())
+                            self.movements.observe(code,quote)
                 if not self.stop.is_set():save_brief(self)
                 first=False
             self.stop.wait(30)

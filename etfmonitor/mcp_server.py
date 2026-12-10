@@ -22,6 +22,18 @@ def build_server(port=18765,mcp_port=18766):
                                    'validation':{k:x for k,x in v['validation'].items() if k not in ('equity','signals')}} for v in run['variants']],
                 'chart_url':base+'/research'}
     @app.tool()
+    def get_market_context()->dict:
+        """主要指数、市场涨跌家数、行业强弱。分项返回来源、可用性、日期精度；行业源未提供行情时间，不冒充实时。"""
+        return request('/api/market-context')
+    @app.tool()
+    def get_watchlist_movements()->dict:
+        """仅自选动态清单和当日实际观察记录，含阈值、首次/最近观察时间；不是买卖信号，不发送通知。"""
+        return request('/api/movements')
+    @app.tool()
+    def set_movement_thresholds(strong:float=2.,retreat:float=1.5,rebound:float=1.5)->dict:
+        """修改自选动态清单阈值，单位百分数；不改变提醒或交易设置。"""
+        return request('/api/movements/config',dict(strong=strong,retreat=retreat,rebound=rebound))
+    @app.tool()
     def search_instruments(query:str)->list:
         """按名称、6位代码或拼音首字母搜索沪深A股和场内ETF，返回代码、市场、名称和类型；不自动收藏或启用提醒。"""
         from urllib.parse import urlencode
