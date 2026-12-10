@@ -34,10 +34,18 @@ def make_server(monitor,port=18765):
             path=urlparse(self.path).path
             if path=='/api/state':return self.reply({**monitor.state(),'csrf':token,'app_id':'local.etf.observer', 'source_root':str(ROOT),'data_dir':str(monitor.store.directory.resolve()),'pid':os.getpid()})
             if path=='/api/demo':return self.reply(monitor.demo())
+            if path in ('/api/search','/api/intraday'):
+                query=parse_qs(urlparse(self.path).query)
+                try:
+                    result=monitor.market.search(query.get('q',[''])[0]) if path=='/api/search' else monitor.market.intraday(query.get('code',[''])[0])
+                    return self.reply(result)
+                except ValueError as exc:return self.reply({'error':str(exc)},400)
+                except Exception:return self.reply({'error':'行情服务暂不可用，请稍后重试。'},502)
             if path=='/api/research/run':
                 run=monitor.store.research_run(parse_qs(urlparse(self.path).query).get('id',[''])[0])
                 return self.reply(run if run else {'error':'研究记录不存在'},200 if run else 404)
-            files={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
+            files={'/':('daily.html','text/html; charset=utf-8'),'/monitor':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),
+                   '/daily.js':('daily.js','text/javascript; charset=utf-8'),'/daily.css':('daily.css','text/css; charset=utf-8')}
             files.update({'/research':('research.html','text/html; charset=utf-8'),
                 '/research.js':('research.js','text/javascript; charset=utf-8'),
                 '/research.css':('research.css','text/css; charset=utf-8'),
@@ -64,6 +72,12 @@ def make_server(monitor,port=18765):
                     result={'ok':True}
                 elif path=='/api/watch/remove':
                     with monitor.lock:monitor.store.remove(str(data['code']))
+                    result={'ok':True}
+                elif path=='/api/group':
+                    with monitor.lock:monitor.store.edit_group(data.get('name'),data.get('new_name'),data.get('remove',False))
+                    result={'ok':True}
+                elif path=='/api/watch/organize':
+                    with monitor.lock:monitor.store.organize(str(data.get('code','')),data.get('group',''),data.get('pinned',False))
                     result={'ok':True}
                 elif path=='/api/research/compare':result=monitor.research.compare(str(data.get('code','')),data.get('config'))
                 elif path=='/api/research/activate':result=monitor.research.activate(str(data.get('run_id','')),str(data.get('variant','')))

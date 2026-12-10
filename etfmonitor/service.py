@@ -8,6 +8,7 @@ from datetime import datetime
 from .market import now_cn,session,quote_ready
 from .rules import DEFAULTS,analyze,nearby,resolve_episode
 from .research import Research
+from .daily import overview,save_brief
 
 CANDIDATES=[{'code':'159516','name':'半导体设备ETF国泰'},{'code':'518880','name':'黄金ETF华安'},{'code':'513120','name':'港股创新药ETF广发'}]
 
@@ -19,6 +20,7 @@ class Monitor:
         self.sender_lock=threading.Lock();self.sender=None;self.scheduler_thread=None
         self.reconciled_dates={}
         self.research=Research(self)
+        self.quote_worker=None
         # A crashed in-flight send is ambiguous: never blindly repeat an external message.
         for e in store.pending_deliveries():
             if e['delivery'] in ('待发送','发送中'):store.delivery(e['id'],'结果未知','上次发送时运行中断，请核对微信，不自动重复发送')
@@ -30,10 +32,14 @@ class Monitor:
                     candidates=CANDIDATES,enabled=self.store.setting('enabled',True),parameters=self.parameters(),
                     wechat_configured=self.notifier.configured(),busy=self.busy,last_check=self.last_check,
                     next_check=self.next_check,server_time=now_cn().isoformat(),phase=session(now_cn()),
-                    research_runs=self.store.research_list(),subscriptions=self.research.subscriptions())
+                    research_runs=self.store.research_list(),subscriptions=self.research.subscriptions(),
+                    groups=self.store.groups(),metadata=self.store.metadata(),brief=overview(self),
+                    briefs={p:self.store.setting('brief:'+now_cn().date().isoformat()+':'+p) for p in ('盘前','盘中','盘后')})
     def add(self,code):
         quote=self.market.quote(code)
-        with self.lock:self.store.add(code,quote['name'])
+        with self.lock:
+            self.store.add(code,quote['name'],enabled=False)
+            self.store.put_cache(code,{**self.store.cache(code),'quote':quote,'quote_checked':now_cn().isoformat(),'quote_error':''})
         self.launch_check()
         return quote
     def configure(self,data):
@@ -108,7 +114,6 @@ class Monitor:
         try:
             for watch in self.store.watches():
                 if self.stop.is_set():break
-                if not watch['enabled']:continue
                 code=watch['code'];old=self.store.cache(code)
                 try:
                     q=self.market.quote(code)
@@ -154,9 +159,9 @@ class Monitor:
                     error=str(exc) if isinstance(exc,ValueError) else '行情服务暂不可用，请稍后重试（'+type(exc).__name__+'）'
                     with self.lock:
                         current=next((w for w in self.store.watches() if w['code']==code),None)
-                        if not current or not current['enabled'] or self.stop.is_set():continue
+                        if not current or self.stop.is_set():continue
                         self.store.put_cache(code,{**old,'health':'数据异常','message':error,'checked':now.isoformat(),'signal':'本次未判断'})
-                        self.notify_event(code,'数据异常',watch['name']+' '+code+'\n'+error,'error:'+code+':'+now.date().isoformat(),push=self.store.setting('enabled',True))
+                        if current['enabled']:self.notify_event(code,'数据异常',watch['name']+' '+code+'\n'+error,'error:'+code+':'+now.date().isoformat(),push=self.store.setting('enabled',True))
             self.last_check=now.isoformat()
         finally:
             self.busy=False;self.next_check=time.time()+self.parameters()['interval_seconds']
@@ -201,18 +206,42 @@ class Monitor:
         while not self.stop.is_set():
             now=now_cn()
             catchup=now.hour*60+now.minute>=910 and (any(e['status']=='观察中' and self.reconciled_dates.get(e['code'])!=now.date().isoformat() for e in self.store.episodes()) or any(s['enabled'] and self.reconciled_dates.get(code)!=now.date().isoformat() for code,s in self.research.subscriptions().items()))
-            if self.store.setting('enabled',True) and (session(now)!='closed' or catchup) and not self.busy and (self.next_check is None or time.time()>=self.next_check):
+            if (session(now)!='closed' or catchup) and not self.busy and (self.next_check is None or time.time()>=self.next_check):
                 self.launch_check()
             self.stop.wait(5)
     def start(self):
+        self.quote_worker=threading.Thread(target=self.quote_loop,daemon=True);self.quote_worker.start()
         self.sender=threading.Thread(target=self.notification_loop,daemon=True);self.sender.start()
         self.scheduler_thread=threading.Thread(target=self.scheduler,daemon=True);self.scheduler_thread.start()
         # Startup also reconciles observations if the computer missed the close.
         self.launch_check()
     def close(self):
         self.stop.set()
-        for thread in (self.worker,self.sender,self.scheduler_thread):
+        for thread in (self.worker,self.sender,self.scheduler_thread,self.quote_worker):
             if thread and thread is not threading.current_thread():thread.join(26)
+
+    def quote_loop(self):
+        first=True
+        while not self.stop.is_set():
+            now=now_cn();hm=now.strftime('%H:%M')
+            if first or (now.weekday()<5 and '09:00'<=hm<='15:15'):
+                for watch in self.store.watches():
+                    if self.stop.is_set():break
+                    code=watch['code']
+                    try:
+                        quote=self.market.quote(code)
+                        if (datetime.fromisoformat(quote['timestamp'])-now_cn()).total_seconds()>60:raise ValueError('行情时间超前')
+                        error=''
+                    except Exception:quote=None;error='行情获取失败，保留上次价格'
+                    with self.lock:
+                        if not any(w['code']==code for w in self.store.watches()):continue
+                        data=self.store.cache(code)
+                        if quote:data['quote']=quote
+                        data.update(quote_checked=now_cn().isoformat(),quote_error=error)
+                        self.store.put_cache(code,data)
+                if not self.stop.is_set():save_brief(self)
+                first=False
+            self.stop.wait(30)
 
     def demo(self):
         # Isolated deterministic fixtures: no database writes, live quotes or messages.

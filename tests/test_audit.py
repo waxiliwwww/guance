@@ -26,7 +26,7 @@ class ChangingMarket:
 class CrossSessionTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
-        self.store=Store(self.tmp.name);self.store.add('159516','测试ETF');self.push=RecordingNotifier()
+        self.store=Store(self.tmp.name);self.store.add('159516','测试ETF',enabled=True);self.push=RecordingNotifier()
     def test_preopen_cache_refreshes_when_quote_date_rolls(self):
         market=ChangingMarket(datetime(2026,12,7,15,1,tzinfo=CN));m=Monitor(self.store,market,self.push)
         m.check(clock=datetime(2026,12,8,8,tzinfo=CN))

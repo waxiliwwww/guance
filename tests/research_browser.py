@@ -27,7 +27,9 @@ with tempfile.TemporaryDirectory(dir=out) as folder:
         for _ in range(100):
             try:call('/api/state');break
             except Exception:time.sleep(.1)
-        for code in ('159516','518880','513120'):call('/api/watch/add',{'code':code})
+        for code in ('159516','518880','513120'):
+            call('/api/watch/add',{'code':code})
+            call('/api/watch/update',{'code':code,'enabled':True,'mode':'both'})
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='chrome',headless=True)
             page=browser.new_page(viewport={'width':1500,'height':1050});errors=[]

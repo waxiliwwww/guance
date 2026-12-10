@@ -12,8 +12,10 @@ class Store:
             db.executescript('''
             PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS watch_groups(name TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS watch_meta(code TEXT PRIMARY KEY,group_name TEXT NOT NULL DEFAULT '',pinned INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS research(id TEXT PRIMARY KEY,created TEXT NOT NULL,code TEXT NOT NULL,payload TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS watch(code TEXT PRIMARY KEY,name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,mode TEXT NOT NULL DEFAULT 'both');
+            CREATE TABLE IF NOT EXISTS watch(code TEXT PRIMARY KEY,name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,mode TEXT NOT NULL DEFAULT 'both');
             CREATE TABLE IF NOT EXISTS cache(code TEXT PRIMARY KEY,value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS episodes(id INTEGER PRIMARY KEY,code TEXT NOT NULL,date TEXT NOT NULL,status TEXT NOT NULL,payload TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,code TEXT,kind TEXT NOT NULL,created TEXT NOT NULL,body TEXT NOT NULL,delivery TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '',unique_key TEXT UNIQUE);
@@ -38,16 +40,43 @@ class Store:
             db.executemany('INSERT OR REPLACE INTO settings VALUES (?,?)',[(key,json.dumps(value,ensure_ascii=False,allow_nan=False)) for key,value in values.items()])
     def watches(self):
         with self.connect() as db:return [dict(r) for r in db.execute('SELECT * FROM watch ORDER BY rowid')]
-    def add(self,code,name):
+    def add(self,code,name,enabled=False):
         with self.connect() as db:
             if db.execute('SELECT COUNT(*) FROM watch').fetchone()[0]>=30:raise ValueError('首版最多监控 30 只 ETF。')
-            db.execute('INSERT OR IGNORE INTO watch(code,name) VALUES (?,?)',(code,name))
+            db.execute('INSERT OR IGNORE INTO watch(code,name,enabled) VALUES (?,?,?)',(code,name,int(enabled)))
     def update_watch(self,code,enabled,mode):
         with self.connect() as db:
             db.execute('UPDATE watch SET enabled=?,mode=? WHERE code=?',(int(enabled),mode,code))
+            if not enabled:db.execute("UPDATE events SET delivery='已取消',detail='提醒已关闭' WHERE code=? AND delivery='等待发送'",(code,))
+    def groups(self):
+        with self.connect() as db:return [r[0] for r in db.execute('SELECT name FROM watch_groups ORDER BY rowid')]
+    def metadata(self):
+        with self.connect() as db:return {r['code']:dict(r) for r in db.execute('SELECT * FROM watch_meta')}
+    def edit_group(self,name,new_name=None,remove=False):
+        if type(remove) is not bool:raise ValueError('分组操作无效。')
+        if not isinstance(name,str) or not 1<=len(name.strip())<=20:raise ValueError('分组名需为1—20字。')
+        name=name.strip()
+        with self.connect() as db:
+            if remove:
+                db.execute("UPDATE watch_meta SET group_name='' WHERE group_name=?",(name,))
+                db.execute('DELETE FROM watch_groups WHERE name=?',(name,))
+            elif new_name is not None:
+                if not isinstance(new_name,str) or not 1<=len(new_name.strip())<=20:raise ValueError('新分组名需为1—20字。')
+                new_name=new_name.strip()
+                if db.execute('SELECT 1 FROM watch_groups WHERE name=?',(new_name,)).fetchone():raise ValueError('分组已存在。')
+                db.execute('UPDATE watch_groups SET name=? WHERE name=?',(new_name,name))
+                db.execute('UPDATE watch_meta SET group_name=? WHERE group_name=?',(new_name,name))
+            else:db.execute('INSERT OR IGNORE INTO watch_groups VALUES (?)',(name,))
+    def organize(self,code,group,pinned):
+        if type(pinned) is not bool or not isinstance(group,str):raise ValueError('收藏设置无效。')
+        with self.connect() as db:
+            if not db.execute('SELECT 1 FROM watch WHERE code=?',(code,)).fetchone():raise ValueError('请先加入自选。')
+            if group and not db.execute('SELECT 1 FROM watch_groups WHERE name=?',(group,)).fetchone():raise ValueError('分组不存在。')
+            db.execute('INSERT OR REPLACE INTO watch_meta VALUES (?,?,?)',(code,group,int(pinned)))
     def remove(self,code):
         with self.connect() as db:
             db.execute('DELETE FROM watch WHERE code=?',(code,))
+            db.execute('DELETE FROM watch_meta WHERE code=?',(code,))
             db.execute("UPDATE episodes SET status='已移除' WHERE code=? AND status='观察中'",(code,))
             db.execute('DELETE FROM settings WHERE key=?',('strategy:'+code,))
             db.execute("UPDATE events SET delivery='已取消',detail='关注项已移除' WHERE code=? AND delivery='等待发送'",(code,))

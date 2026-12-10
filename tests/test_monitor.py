@@ -65,7 +65,7 @@ class ServiceTest(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.store=Store(self.temp.name);self.push=RecordingNotifier();self.monitor=Monitor(self.store,FakeMarket(),self.push)
-        self.store.add('159516','测试 ETF')
+        self.store.add('159516','测试 ETF',enabled=True)
     def support_data(self,date='2026-11-03',price=1.01):
         q=dict(date=date,price=price,timestamp=date+'T10:00:00+08:00',source='受控数据')
         a=dict(supports=[dict(label='测试平台',value=1,width=.02,kind='震荡低点',date='2026-11-02')],basis_date='2026-11-02',basis_close=1.03)
@@ -124,7 +124,7 @@ class ServiceTest(unittest.TestCase):
     def test_pause_or_remove_during_failed_request_does_not_notify(self):
         for remove in (False,True):
             with self.subTest(remove=remove):
-                self.store.add('159516','测试 ETF');self.store.update_watch('159516',True,'both')
+                self.store.add('159516','测试 ETF',enabled=True);self.store.update_watch('159516',True,'both')
                 entered,release=threading.Event(),threading.Event()
                 class BlockingMarket:
                     def quote(_,code):entered.set();release.wait(3);raise OSError('network')

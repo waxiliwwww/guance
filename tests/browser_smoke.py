@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(dir=work,prefix='etf-ui-') as folder:
             browser=p.chromium.launch(channel='chrome',headless=True)
             ctx=browser.new_context(viewport={'width':1440,'height':1080})
             page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-            page.goto(url);page.get_by_text('先添加一只 ETF',exact=True).wait_for()
+            page.goto(url+'/monitor');page.get_by_text('先添加一只 ETF',exact=True).wait_for()
             page.screenshot(path=str(shots/'01-empty.png'),full_page=True)
             for code in ('159516','518880','513120'):
                 page.locator(f'[data-add="{code}"]').click()
@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(dir=work,prefix='etf-ui-') as folder:
                 assert len(w['data']['bars'])>=60,w
             page.locator('[data-code="518880"]').click()
             assert page.locator('#chart svg').count()==1
-            page.locator('#watch-toggle').click();wait_state(page,'state.watches.find(w=>w.code==="518880").enabled===0')
+            page.locator('#watch-toggle').click();wait_state(page,'state.watches.find(w=>w.code==="518880").enabled===1')
             page.screenshot(path=str(shots/'03-paused.png'),full_page=True)
             page.locator('#watch-toggle').click()
             page.locator('#settings-open').click();page.locator('#band').locator('..')

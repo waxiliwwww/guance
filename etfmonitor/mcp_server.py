@@ -1,11 +1,12 @@
 """MCP adapter for the running local service; one database/monitoring owner."""
 import argparse
 import json
+from . import __version__
 from urllib.request import Request,urlopen
 
 def build_server(port=18765,mcp_port=18766):
     from mcp.server.mcpserver import MCPServer
-    app=MCPServer('ETF研究与观察',version='0.2.0')
+    app=MCPServer('ETF研究与观察',version=__version__)
     base=f'http://127.0.0.1:{int(port)}'
     def request(path,data=None):
         headers={}
@@ -24,7 +25,7 @@ def build_server(port=18765,mcp_port=18766):
     def get_watchlist()->dict:
         """查询关注ETF、策略订阅、提醒和最近研究。不返回凭据。"""
         s=request('/api/state')
-        return {k:s[k] for k in ('watches','subscriptions','research_runs','events','wechat_configured')}
+        return {k:s[k] for k in ('watches','subscriptions','research_runs','events','wechat_configured','groups','metadata','brief','briefs')}
     @app.tool()
     def compare_etf_strategies(code:str,mode:str='pullback',band_atr:float=.5,
                               confirm_days:int=3,hold_days:int=10,target_atr:float=2.)->dict:

@@ -45,7 +45,7 @@ class ResearchTests(unittest.TestCase):
             self.assertAlmostEqual(t['entry_price'],self.bars[i]['open']*(1+self.config['slippage']),places=6)
             self.assertGreater(t['commission'],0)
     def test_forward_replay_restart_dedup_and_paused_remove(self):
-        self.store.add('159516','ETF')
+        self.store.add('159516','ETF',enabled=True)
         sub=dict(run_id='test',variant='near',config=self.config,enabled=True,state={},
                  activated=self.bars[60]['date']+'T09:00:00+08:00',cursor=self.bars[59]['date'],basis_close=self.bars[59]['close'])
         self.store.set_setting('strategy:159516',sub)
@@ -67,7 +67,7 @@ class ResearchTests(unittest.TestCase):
         with self.assertRaises(ValueError):checked_bars(self.bars[:60])
         with self.assertRaises(ValueError):checked_bars(self.bars+[self.bars[-1]])
     def test_snapshot_immutable_and_activation_flat(self):
-        self.store.add('159516','ETF')
+        self.store.add('159516','ETF',enabled=True)
         run=dict(id='example',code='159516',created='now',bars=self.bars,
                  variants=[dict(id='near',config=self.config)])
         self.store.save_research(run);run['variants'][0]['config']['hold_days']=60

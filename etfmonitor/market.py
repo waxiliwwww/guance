@@ -4,6 +4,7 @@ import re
 import math
 from datetime import datetime, timezone, timedelta
 from urllib.request import Request, urlopen
+from urllib.parse import quote as encode_query
 
 CN = timezone(timedelta(hours=8))
 
@@ -30,6 +31,36 @@ def get_text(url, encoding='utf-8'):
 
 class TencentMarket:
     name = '腾讯公开行情'
+
+    def search(self,query):
+        query=query.strip()
+        if not 1<=len(query)<=40:raise ValueError('请输入名称、代码或拼音，最多40字。')
+        raw=get_text('https://smartbox.gtimg.cn/s3/?q='+encode_query(query)+'&t=all','gbk')
+        match=re.search(r'="(.*)"',raw)
+        if not match:raise ValueError('搜索服务没有返回有效结果。')
+        value=json.loads('"'+match.group(1)+'"')
+        found=[]
+        for item in value.split('^'):
+            fields=item.split('~')
+            if len(fields)<5 or fields[0] not in ('sh','sz') or 'ETF' not in fields[2].upper():continue
+            try:symbol_for(fields[1])
+            except ValueError:continue
+            found.append(dict(code=fields[1],name=fields[2],market=fields[0]))
+        return found
+
+    def intraday(self,code):
+        symbol=symbol_for(code)
+        payload=json.loads(get_text('https://web.ifzq.gtimg.cn/appstock/app/minute/query?code='+symbol))
+        item=payload.get('data',{}).get(symbol,{}).get('data',{})
+        date=item.get('date','');points=[]
+        if re.fullmatch(r'\d{8}',date):date=date[:4]+'-'+date[4:6]+'-'+date[6:]
+        datetime.strptime(date,'%Y-%m-%d')
+        for line in item.get('data',[]):
+            values=line.split();price=float(values[1])
+            if not math.isfinite(price) or price<=0:raise ValueError('分时价格异常。')
+            points.append(dict(time=values[0][:2]+':'+values[0][2:],price=price))
+        if not points:raise ValueError('暂无分时数据。')
+        return dict(date=date,points=points,source=self.name)
 
     def quote(self, code):
         symbol = symbol_for(code)
