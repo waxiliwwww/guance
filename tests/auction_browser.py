@@ -12,6 +12,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(channel='chrome',headless=True);page=b.new_page(viewport={'width':1440,'height':1050});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto(os.environ.get('ETF_TEST_URL','http://127.0.0.1:18766'))
  page.wait_for_selector('.auction-strip[data-date]',timeout=45000)
+ page.locator('.auction-heading').click()
  assert page.locator('.auction-strip circle').count()>=10
  page.locator('[data-indicator="BOLL"]').click()
  page.wait_for_selector('.auction-strip[data-date]');page.wait_for_timeout(1000)
@@ -22,6 +23,7 @@ with sync_playwright() as p:
  dates=page.locator('.auction-strip').evaluate_all('(els)=>els.map(e=>({date:e.dataset.date,points:e.dataset.points}))')
  page.wait_for_timeout(800);page.screenshot(path=str(out/'compare.png'),full_page=True)
  page.locator('#compare-view').click();page.wait_for_selector('.auction-strip[data-date]')
+ page.locator('.auction-content').evaluate('(e)=>e.open=true')
  page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(1200)
  width=page.locator('.auction-strip svg').evaluate('(e)=>({view:e.viewBox.baseVal.width,actual:e.getBoundingClientRect().width})')
  assert abs(width['view']-width['actual'])<4,width

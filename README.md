@@ -1,4 +1,4 @@
-# ETF 观察 0.4.4
+# ETF 观察 0.4.5
 
 双击“打开ETF观察.vbs”，或访问已启动的 http://127.0.0.1:18765 。这是接真实公开行情的本机应用，不是离线模拟样例。日常流程见 [DAILY.md](DAILY.md)，研究工具保留 /research 二级入口。
 
@@ -37,3 +37,5 @@ Python 3.10+；核心监控仅标准库，回测/MCP使用requirements-research.
 python -m unittest discover -s tests -q 运行规则、持久化及数据合同测试。tests/daily_browser.py在隔离服务通过真实行情执行日常流程；tests/browser_smoke.py回归原监控；tests/research_browser.py回归研究。tests/live_layout.py针对已有三只自选的测试服务（ETF_TEST_URL，默认18766）验证光标、缩放、拖动后刷新保留位置、并排和移动排版，不发送消息。
 
 本机Git main保存验收版本，独立工作树开发并验证后快进；无远端配置，无公开上传。
+
+0.4.5：顶部显示今日与近5/20交易日涨幅（前复权，盘中截至最新报价），成交额比较上一交易日同一分钟累计金额，不作线性全天预测。点报价查看开高低收、原始量额、比较时间与金额。正常整串OHLC随光标查看，竞价盘后收起可原位展开；比较标的选择归更多菜单。HTTP /api/overview与MCP get_market_overview共用统计。缺少昨日对应分钟、报价基准未对齐或源延迟时显示缺失，不填0。

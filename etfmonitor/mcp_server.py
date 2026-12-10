@@ -22,6 +22,11 @@ def build_server(port=18765,mcp_port=18766):
                                    'validation':{k:x for k,x in v['validation'].items() if k not in ('equity','signals')}} for v in run['variants']],
                 'chart_url':base+'/research'}
     @app.tool()
+    def get_market_overview(code:str)->dict:
+        """近5/20交易日涨幅、成交额较昨日同一时刻比较及时间和来源；不是全天预测。"""
+        from urllib.parse import urlencode
+        return request('/api/overview?'+urlencode(dict(code=code)))
+    @app.tool()
     def get_etf_auction(code:str)->dict:
         """ETF当日盘前竞价分钟参考价与源报告的成交，非逐笔撮合，不含虚拟匹配/未匹配量。"""
         from urllib.parse import urlencode

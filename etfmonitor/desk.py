@@ -102,6 +102,29 @@ class Desk:
         result=dict(code=code,period=period,kind=kind,adjust=actual,requested_adjust=adjust,source='腾讯公开行情',fetched_at=now_cn().isoformat(),bars=rows,indicators=indicators(rows),volume_unit='手',last_bar_may_be_incomplete=True)
         with self.lock:self.cache[key]=(time.monotonic(),result)
         return result
+    def overview(self,code):
+        symbol=symbol_for(code);q=self.monitor.store.cache(code).get('quote')
+        if not q:raise ValueError('尚无报价。')
+        result=dict(code=code,date=q['date'],returns={},activity=None,errors={})
+        try:
+            d=self.bars(code,'day','qfq');bars=d['bars']
+            if bars[-1]['date'][:10]!=q['date']:raise ValueError('日线与报价日期未对齐。')
+            if len(bars)<2 or abs(bars[-2]['close']-q['previous'])>=0.00051:raise ValueError('近期涨幅的复权基准尚未对齐。')
+            aligned=bars[:-1]+[{**bars[-1],'close':q['price'],'date':q['timestamp']}]
+            result['returns']=trailing_returns(aligned)
+            prior=bars[-2]['date'][:10] if len(bars)>1 else None
+        except Exception as e:
+            result['errors']['returns']=str(e);prior=None
+        try:
+            key=('activity',code);old=self.cache.get(key)
+            if old and time.monotonic()-old[0]<30:payload=old[1]
+            else:
+                payload=json.loads(get_text('https://web.ifzq.gtimg.cn/appstock/app/day/query?code='+symbol))
+                self.cache[key]=(time.monotonic(),payload)
+            if not prior:raise ValueError('缺少上一交易日基准。')
+            result['activity']=same_time_amount(payload,symbol,q,prior)
+        except Exception as e:result['errors']['activity']=str(e)
+        return result
     def auction(self,code):
         symbol_for(code);key=('auction',code)
         with self.lock:
@@ -179,3 +202,32 @@ def normalize_auction(payload,code):
         total_volume=sum(t['volume_lots'] for t in trades);total_amount=sum(t['amount'] for t in trades)
         reported=dict(reported_at=trades[-1]['reported_at'],price=total_amount/(total_volume*100),volume_lots=total_volume,amount=total_amount)
     return dict(code=code,date=day,previous=previous,points=points,reported_trade=reported,trade_records=trades,source='东方财富公开盘前分时',fetched_at=now_cn().isoformat(),note='分钟采样参考价，不是逐笔撮合；成交时刻按源记录显示，未提供虚拟匹配量和未匹配量。')
+
+
+def trailing_returns(bars):
+    return {str(n):dict(change_pct=(bars[-1]['close']/bars[-1-n]['close']-1)*100,start=bars[-1-n]['date'],end=bars[-1]['date'],basis='前复权收盘，末根为当日最新价') for n in (5,20) if len(bars)>n}
+
+def same_time_amount(payload,symbol,quote,prior):
+    days=payload.get('data',{}).get(symbol,{}).get('data',[]);series={}
+    for day in days:
+        date=datetime.strptime(day['date'],'%Y%m%d').date().isoformat()
+        if date not in (quote['date'],prior):continue
+        points={};last=-1;last_time=''
+        for raw in day['data']:
+            f=raw.split();tm=f[0]
+            if not ('0930'<=tm<='1130' or '1300'<=tm<='1500'):continue
+            amount=float(f[3])
+            if not math.isfinite(amount) or amount<last or tm<=last_time:raise ValueError('累计成交额或时间异常。')
+            points[tm]=amount;last=amount;last_time=tm
+        series[date]=points
+    current=series.get(quote['date'],{});previous=series.get(prior,{})
+    limit=quote['timestamp'][11:16].replace(':','')
+    available=sorted(t for t in current if t<=limit)
+    if not available:raise ValueError('尚无可比较的盘中成交额。')
+    tm=available[-1]
+    if tm not in previous or previous[tm]<=0:raise ValueError('缺少昨日同一分钟成交额。')
+    expected=min(limit,'1500')
+    if '1130'<expected<'1300':expected='1130'
+    mins=lambda t:int(t[:2])*60+int(t[2:])
+    if mins(expected)-mins(tm)>3:raise ValueError('成交额数据延迟。')
+    return dict(change_pct=(current[tm]/previous[tm]-1)*100,current_amount=current[tm],previous_amount=previous[tm],date=quote['date'],previous_date=prior,time=tm[:2]+':'+tm[2:],source='腾讯五日分时累计成交额',basis='同一时刻累计成交额比较，含开盘成交；不是全天预测')
