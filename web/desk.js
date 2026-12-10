@@ -60,3 +60,7 @@ function compactHeader(w){const q=w.data.quote,full=$('freshness').textContent;$
 function compactChartInfo(d){const row=deskCharts.get(d.code);if(row){row.el.parentElement.querySelector('.chart-meta').title=row.el.parentElement.querySelector('.chart-meta').textContent}$('data-details').textContent=$('freshness').title+'\n'+d.source+' · '+d.kind+' · '+({'qfq':'前复权','hfq':'后复权','none':'不复权'})[d.adjust]+'\n最后一根可能尚未完成；分时为价格采样。'}
 document.addEventListener('click',e=>{if(e.target.closest('.menu-body button,.menu-body a')){e.target.closest('details.menu')?.removeAttribute('open')}for(const menu of document.querySelectorAll('details.menu[open]'))if(!menu.contains(e.target))menu.removeAttribute('open')});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('details.menu[open]').forEach(m=>m.removeAttribute('open'))});
+
+// Wheel belongs to page scrolling; intercept before the chart library cancels its default action.
+$('live-charts').addEventListener('wheel',e=>e.stopPropagation(),{capture:true,passive:true});
+for(const [id,factor] of [['zoom-in',1.25],['zoom-out',.8]])$(id).onclick=()=>{for(const row of deskCharts.values()){const range=row.c.getVisibleRange();row.c.zoomAtDataIndex(factor,Math.max(0,Math.min(row.data.bars.length-1,range.to-1)),0)}};
