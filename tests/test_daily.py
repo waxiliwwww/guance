@@ -69,4 +69,37 @@ class DailyTests(unittest.TestCase):
         self.assertIn('不完整',result['headline'])
         self.assertIn('形态判断失败',result['issues'][0]['reason'])
 
+class FocusTests(unittest.TestCase):
+    setUp=DailyTests.setUp
+    tearDown=DailyTests.tearDown
+    def data(self,price=4.1):
+        return dict(quote={**self.q,'price':price,'high':4.2},health='正常',
+            bars=[dict(date='2026-12-09',close=4.,high=4.2)],
+            analysis=dict(basis_date='2026-12-09',supports=[dict(value=4.1,width=.1,label='MA20')]))
+    def test_near_support_names_missing_and_next_condition_without_enabling(self):
+        self.store.put_cache('510300',self.data())
+        b=overview(self.m,datetime(2026,12,10,10,1,tzinfo=CN));c=b['focus'][0]
+        self.assertIn('4.200',c['missing']);self.assertIn('收盘',c['wait'])
+        self.assertFalse(c['alert_enabled']);self.assertEqual(self.store.events(),[])
+    def test_large_gain_far_from_support_is_not_priority(self):
+        self.store.put_cache('510300',self.data(5.))
+        b=overview(self.m,datetime(2026,12,10,10,1,tzinfo=CN))
+        self.assertEqual(b['focus'],[]);self.assertIn('4.000–4.200',b['deferred'][0]['reason'])
+    def test_observation_keeps_frozen_support_and_not_intraday_confirmation(self):
+        self.store.update_watch('510300',True,'both')
+        d=self.data(4.25);d['analysis']['supports'][0]['value']=5
+        self.store.put_cache('510300',d)
+        self.store.open_observation('510300','2026-12-10',dict(value=4.1,width=.1,labels=['冻结支撑'],basis_date='2026-12-09',basis_close=4.,date='2026-12-10',confirm_days=3),'2026-12-10T10:00:00+08:00','body')
+        b=overview(self.m,datetime(2026,12,10,10,1,tzinfo=CN))
+        self.assertEqual(b['focus'][0]['status'],'等待企稳')
+        self.assertIn('4.000–4.200',b['focus'][0]['why'])
+
+    def test_stale_quote_cannot_be_focus(self):
+        self.store.put_cache('510300',self.data())
+        self.assertEqual(overview(self.m,datetime(2026,12,10,10,10,tzinfo=CN))['focus'],[])
+    def test_inconsistent_history_not_focus(self):
+        d=self.data();d['bars'][0]['close']=3
+        self.store.put_cache('510300',d)
+        self.assertEqual(overview(self.m,datetime(2026,12,10,10,1,tzinfo=CN))['focus'],[])
+
 if __name__=='__main__':unittest.main()
