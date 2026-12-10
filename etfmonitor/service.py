@@ -148,7 +148,7 @@ class Monitor:
                     with self.lock:
                         current=next((w for w in self.store.watches() if w['code']==code),None)
                         if not current:continue
-                        analysis=analyze(prior,self.parameters(),current['mode'])
+                        analysis=analyze(prior,{**self.parameters(),'price_tick':.01 if q.get('kind')=='stock' else .001},current['mode'])
                         data=dict(quote=q,bars=bars,analysis=analysis,history_date=now.date().isoformat(),checked=now.isoformat(),
                                   health='正常' if ready else '等待行情',message=reason,signal='非监控时段' if phase=='closed' else '条件未触发')
                         if current['enabled'] and self.store.setting('enabled',True) and not self.stop.is_set():

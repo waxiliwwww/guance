@@ -153,7 +153,7 @@ class Desk:
             failed=self.cache.get(('auction_error',code))
             if failed and time.monotonic()-failed[0]<30:raise OSError(failed[1])
             errors=[];result=None
-            params=dict(fields1='f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13',fields2='f51,f52,f53,f54,f55,f56,f57,f58',ndays='1',iscr='1',iscca='0',secid=('1.' if code.startswith('5') else '0.')+code)
+            params=dict(fields1='f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13',fields2='f51,f52,f53,f54,f55,f56,f57,f58',ndays='1',iscr='1',iscca='0',secid=('1.' if symbol_for(code).startswith('sh') else '0.')+code)
             req=Request('https://push2.eastmoney.com/api/qt/stock/trends2/get?'+urlencode(params),headers={'User-Agent':'Mozilla/5.0','Referer':'https://quote.eastmoney.com/'})
             try:
                 with urlopen(req,timeout=4) as r:result=normalize_auction(json.loads(r.read(4000000)),code)

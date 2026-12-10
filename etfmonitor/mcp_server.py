@@ -22,6 +22,11 @@ def build_server(port=18765,mcp_port=18766):
                                    'validation':{k:x for k,x in v['validation'].items() if k not in ('equity','signals')}} for v in run['variants']],
                 'chart_url':base+'/research'}
     @app.tool()
+    def search_instruments(query:str)->list:
+        """按名称、6位代码或拼音首字母搜索沪深A股和场内ETF，返回代码、市场、名称和类型；不自动收藏或启用提醒。"""
+        from urllib.parse import urlencode
+        return request('/api/search?'+urlencode(dict(q=query)))
+    @app.tool()
     def get_market_overview(code:str)->dict:
         """近5/20日涨幅与成交额。activity.current_amount/change_amount是同刻累计额/较昨同刻增减；activity.forecast是历史轮廓法全天粗估，含available、total、change_amount、样本数与依据，actual表示收盘实际值。金额单位元。"""
         from urllib.parse import urlencode

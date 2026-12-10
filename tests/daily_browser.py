@@ -69,8 +69,9 @@ with tempfile.TemporaryDirectory(dir=out) as folder:
             page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(500)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             page.screenshot(path=str(out/'mobile.png'),full_page=True)
+            page.locator('#watchlist-toggle').click();page.wait_for_timeout(200)
             click_secondary(page,'#groups-open');page.locator('[data-delete="宽基观察"]').click();wait(page,'!state.groups.length')
-            assert len(state()['watches'])==1;page.locator('[data-close="group-dialog"]').click()
+            assert len(state()['watches'])==1;page.locator('[data-close="group-dialog"]').click();page.locator('#watchlist-close').click();page.wait_for_timeout(200)
             click_secondary(page,'#remove');page.locator('#confirm-remove').click();wait(page,'!state.watches.length')
             assert not errors,errors
             (out/'result.json').write_text(json.dumps({'errors':errors,'flows':['search outside presets','favorite without alerts','intraday real data','red green quote','create group','move','pin','reload','filter group','enable and disable alert','daily K','phase record missing truthfully','mobile no overflow','delete group preserves favorite','remove favorite']},ensure_ascii=False,indent=2),encoding='utf-8')

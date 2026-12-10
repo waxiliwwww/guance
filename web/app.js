@@ -13,7 +13,7 @@ function render(){
  const failures=state.watches.filter(w=>w.enabled&&w.data.health==='数据异常').length;
  $('heartbeat').textContent=state.busy?'正在检查':!state.enabled?'监控已暂停':failures?`${failures} 只数据异常`:state.phase==='closed'?'后台运行 · 非监控时段':'监控运行中';$('heartbeat').className='pill'+(failures?' bad':!state.enabled?' warn':'');
  if(testEventId){const e=state.events.find(e=>e.id===testEventId);if(e)$('test-result').textContent=e.delivery+'：'+(e.detail||'等待后台发送');}
- $('overview').textContent=state.watches.length?`${state.watches.length} 只 ETF，集中关注`:'你的 ETF 工作台';
+ $('overview').textContent=state.watches.length?`${state.watches.length} 只自选，集中关注`:'你的 ETF 工作台';
  $('summary-text').textContent=`${state.phase==='intraday'?'交易时段':state.phase==='closing'?'收盘核对时段':'非监控时段'} · 每 ${state.parameters.interval_seconds/60} 分钟检查 · 微信${state.wechat_configured?'已配置':'尚未配置'}`;
  $('toggle').textContent=state.enabled?'暂停监控':'恢复监控';$('check').disabled=state.busy;$('check').textContent=state.busy?'检查中…':'立即检查';
  $('watch-count').textContent=state.watches.length+' 只';$('event-count').textContent=state.events.length;
@@ -27,9 +27,9 @@ function render(){
  $('events').innerHTML=state.events.map(e=>eventCard(e,true)).join('')||'<div class="empty"><h3>尚无提醒记录</h3><p>条件触发、数据异常和微信测试都会在这里留下记录。</p></div>';
  $('last-check').textContent='最近完整检查：'+date(state.last_check);
 }
-function renderDetail(w){const d=w.data,q=d.quote,a=d.analysis;$('stock-code').textContent=w.code+' · 场内 ETF';$('stock-name').textContent=w.name;$('price').textContent=number(q?.price);const change=q?(q.price/q.previous-1)*100:null;$('change').textContent=change===null?'':`${change>=0?'+':''}${number(change,2)}%`;$('change').className=change>=0?'up':'down';
+function renderDetail(w){const d=w.data,q=d.quote,a=d.analysis;$('stock-code').textContent=w.code+' · '+(q?.kind==='stock'?'A股':'场内ETF');$('stock-name').textContent=w.name;$('price').textContent=number(q?.price);const change=q?(q.price/q.previous-1)*100:null;$('change').textContent=change===null?'':`${change>=0?'+':''}${number(change,2)}%`;$('change').className=change>=0?'up':'down';
  $('data-status').textContent=d.health?`${d.health} · ${!state.enabled||!w.enabled?'监控已暂停':d.signal||''}\n${d.message||''}${q?'\n'+q.source+' · 行情时间 '+date(q.timestamp):''}`:'正在获取行情和历史数据…';$('data-status').className='notice'+(d.health==='数据异常'?' error':'');
- $('rule-mode').value=w.mode;$('watch-toggle').textContent=w.enabled?'暂停此 ETF':'恢复此 ETF';
+ $('rule-mode').value=w.mode;$('watch-toggle').textContent=w.enabled?'暂停此标的':'恢复此标的';
  $('metrics').innerHTML=[['市场结构',a?.trend||'待计算'],['MA20',number(a?.ma20)],['波动 ATR14',number(a?.atr)]].map(([label,v])=>`<div class="metric"><span>${label}</span><strong>${escapeHTML(v)}</strong></div>`).join('');
  $('supports').innerHTML=a?.supports?.length?a.supports.map(s=>`<div class="support"><div>${escapeHTML(s.label)}<br><span>${escapeHTML(s.kind)}</span></div><div>${number(s.value)}<br><span>± ${number(s.width)}</span></div></div>`).join(''):'<p class="muted">当前未识别出符合所选形态的支撑，不强行生成信号。</p>';
  $('rule-explanation').textContent=`接近支撑先预警；${state.parameters.confirm_days} 个交易日内收盘守住支撑并超过昨日最高价才确认。持续停留不重复提醒。`;
@@ -57,7 +57,7 @@ $('check').onclick=e=>action(async()=>{const result=await api('/api/check',{});t
 $('toggle').onclick=e=>action(()=>api('/api/settings',{enabled:!state.enabled}),e.currentTarget);
 $('watch-toggle').onclick=e=>action(()=>{const w=state.watches.find(w=>w.code===selected);return api('/api/watch/update',{code:selected,enabled:!w.enabled,mode:w.mode})},e.currentTarget);
 $('rule-mode').onchange=e=>action(()=>{const w=state.watches.find(w=>w.code===selected);return api('/api/watch/update',{code:selected,enabled:!!w.enabled,mode:e.target.value})});
-$('remove').onclick=e=>{if(confirm('移除此 ETF？已有提醒记录保留，正在观察的事件将停止。'))action(()=>api('/api/watch/remove',{code:selected}),e.currentTarget)};
+$('remove').onclick=e=>{if(confirm('移除此标的？已有提醒记录保留，正在观察的事件将停止。'))action(()=>api('/api/watch/remove',{code:selected}),e.currentTarget)};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(t=>t.classList.toggle('active',t===b));$('watch-tab').hidden=b.dataset.tab!=='watch';$('events-tab').hidden=b.dataset.tab!=='events'});
 $('settings-open').onclick=()=>{if(!state)return;const p=state.parameters;$('interval').value=p.interval_seconds;$('band').value=p.band_atr;$('days').value=p.confirm_days;$('token').value='';$('token-state').textContent=state.wechat_configured?'（已保存）':'（未配置）';$('settings').showModal()};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());

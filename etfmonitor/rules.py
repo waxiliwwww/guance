@@ -52,7 +52,7 @@ def analyze(bars, params=None, mode='both'):
     slope = ma20-mean(closes[-25:-5])
     up = ma20 > ma60 and slope > 0
     flat = abs(slope) <= a
-    width = max(0.002, params['band_atr']*a)
+    width = max(2*params.get('price_tick',.001), params['band_atr']*a)
     candidates = []
     def add(label,value,kind,date):
         if value > 0 and value <= closes[-1]+width:

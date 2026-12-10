@@ -18,10 +18,16 @@ def validate_prices(row, close='close'):
 def now_cn():
     return datetime.now(CN)
 
+def instrument_type(code):
+    if re.fullmatch(r'(?:1[56]\d{4}|5\d{5})',code):return 'etf'
+    if re.fullmatch(r'(?:60\d{4}|68\d{4}|00\d{4}|30\d{4})',code):return 'stock'
+    raise ValueError('请输入沪深A股或场内ETF的6位代码，例如600487、002384、159516。')
+
+
 def symbol_for(code):
-    if not re.fullmatch(r'(?:1[56]\d{4}|5\d{5})', code):
-        raise ValueError('请输入沪深场内 ETF 的 6 位代码，例如 159516。')
-    return ('sh' if code.startswith('5') else 'sz') + code
+    instrument_type(code)
+    return ('sh' if code.startswith(('5','6')) else 'sz') + code
+
 
 def get_text(url, encoding='utf-8'):
     request = Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Referer': 'https://gu.qq.com/'})
@@ -42,10 +48,14 @@ class TencentMarket:
         found=[]
         for item in value.split('^'):
             fields=item.split('~')
-            if len(fields)<5 or fields[0] not in ('sh','sz') or 'ETF' not in fields[2].upper():continue
-            try:symbol_for(fields[1])
+            if len(fields)<5 or fields[0] not in ('sh','sz'):continue
+            try:
+                kind=instrument_type(fields[1])
+                if symbol_for(fields[1])[:2]!=fields[0]:continue
+                if kind=='etf' and 'ETF' not in fields[2].upper():continue
+                if kind=='stock' and not fields[4].startswith('GP-A'):continue
             except ValueError:continue
-            found.append(dict(code=fields[1],name=fields[2],market=fields[0]))
+            found.append(dict(code=fields[1],name=fields[2],market=fields[0],kind=kind))
         return found
 
     def intraday(self,code):
@@ -68,11 +78,12 @@ class TencentMarket:
         match = re.search(r'="([^"]+)"', text)
         fields = match.group(1).split('~') if match else []
         if len(fields) < 35 or fields[2] != code:
-            raise ValueError('行情接口未返回该代码，请核对是否为场内 ETF。')
-        if 'ETF' not in fields[1].upper():
-            raise ValueError('首版仅支持名称中含 ETF 的场内基金。')
+            raise ValueError('行情接口未返回该代码，请核对沪深股票或ETF代码。')
+        kind=instrument_type(code)
+        if kind=='etf' and 'ETF' not in fields[1].upper():
+            raise ValueError('此基金类型暂未支持，请选择场内ETF。')
         stamp = datetime.strptime(fields[30], '%Y%m%d%H%M%S').replace(tzinfo=CN)
-        q = dict(code=code, name=fields[1], price=float(fields[3]), previous=float(fields[4]),
+        q = dict(code=code, kind=kind, market=symbol[:2], name=fields[1], price=float(fields[3]), previous=float(fields[4]),
                  open=float(fields[5]), high=float(fields[33]), low=float(fields[34]),
                  volume=float(fields[6]), timestamp=stamp.isoformat(), date=stamp.date().isoformat(),
                  source=self.name)

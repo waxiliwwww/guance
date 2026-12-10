@@ -42,3 +42,5 @@
 | 分时固定交易日、未来留白；历史视图刷新恢复；全天预估不混同刻差额 | tests/session_browser.py + tests/test_market_session.py；原始数据不注入展示空位 |
 
 | 自选位于左侧；电脑窄窗口不能改成顶部清单；手机使用左侧抽屉；缩放按钮在每张图内右下角 | tests/sidebar_browser.py 覆盖1440/820/701/390px位置、选择与独立缩放 |
+
+2026-12-10已确认：主体布局保留，补沪深A股搜索收藏；按A自选小图/分组排序、B市场背景、C动态分组/异动顺序推进。A已实现，B/C当前设计和未实施范围见DAILY.md。股票看盘不能扩大ETF回测支持范围，类型/市场核对测试见test_instruments.py，实际搜索收藏流程见stocks_browser.py。
