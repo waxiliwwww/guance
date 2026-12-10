@@ -22,6 +22,75 @@ def build_server(port=18765,mcp_port=18766):
                                    'validation':{k:x for k,x in v['validation'].items() if k not in ('equity','signals')}} for v in run['variants']],
                 'chart_url':base+'/research'}
     @app.tool()
+    def manage_watchlist(action:str,code:str,enabled:bool=False,mode:str='both',group:str|None=None,pinned:bool|None=None)->dict:
+        """收藏(add)、移除(remove)、开关形态提醒(update)、分组置顶(organize)。收藏默认不启用提醒；移除会停止关联监控。"""
+        if action not in ('add','remove','update','organize'):raise ValueError('action无效')
+        if action=='organize':
+            current=request('/api/state')['metadata'].get(code,{})
+            group=current.get('group_name','') if group is None else group
+            pinned=bool(current.get('pinned',False)) if pinned is None else pinned
+        return request('/api/watch/'+action,dict(code=code,enabled=enabled,mode=mode,group=group,pinned=pinned))
+    @app.tool()
+    def manage_group(name:str,new_name:str|None=None,remove:bool=False)->dict:
+        """创建、重命名或移除手动分组，移除分组保留自选。"""
+        return request('/api/group',dict(name=name,new_name=new_name,remove=remove))
+    @app.tool()
+    def manage_price_alert(code:str,value:float=2.,direction:str='above',expires:str='',id:str|None=None,delete:bool=False)->list:
+        """设置/删除日内涨跌幅提醒。先收藏；direction=above/below，value百分数，expires=YYYY-MM-DD。不自动开启形态提醒。"""
+        return request('/api/price-alert',dict(code=code,value=value,direction=direction,expires=expires,id=id,delete=delete))
+    @app.tool()
+    def get_workbench()->dict:
+        """查看方案、执行进度/错误/命中、点评讨论及展示命令。capabilities列出可执行条件。不要将未完成或unknown称没有机会。"""
+        return request('/api/workbench')
+    @app.tool()
+    def get_saved_revision(kind:str,id:str,revision:int)->dict:
+        """读取plan/note的已保存版本，核对旧条件、讨论原文与执行结果。"""
+        from urllib.parse import urlencode
+        return request('/api/workbench/revision?'+urlencode(dict(kind=kind,id=id,revision=revision)))
+    @app.tool()
+    def set_dashboard_view(codes:list[str],mode:str='single',period:str='intraday',indicators:list[str]|None=None,adjust:str='qfq',axis:str='percent',list_group:str|None=None,list_sort:str|None=None,list_filter:str|None=None)->dict:
+        """联动已打开看板，约15秒内切换标的、周期和指标。single1只/最多10指标；compare最多3只/3指标。浏览不自动收藏。"""
+        data=dict(codes=codes,mode=mode,period=period,indicators=indicators if indicators is not None else ['MA','VOL'],adjust=adjust,axis=axis)
+        data.update({k:v for k,v in dict(list_group=list_group,list_sort=list_sort,list_filter=list_filter).items() if v is not None})
+        return request('/api/workbench/view',data)
+    @app.tool()
+    def reset_dashboard_view()->dict:
+        """清除远程展示指令，恢复手动看盘，不删除收藏、点评或方案。"""
+        return request('/api/workbench/view',dict(clear=True))
+    @app.tool()
+    def save_analysis(title:str,body:str,codes:list[str]|None=None,kind:str='commentary',source:str='外部智能体',id:str|None=None,delete:bool=False)->dict:
+        """在看板保存点评commentary、讨论discussion或策略strategy；纯文本，注明来源。传id更新/删除。观点不自动成为执行条件。"""
+        return request('/api/workbench/note',dict(title=title,body=body,codes=codes or [],kind=kind,source=source,id=id,delete=delete))
+    @app.tool()
+    def save_tracking_plan(title:str,thesis:str,conditions:list[dict],scope:str='all',codes:list[str]|None=None,group:str='',kind:str='all',interval_seconds:int=900,expires:str='',notify:bool=False,activate:bool=False,id:str|None=None,name_contains:str='')->dict:
+        """保存明确条件方案。仅用户明确委托跟踪才activate=True，否则草稿。scope=all/watchlist/group/codes。conditions为AND列表，每项field/op/value；op>=或<=，field见get_workbench.capabilities（涨跌幅/均线距离百分数，amount元，RSI/MACD前日完成日线）。全市场最短900秒，逐批筛选，有进度/未判断；不保证逐笔实时。expires必填YYYY-MM-DD。notify决定命中后微信；同方案版本每标的每日去重。修改创建新版本，不执行任意代码。"""
+        return request('/api/workbench/plan',dict(title=title,thesis=thesis,conditions=conditions,scope=scope,codes=codes or [],group=group,kind=kind,interval_seconds=interval_seconds,expires=expires,notify=notify,activate=activate,id=id,name_contains=name_contains))
+    @app.tool()
+    def control_tracking_plan(id:str,action:str)->dict:
+        """activate/pause/archive控制方案；check立即异步检查，get_workbench读取进度。启用须有用户明确委托。"""
+        if action=='check':return request('/api/workbench/check',dict(id=id))
+        if action not in ('activate','pause','archive'):raise ValueError('action无效')
+        return request('/api/workbench/plan',dict(id=id,action=action))
+    @app.tool()
+    def configure_monitoring(enabled:bool,parameters:dict|None=None)->dict:
+        """设置通知/监控总开关，不停止行情展示。暂停时方案观察继续但不推微信。"""
+        data=dict(enabled=enabled)
+        if parameters is not None:data['parameters']=parameters
+        return request('/api/settings',data)
+    @app.tool()
+    def get_quote(code:str)->dict:
+        """查询任意支持标的当前报价、涨跌基准、五档、量额和源时间，不要求先收藏。"""
+        from urllib.parse import urlencode
+        return request('/api/quote?'+urlencode(dict(code=code)))
+    @app.tool()
+    def refresh_monitoring()->dict:
+        """请求立即检查已有形态监控；跟踪方案用control_tracking_plan(check)。"""
+        return request('/api/check',{})
+    @app.tool()
+    def get_benchmarks()->list:
+        """大盘默认指数代码：sh000001上证、sz399001深证、sz399006创业板、sh000300沪深300；可传get_quote/get_chart/set_dashboard_view。不把上证与平安银行000001混淆。"""
+        return request('/api/benchmarks')
+    @app.tool()
     def get_market_context()->dict:
         """主要指数、市场涨跌家数、行业强弱。分项返回来源、可用性、日期精度；行业源未提供行情时间，不冒充实时。"""
         return request('/api/market-context')

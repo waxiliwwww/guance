@@ -5,13 +5,14 @@ import uuid
 import math
 from . import __version__
 from datetime import datetime
-from .market import now_cn,session,quote_ready
+from .market import now_cn,session,quote_ready,instrument_type
 from .rules import DEFAULTS,analyze,nearby,resolve_episode
 from .research import Research
 from .daily import overview,save_brief
 from .desk import Desk
 from .market_context import MarketContext
 from .movements import Movements
+from .workbench import Workbench
 
 CANDIDATES=[{'code':'159516','name':'半导体设备ETF国泰'},{'code':'518880','name':'黄金ETF华安'},{'code':'513120','name':'港股创新药ETF广发'}]
 
@@ -26,6 +27,7 @@ class Monitor:
         self.desk=Desk(self)
         self.context=MarketContext();self.movements=Movements(store)
         self.quote_worker=None
+        self.workbench=Workbench(self);self.plan_worker=None
         # A crashed in-flight send is ambiguous: never blindly repeat an external message.
         for e in store.pending_deliveries():
             if e['delivery'] in ('待发送','发送中'):store.delivery(e['id'],'结果未知','上次发送时运行中断，请核对微信，不自动重复发送')
@@ -33,7 +35,7 @@ class Monitor:
     def parameters(self):return {**DEFAULTS,**self.store.setting('parameters',{})}
     def state(self):
         rows=[{**w,'data':self.store.cache(w['code'])} for w in self.store.watches()]
-        return dict(version=__version__,movements=self.movements.get(),watches=rows,events=self.store.events(),episodes=self.store.episodes(),
+        return dict(workbench=self.workbench.snapshot(),version=__version__,movements=self.movements.get(),watches=rows,events=self.store.events(),episodes=self.store.episodes(),
                     candidates=CANDIDATES,enabled=self.store.setting('enabled',True),parameters=self.parameters(),
                     wechat_configured=self.notifier.configured(),busy=self.busy,last_check=self.last_check,
                     next_check=self.next_check,server_time=now_cn().isoformat(),phase=session(now_cn()),
@@ -41,6 +43,7 @@ class Monitor:
                     price_alerts=self.desk.alerts(),groups=self.store.groups(),metadata=self.store.metadata(),brief=overview(self),
                     briefs={p:self.store.setting('brief:'+now_cn().date().isoformat()+':'+p) for p in ('盘前','盘中','盘后')})
     def add(self,code):
+        if instrument_type(code)=='index':raise ValueError('指数从大盘入口查看，无需加入收藏')
         quote=self.market.quote(code)
         with self.lock:
             self.store.add(code,quote['name'],enabled=False)
@@ -81,7 +84,11 @@ class Monitor:
                         self.store.delivery(e['id'],'已取消','条件已删除');continue
                     if e['kind'].startswith('策略') and not self.store.setting('strategy:'+e['code'],{}).get('enabled'):
                         self.store.delivery(e['id'],'已取消','策略已暂停或替换');continue
-                    if e['code'] and (not self.store.setting('enabled',True) or not watch or (not watch['enabled'] and e['kind']!='涨跌幅条件')):
+                    if e['kind']=='跟踪方案':
+                        parts=e['unique_key'].split(':');plan=next((p for p in self.workbench.records('plans') if p['id']==parts[1]),None)
+                        if not plan or plan['status']!='active' or str(plan['revision'])!=parts[2] or plan['expires']<now.date().isoformat() or not self.store.setting('enabled',True):
+                            self.store.delivery(e['id'],'已取消','方案暂停、修改、到期或总提醒已暂停');continue
+                    if e['kind']!='跟踪方案' and e['code'] and (not self.store.setting('enabled',True) or not watch or (not watch['enabled'] and e['kind']!='涨跌幅条件')):
                         self.store.delivery(e['id'],'已取消','监控已暂停或关注项已移除');continue
                     try:age=(now-datetime.fromisoformat(e['created'])).total_seconds()
                     except (ValueError,TypeError):age=float('inf')
@@ -98,7 +105,7 @@ class Monitor:
         id=self.store.event(code,kind,now_cn().isoformat(),body,key,'等待发送' if push else '仅记录')
         return id
     def deliver(self,id,kind,body):
-        try:status,detail=self.notifier.send('ETF观察 · '+kind,body)
+        try:status,detail=self.notifier.send('观策 · '+kind,body)
         except Exception:status,detail='发送失败','通知模块失败，请检查本机设置'
         self.store.delivery(id,status,detail)
     def test_notification(self):
@@ -217,6 +224,7 @@ class Monitor:
                 self.launch_check()
             self.stop.wait(5)
     def start(self):
+        self.plan_worker=threading.Thread(target=self.workbench.loop,daemon=True);self.plan_worker.start()
         self.quote_worker=threading.Thread(target=self.quote_loop,daemon=True);self.quote_worker.start()
         self.sender=threading.Thread(target=self.notification_loop,daemon=True);self.sender.start()
         self.scheduler_thread=threading.Thread(target=self.scheduler,daemon=True);self.scheduler_thread.start()
@@ -224,15 +232,20 @@ class Monitor:
         self.launch_check()
     def close(self):
         self.stop.set()
-        for thread in (self.worker,self.sender,self.scheduler_thread,self.quote_worker):
+        for thread in (self.worker,self.sender,self.scheduler_thread,self.quote_worker,self.plan_worker):
             if thread and thread is not threading.current_thread():thread.join(26)
+        for thread in list(self.workbench.jobs.values()):
+            if thread is not threading.current_thread():thread.join(26)
 
     def quote_loop(self):
         first=True
         while not self.stop.is_set():
             now=now_cn();hm=now.strftime('%H:%M')
             if first or (now.weekday()<5 and '09:00'<=hm<='15:15'):
-                for watch in self.store.watches():
+                view=self.store.setting('workbench:view') or {}
+                targets={w['code']:w for w in self.store.watches()}
+                for code in view.get('codes',[]):targets.setdefault(code,dict(code=code))
+                for watch in targets.values():
                     if self.stop.is_set():break
                     code=watch['code']
                     try:
@@ -241,7 +254,7 @@ class Monitor:
                         error=''
                     except Exception:quote=None;error='行情获取失败，保留上次价格'
                     with self.lock:
-                        if not any(w['code']==code for w in self.store.watches()):continue
+                        if not any(w['code']==code for w in self.store.watches()) and code not in (self.store.setting('workbench:view') or {}).get('codes',[]):continue
                         data=self.store.cache(code)
                         if quote:data['quote']=quote
                         data.update(quote_checked=now_cn().isoformat(),quote_error=error)

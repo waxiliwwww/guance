@@ -7,6 +7,7 @@ from urllib.request import Request, urlopen
 from urllib.parse import quote as encode_query
 
 CN = timezone(timedelta(hours=8))
+INDEXES={'sh000001':'上证指数','sz399001':'深证成指','sz399006':'创业板指','sh000300':'沪深300'}
 
 def validate_prices(row, close='close'):
     values=[row[k] for k in ('open',close,'high','low')]
@@ -19,6 +20,7 @@ def now_cn():
     return datetime.now(CN)
 
 def instrument_type(code):
+    if code in INDEXES:return 'index'
     if re.fullmatch(r'(?:1[56]\d{4}|5\d{5})',code):return 'etf'
     if re.fullmatch(r'(?:60\d{4}|68\d{4}|00\d{4}|30\d{4})',code):return 'stock'
     raise ValueError('请输入沪深A股或场内ETF的6位代码，例如600487、002384、159516。')
@@ -26,6 +28,7 @@ def instrument_type(code):
 
 def symbol_for(code):
     instrument_type(code)
+    if code in INDEXES:return code
     return ('sh' if code.startswith(('5','6')) else 'sz') + code
 
 
@@ -77,8 +80,13 @@ class TencentMarket:
         text = get_text('https://qt.gtimg.cn/q=' + symbol, 'gbk')
         match = re.search(r'="([^"]+)"', text)
         fields = match.group(1).split('~') if match else []
-        if len(fields) < 35 or fields[2] != code:
+        if len(fields) < 35 or fields[2] != symbol[-6:]:
             raise ValueError('行情接口未返回该代码，请核对沪深股票或ETF代码。')
+        return self.parse_quote(code,fields)
+
+    def parse_quote(self,code,fields):
+        symbol=symbol_for(code)
+        if len(fields)<35 or fields[2]!=symbol[-6:]:raise ValueError('代码不匹配')
         kind=instrument_type(code)
         if kind=='etf' and 'ETF' not in fields[1].upper():
             raise ValueError('此基金类型暂未支持，请选择场内ETF。')
@@ -98,6 +106,7 @@ class TencentMarket:
         q.update(amount=(optional(37)*10000 if optional(37) is not None else None),turnover_pct=optional(38),amplitude_pct=(q['high']-q['low'])/q['previous']*100,volume_unit='手',
                  bids=[dict(price=optional(i),volume_lots=optional(i+1)) for i in (9,11,13,15,17)],
                  asks=[dict(price=optional(i),volume_lots=optional(i+1)) for i in (19,21,23,25,27)])
+        if kind=='index':q.update(bids=[],asks=[],turnover_pct=None)
         return q
 
     def history(self, code):

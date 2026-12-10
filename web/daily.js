@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),num=x=>Number.isFinite(x)?x.toFixed(3):'—',pct=x=>(x>0?'+':'')+(x*100).toFixed(2)+'%',tone=x=>x>0?'up':x<0?'down':'flat';
-function priceFor(value,code){return Number.isFinite(value)?value.toFixed(/^(60|68|00|30)/.test(code)?2:3):'—'}
+function priceFor(value,code){return Number.isFinite(value)?value.toFixed(/^(60|68|00|30|sh|sz)/.test(code)?2:3):'—'}
 let lineData=null;
 let state,selected='',group='',chartMode='intraday',chart=null,searchTimer,searchVersion=0,plotVersion=0,toastTimer,changing=false;
 function toast(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',4500)}

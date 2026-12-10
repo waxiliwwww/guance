@@ -33,13 +33,21 @@ def make_server(monitor,port=18765):
             if not self.host_allowed():return self.reply({'error':'仅允许本机访问'},403)
             path=urlparse(self.path).path
             if path=='/api/state':return self.reply({**monitor.state(),'csrf':token,'app_id':'local.etf.observer', 'source_root':str(ROOT),'data_dir':str(monitor.store.directory.resolve()),'pid':os.getpid()})
+            if path=='/api/benchmarks':
+                from .market import INDEXES
+                return self.reply([dict(code=c,name=n,kind='index') for c,n in INDEXES.items()])
             if path=='/api/market-context':return self.reply(monitor.context.get())
             if path=='/api/movements':return self.reply(monitor.movements.get())
+            if path=='/api/workbench/revision':
+                q=parse_qs(urlparse(self.path).query)
+                try:return self.reply(monitor.workbench.revision(q.get('kind',[''])[0],q.get('id',[''])[0],int(q.get('revision',['0'])[0])))
+                except (ValueError,TypeError) as e:return self.reply({'error':str(e)},400)
+            if path=='/api/workbench':return self.reply(monitor.workbench.snapshot())
             if path=='/api/demo':return self.reply(monitor.demo())
-            if path in ('/api/search','/api/intraday'):
+            if path in ('/api/search','/api/intraday','/api/quote'):
                 query=parse_qs(urlparse(self.path).query)
                 try:
-                    result=monitor.market.search(query.get('q',[''])[0]) if path=='/api/search' else monitor.market.intraday(query.get('code',[''])[0])
+                    result=monitor.market.search(query.get('q',[''])[0]) if path=='/api/search' else (monitor.market.quote(query.get('code',[''])[0]) if path=='/api/quote' else monitor.market.intraday(query.get('code',[''])[0]))
                     return self.reply(result)
                 except ValueError as exc:return self.reply({'error':str(exc)},400)
                 except Exception:return self.reply({'error':'行情服务暂不可用，请稍后重试。'},502)
@@ -60,6 +68,7 @@ def make_server(monitor,port=18765):
             files={'/':('daily.html','text/html; charset=utf-8'),'/monitor':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),
                    '/daily.js':('daily.js','text/javascript; charset=utf-8'),'/daily.css':('daily.css','text/css; charset=utf-8')}
             files.update({'/context.js':('context.js','text/javascript; charset=utf-8'),'/context.css':('context.css','text/css; charset=utf-8')})
+            files.update({'/workbench.js':('workbench.js','text/javascript; charset=utf-8'),'/workbench.css':('workbench.css','text/css; charset=utf-8')})
             files.update({'/desk.js':('desk.js','text/javascript; charset=utf-8'),'/desk.css':('desk.css','text/css; charset=utf-8')})
             files.update({'/research':('research.html','text/html; charset=utf-8'),
                 '/research.js':('research.js','text/javascript; charset=utf-8'),
@@ -107,6 +116,10 @@ def make_server(monitor,port=18765):
                         with monitor.store.connect() as db:
                             db.execute("UPDATE events SET delivery='已取消',detail='策略已暂停' WHERE code=? AND kind LIKE '策略%' AND delivery='等待发送'",(code,))
                     result={'ok':True}
+                elif path=='/api/workbench/view':result=monitor.workbench.view(data)
+                elif path=='/api/workbench/note':result=monitor.workbench.note(data)
+                elif path=='/api/workbench/plan':result=monitor.workbench.plan(data)
+                elif path=='/api/workbench/check':result=monitor.workbench.check(data.get('id'))
                 elif path=='/api/movements/config':
                     with monitor.lock:monitor.movements.configure(data)
                     result=monitor.movements.get()

@@ -36,3 +36,13 @@ class InstrumentTests(unittest.TestCase):
         result=analyze(bars,{**DEFAULTS,'price_tick':.01},'both')
         self.assertTrue(result['supports'])
         self.assertTrue(all(s['width']>=.02 for s in result['supports']))
+
+
+class IndexNamespaceTests(unittest.TestCase):
+    def test_index_namespace_is_not_bank_stock(self):
+        self.assertEqual(symbol_for('000001'),'sz000001')
+        self.assertEqual(instrument_type('000001'),'stock')
+        self.assertEqual(symbol_for('sh000001'),'sh000001')
+        self.assertEqual(instrument_type('sh000001'),'index')
+        for c in ['sz399001','sz399006','sh000300']:self.assertEqual(instrument_type(c),'index')
+        with self.assertRaises(ValueError):symbol_for('sz399999')

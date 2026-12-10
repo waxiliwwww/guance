@@ -1,0 +1,981 @@
+# MCP工具清单
+
+0.7.0。由真实stdio MCP tools/list生成，共27个工具。参数以连接时返回的JSON Schema为准。
+
+流程与执行边界见[智能体工作台](WORKBENCH.md)。
+
+| 工具 | 用途 |
+| --- | --- |
+| `manage_watchlist` | 收藏(add)、移除(remove)、开关形态提醒(update)、分组置顶(organize) |
+| `manage_group` | 创建、重命名或移除手动分组，移除分组保留自选 |
+| `manage_price_alert` | 设置/删除日内涨跌幅提醒 |
+| `get_workbench` | 查看方案、执行进度/错误/命中、点评讨论及展示命令 |
+| `get_saved_revision` | 读取plan/note的已保存版本，核对旧条件、讨论原文与执行结果 |
+| `set_dashboard_view` | 联动已打开看板，约15秒内切换标的、周期和指标 |
+| `reset_dashboard_view` | 清除远程展示指令，恢复手动看盘，不删除收藏、点评或方案 |
+| `save_analysis` | 在看板保存点评commentary、讨论discussion或策略strategy；纯文本，注明来源 |
+| `save_tracking_plan` | 保存明确条件方案 |
+| `control_tracking_plan` | activate/pause/archive控制方案；check立即异步检查，get_workbench读取进度 |
+| `configure_monitoring` | 设置通知/监控总开关，不停止行情展示 |
+| `get_quote` | 查询任意支持标的当前报价、涨跌基准、五档、量额和源时间，不要求先收藏 |
+| `refresh_monitoring` | 请求立即检查已有形态监控；跟踪方案用control_tracking_plan(check) |
+| `get_benchmarks` | 大盘默认指数代码：sh000001上证、sz399001深证、sz399006创业板、sh000300沪深300；可传get_quote/get_chart/set_dashboard_view |
+| `get_market_context` | 主要指数、市场涨跌家数、行业强弱 |
+| `get_watchlist_movements` | 仅自选动态清单和当日实际观察记录，含阈值、首次/最近观察时间；不是买卖信号，不发送通知 |
+| `set_movement_thresholds` | 修改自选动态清单阈值，单位百分数；不改变提醒或交易设置 |
+| `search_instruments` | 按名称、6位代码或拼音首字母搜索沪深A股和场内ETF，返回代码、市场、名称和类型；不自动收藏或启用提醒 |
+| `get_market_overview` | 近5/20日涨幅与成交额 |
+| `get_etf_auction` | ETF当日竞价参考价；保留原始采样时刻、来源、失败原因与缓存标识 |
+| `get_chart` | 真实K线及10种指标，带时间/复权/来源 |
+| `get_interval_statistics` | 指定日期区间涨幅/收盘最大回撤/成交量 |
+| `get_watchlist` | 查询关注ETF、策略订阅、提醒和最近研究 |
+| `compare_etf_strategies` | 回测接近支撑与企稳确认两方案，保存不可变记录 |
+| `get_research` | 读取一次已保存研究的参数、数据指纹、交易记录和验证结果 |
+| `activate_strategy` | 用户明确选定已回测方案后启用监控；替换该ETF订阅 |
+| `pause_strategy` | 暂停该ETF的策略提醒，保留研究和历史 |
+
+<details>
+<summary>manage_watchlist 参数与说明</summary>
+
+收藏(add)、移除(remove)、开关形态提醒(update)、分组置顶(organize)。收藏默认不启用提醒；移除会停止关联监控。
+
+```json
+{
+  "properties": {
+    "action": {
+      "title": "Action",
+      "type": "string"
+    },
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "enabled": {
+      "default": false,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "mode": {
+      "default": "both",
+      "title": "Mode",
+      "type": "string"
+    },
+    "group": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Group"
+    },
+    "pinned": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pinned"
+    }
+  },
+  "required": [
+    "action",
+    "code"
+  ],
+  "type": "object",
+  "title": "manage_watchlistArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>manage_group 参数与说明</summary>
+
+创建、重命名或移除手动分组，移除分组保留自选。
+
+```json
+{
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "new_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "New Name"
+    },
+    "remove": {
+      "default": false,
+      "title": "Remove",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "type": "object",
+  "title": "manage_groupArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>manage_price_alert 参数与说明</summary>
+
+设置/删除日内涨跌幅提醒。先收藏；direction=above/below，value百分数，expires=YYYY-MM-DD。不自动开启形态提醒。
+
+```json
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "value": {
+      "default": 2.0,
+      "title": "Value",
+      "type": "number"
+    },
+    "direction": {
+      "default": "above",
+      "title": "Direction",
+      "type": "string"
+    },
+    "expires": {
+      "default": "",
+      "title": "Expires",
+      "type": "string"
+    },
+    "id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "delete": {
+      "default": false,
+      "title": "Delete",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "code"
+  ],
+  "type": "object",
+  "title": "manage_price_alertArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_workbench 参数与说明</summary>
+
+查看方案、执行进度/错误/命中、点评讨论及展示命令。capabilities列出可执行条件。不要将未完成或unknown称没有机会。
+
+```json
+{
+  "properties": {},
+  "type": "object",
+  "title": "get_workbenchArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_saved_revision 参数与说明</summary>
+
+读取plan/note的已保存版本，核对旧条件、讨论原文与执行结果。
+
+```json
+{
+  "properties": {
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "kind",
+    "id",
+    "revision"
+  ],
+  "type": "object",
+  "title": "get_saved_revisionArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>set_dashboard_view 参数与说明</summary>
+
+联动已打开看板，约15秒内切换标的、周期和指标。single1只/最多10指标；compare最多3只/3指标。浏览不自动收藏。
+
+```json
+{
+  "properties": {
+    "codes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Codes",
+      "type": "array"
+    },
+    "mode": {
+      "default": "single",
+      "title": "Mode",
+      "type": "string"
+    },
+    "period": {
+      "default": "intraday",
+      "title": "Period",
+      "type": "string"
+    },
+    "indicators": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Indicators"
+    },
+    "adjust": {
+      "default": "qfq",
+      "title": "Adjust",
+      "type": "string"
+    },
+    "axis": {
+      "default": "percent",
+      "title": "Axis",
+      "type": "string"
+    },
+    "list_group": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "List Group"
+    },
+    "list_sort": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "List Sort"
+    },
+    "list_filter": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "List Filter"
+    }
+  },
+  "required": [
+    "codes"
+  ],
+  "type": "object",
+  "title": "set_dashboard_viewArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>reset_dashboard_view 参数与说明</summary>
+
+清除远程展示指令，恢复手动看盘，不删除收藏、点评或方案。
+
+```json
+{
+  "properties": {},
+  "type": "object",
+  "title": "reset_dashboard_viewArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>save_analysis 参数与说明</summary>
+
+在看板保存点评commentary、讨论discussion或策略strategy；纯文本，注明来源。传id更新/删除。观点不自动成为执行条件。
+
+```json
+{
+  "properties": {
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "body": {
+      "title": "Body",
+      "type": "string"
+    },
+    "codes": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Codes"
+    },
+    "kind": {
+      "default": "commentary",
+      "title": "Kind",
+      "type": "string"
+    },
+    "source": {
+      "default": "外部智能体",
+      "title": "Source",
+      "type": "string"
+    },
+    "id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "delete": {
+      "default": false,
+      "title": "Delete",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "title",
+    "body"
+  ],
+  "type": "object",
+  "title": "save_analysisArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>save_tracking_plan 参数与说明</summary>
+
+保存明确条件方案。仅用户明确委托跟踪才activate=True，否则草稿。scope=all/watchlist/group/codes。conditions为AND列表，每项field/op/value；op>=或<=，field见get_workbench.capabilities（涨跌幅/均线距离百分数，amount元，RSI/MACD前日完成日线）。全市场最短900秒，逐批筛选，有进度/未判断；不保证逐笔实时。expires必填YYYY-MM-DD。notify决定命中后微信；同方案版本每标的每日去重。修改创建新版本，不执行任意代码。
+
+```json
+{
+  "properties": {
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "thesis": {
+      "title": "Thesis",
+      "type": "string"
+    },
+    "conditions": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Conditions",
+      "type": "array"
+    },
+    "scope": {
+      "default": "all",
+      "title": "Scope",
+      "type": "string"
+    },
+    "codes": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Codes"
+    },
+    "group": {
+      "default": "",
+      "title": "Group",
+      "type": "string"
+    },
+    "kind": {
+      "default": "all",
+      "title": "Kind",
+      "type": "string"
+    },
+    "interval_seconds": {
+      "default": 900,
+      "title": "Interval Seconds",
+      "type": "integer"
+    },
+    "expires": {
+      "default": "",
+      "title": "Expires",
+      "type": "string"
+    },
+    "notify": {
+      "default": false,
+      "title": "Notify",
+      "type": "boolean"
+    },
+    "activate": {
+      "default": false,
+      "title": "Activate",
+      "type": "boolean"
+    },
+    "id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "name_contains": {
+      "default": "",
+      "title": "Name Contains",
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "thesis",
+    "conditions"
+  ],
+  "type": "object",
+  "title": "save_tracking_planArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>control_tracking_plan 参数与说明</summary>
+
+activate/pause/archive控制方案；check立即异步检查，get_workbench读取进度。启用须有用户明确委托。
+
+```json
+{
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "action": {
+      "title": "Action",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "action"
+  ],
+  "type": "object",
+  "title": "control_tracking_planArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>configure_monitoring 参数与说明</summary>
+
+设置通知/监控总开关，不停止行情展示。暂停时方案观察继续但不推微信。
+
+```json
+{
+  "properties": {
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "parameters": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parameters"
+    }
+  },
+  "required": [
+    "enabled"
+  ],
+  "type": "object",
+  "title": "configure_monitoringArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_quote 参数与说明</summary>
+
+查询任意支持标的当前报价、涨跌基准、五档、量额和源时间，不要求先收藏。
+
+```json
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code"
+  ],
+  "type": "object",
+  "title": "get_quoteArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>refresh_monitoring 参数与说明</summary>
+
+请求立即检查已有形态监控；跟踪方案用control_tracking_plan(check)。
+
+```json
+{
+  "properties": {},
+  "type": "object",
+  "title": "refresh_monitoringArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_benchmarks 参数与说明</summary>
+
+大盘默认指数代码：sh000001上证、sz399001深证、sz399006创业板、sh000300沪深300；可传get_quote/get_chart/set_dashboard_view。不把上证与平安银行000001混淆。
+
+```json
+{
+  "properties": {},
+  "type": "object",
+  "title": "get_benchmarksArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_market_context 参数与说明</summary>
+
+主要指数、市场涨跌家数、行业强弱。分项返回来源、可用性、日期精度；行业源未提供行情时间，不冒充实时。
+
+```json
+{
+  "properties": {},
+  "type": "object",
+  "title": "get_market_contextArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_watchlist_movements 参数与说明</summary>
+
+仅自选动态清单和当日实际观察记录，含阈值、首次/最近观察时间；不是买卖信号，不发送通知。
+
+```json
+{
+  "properties": {},
+  "type": "object",
+  "title": "get_watchlist_movementsArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>set_movement_thresholds 参数与说明</summary>
+
+修改自选动态清单阈值，单位百分数；不改变提醒或交易设置。
+
+```json
+{
+  "properties": {
+    "strong": {
+      "default": 2.0,
+      "title": "Strong",
+      "type": "number"
+    },
+    "retreat": {
+      "default": 1.5,
+      "title": "Retreat",
+      "type": "number"
+    },
+    "rebound": {
+      "default": 1.5,
+      "title": "Rebound",
+      "type": "number"
+    }
+  },
+  "type": "object",
+  "title": "set_movement_thresholdsArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>search_instruments 参数与说明</summary>
+
+按名称、6位代码或拼音首字母搜索沪深A股和场内ETF，返回代码、市场、名称和类型；不自动收藏或启用提醒。
+
+```json
+{
+  "properties": {
+    "query": {
+      "title": "Query",
+      "type": "string"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "type": "object",
+  "title": "search_instrumentsArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_market_overview 参数与说明</summary>
+
+近5/20日涨幅与成交额。activity.current_amount/change_amount是同刻累计额/较昨同刻增减；activity.forecast是历史轮廓法全天粗估，含available、total、change_amount、样本数与依据，actual表示收盘实际值。金额单位元。
+
+```json
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code"
+  ],
+  "type": "object",
+  "title": "get_market_overviewArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_etf_auction 参数与说明</summary>
+
+ETF当日竞价参考价；保留原始采样时刻、来源、失败原因与缓存标识。东方财富优先、通达信个人研究源备用；未经核验的成交快照不返回。
+
+```json
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code"
+  ],
+  "type": "object",
+  "title": "get_etf_auctionArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_chart 参数与说明</summary>
+
+真实K线及10种指标，带时间/复权/来源。period=intraday,1,5,15,30,60,day,week,month,year。未完成K线不可冒充收盘信号。
+
+```json
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "period": {
+      "default": "day",
+      "title": "Period",
+      "type": "string"
+    },
+    "adjust": {
+      "default": "qfq",
+      "title": "Adjust",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code"
+  ],
+  "type": "object",
+  "title": "get_chartArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_interval_statistics 参数与说明</summary>
+
+指定日期区间涨幅/收盘最大回撤/成交量。首根收盘至末根收盘口径；返回实际覆盖范围。
+
+```json
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "start": {
+      "title": "Start",
+      "type": "string"
+    },
+    "end": {
+      "title": "End",
+      "type": "string"
+    },
+    "adjust": {
+      "default": "qfq",
+      "title": "Adjust",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code",
+    "start",
+    "end"
+  ],
+  "type": "object",
+  "title": "get_interval_statisticsArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_watchlist 参数与说明</summary>
+
+查询关注ETF、策略订阅、提醒和最近研究。不返回凭据。
+
+```json
+{
+  "properties": {},
+  "type": "object",
+  "title": "get_watchlistArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>compare_etf_strategies 参数与说明</summary>
+
+回测接近支撑与企稳确认两方案，保存不可变记录。胜率为历史统计，不是预测概率。
+
+```json
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "mode": {
+      "default": "pullback",
+      "title": "Mode",
+      "type": "string"
+    },
+    "band_atr": {
+      "default": 0.5,
+      "title": "Band Atr",
+      "type": "number"
+    },
+    "confirm_days": {
+      "default": 3,
+      "title": "Confirm Days",
+      "type": "integer"
+    },
+    "hold_days": {
+      "default": 10,
+      "title": "Hold Days",
+      "type": "integer"
+    },
+    "target_atr": {
+      "default": 2.0,
+      "title": "Target Atr",
+      "type": "number"
+    }
+  },
+  "required": [
+    "code"
+  ],
+  "type": "object",
+  "title": "compare_etf_strategiesArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>get_research 参数与说明</summary>
+
+读取一次已保存研究的参数、数据指纹、交易记录和验证结果。
+
+```json
+{
+  "properties": {
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id"
+  ],
+  "type": "object",
+  "title": "get_researchArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>activate_strategy 参数与说明</summary>
+
+用户明确选定已回测方案后启用监控；替换该ETF订阅。variant=near或confirmed。不会下单。
+
+```json
+{
+  "properties": {
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "variant": {
+      "title": "Variant",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "variant"
+  ],
+  "type": "object",
+  "title": "activate_strategyArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>pause_strategy 参数与说明</summary>
+
+暂停该ETF的策略提醒，保留研究和历史。
+
+```json
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code"
+  ],
+  "type": "object",
+  "title": "pause_strategyArguments"
+}
+```
+
+</details>

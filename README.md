@@ -2,7 +2,7 @@
 
 个人 AI 投研与行情助手。从少量自选的看盘、条件提醒和策略验证开始，逐步把“发现变化 → 分析依据 → 讨论策略 → 回测 → 跟踪”连起来。
 
-当前软件基线 **v0.6.2**。本说明按该版本源码整理，文档修订于 2026-12-10。
+当前软件版本 **v0.7.0**（保留原基线标签 v0.6.2）。本说明按该版本源码整理，文档修订于 2026-12-10。
 
 ## 现在能做什么
 
@@ -17,11 +17,13 @@
 | 条件提醒 | 按日内涨跌幅设置条件；支持支撑附近预警和后续企稳确认；本机记录及可选 PushPlus 微信推送 |
 | 动态清单 | 自选内“今日走强、冲高回落、低位回升”，阈值可调；真实观察写入时间线，持续满足合并记录 |
 | 策略研究 | 对比接近支撑与企稳确认两种入场方式，展示收益、回撤、交易与验证区间；选定后可订阅跟踪 |
+| 对话与看板联动 | 智能体可收藏分组、设置提醒、切换标的/周期/指标/对比，保存点评讨论；看板可见跟踪方案、进度和通知记录 |
+| 持续筛选 | 全沪深或指定池，明确条件组合、草稿/启用/暂停/到期，后台执行，来源异常与无匹配分开 |
 | AI 工具接口 | 独立 HTTP API、MCP stdio / Streamable HTTP；附研究技能说明 |
 
 桌面采用左侧自选、右侧大图；手机宽度使用左侧抽屉。主副图时间对齐，多指标保持可读高度；缩放用图内按钮，滚轮滚动页面。
 
-**AI 的当前边界：**外部 AI 可以通过 MCP 查数据、调用回测和读取研究记录。网页点评、摘要与动态清单目前由规则生成；网页内自由对话、通达信/同花顺公式导入、微信文章阅读及新闻综合研判尚未实现。
+**AI 的当前边界：**外部 AI 可以通过 MCP 查数据、调用回测和读取研究记录。内置摘要与动态清单由规则生成；外部AI可把自己的点评和策略讨论保存到看板。左侧“大盘走势”可查看上证、深证、创业板和沪深300的图表，也支持并排比较。网页内自由对话、通达信/同花顺公式导入、微信文章阅读及新闻综合研判尚未实现。
 
 ## 启动与日常使用
 
@@ -103,6 +105,7 @@ flowchart TD
 | `etfmonitor/research.py` | 历史回放、AKQuant 撮合、比较报告、研究快照及订阅 |
 | `etfmonitor/movements.py`、`daily.py` | 自选动态条件、观察合并和时段摘要 |
 | `etfmonitor/storage.py`、`notify.py` | SQLite 持久化、通知凭据保护与 PushPlus 传输 |
+| `etfmonitor/workbench.py`、`universe.py` | 对话工作台、版本记录、独立跟踪调度与沪深目录/批量报价 |
 | `etfmonitor/mcp_server.py` | 将 HTTP 能力包装为 AI 可调用的工具 |
 | `skills/etf-research/` | 外部宿主可采用的策略研究协作说明 |
 
@@ -133,7 +136,7 @@ flowchart TD
 .\.venv\Scripts\python.exe -m etfmonitor.mcp_server --transport streamable-http --port 18766
 ```
 
-HTTP MCP 地址为 `http://127.0.0.1:18766/mcp`。stdio 宿主将工作目录设为仓库根目录，或配置相应的 Python 模块查找路径。MCP 服务依赖已运行的应用后台，自身不承担行情轮询。
+HTTP MCP 地址为 `http://127.0.0.1:18766/mcp`。stdio 宿主将工作目录设为仓库根目录，或配置相应的 Python 模块查找路径。MCP 服务依赖已运行的应用后台，自身不承担行情轮询。完整操作、条件字段、默认全市场范围与执行边界见 [智能体工作台](WORKBENCH.md)，实际工具函数及参数见 [MCP工具清单](MCP_TOOLS.md)。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -141,6 +144,11 @@ HTTP MCP 地址为 `http://127.0.0.1:18766/mcp`。stdio 宿主将工作目录设
 | `get_chart`、`get_interval_statistics` | 查询行情、指标与区间表现 |
 | `get_market_overview`、`get_etf_auction` | 单标的成交额/近期表现与竞价 |
 | `get_market_context`、`get_watchlist_movements` | 市场背景和自选动态观察 |
+| `get_benchmarks` | 四个主要指数入口，指数使用带市场前缀的代码，不与股票代码混淆 |
+| `get_quote`、`manage_watchlist`、`manage_group`、`manage_price_alert` | 当前报价、自选分组和提醒操作 |
+| `get_workbench`、`set_dashboard_view`、`save_analysis` | 查看任务、联动图表、保存点评讨论 |
+| `save_tracking_plan`、`control_tracking_plan`、`get_saved_revision` | 保存、执行、暂停及核对跟踪方案版本 |
+| `configure_monitoring`、`refresh_monitoring` | 总开关、形态参数与立即检查 |
 | `set_movement_thresholds` | 修改动态清单阈值 |
 | `compare_etf_strategies`、`get_research` | 执行回测、读取保存的研究 |
 | `activate_strategy`、`pause_strategy` | 用户选定后启用或暂停策略跟踪 |
@@ -164,7 +172,7 @@ GET /api/interval?code=159516&start=2026-11-01&end=2026-12-09
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
 ```
 
-当前基线已通过 74 项自动化测试。`tests/` 另有浏览器脚本，覆盖搜索收藏、分组、提醒、图表、手机尺寸、竞价和交互状态；这类脚本需要 Playwright 与 Chrome，其中部分依赖隔离测试服务和真实网络，不属于上述单元测试命令。
+原基线通过74项自动化测试；0.7.0另加工作台与跟踪回归，详见测试目录。`tests/` 另有浏览器脚本，覆盖搜索收藏、分组、提醒、图表、手机尺寸、竞价和交互状态；这类脚本需要 Playwright 与 Chrome，其中部分依赖隔离测试服务和真实网络，不属于上述单元测试命令。
 
 已验证本机流程和手机尺寸排版；连续交易日运行、手机实际微信送达、全新机器安装仍需进一步验证。应用没有券商连接或自动下单。
 
