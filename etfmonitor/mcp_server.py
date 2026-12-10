@@ -23,7 +23,7 @@ def build_server(port=18765,mcp_port=18766):
                 'chart_url':base+'/research'}
     @app.tool()
     def get_market_overview(code:str)->dict:
-        """近5/20交易日涨幅、成交额较昨日同一时刻比较及时间和来源；不是全天预测。"""
+        """近5/20交易日涨幅、成交额较昨日同一时刻比较；current_amount与change_amount分别为总额和增减额，单位元，含时间与来源；不是全天预测。"""
         from urllib.parse import urlencode
         return request('/api/overview?'+urlencode(dict(code=code)))
     @app.tool()

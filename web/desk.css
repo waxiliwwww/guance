@@ -31,3 +31,7 @@ header{height:44px;justify-content:space-between}main{padding:12px 16px}.detail-
 .chart-heading{justify-content:flex-start;gap:12px}.chart-heading>span{white-space:nowrap}
 
 .desk-controls>.tabs{flex-wrap:wrap;min-width:0}#compare-selection .menu-body{left:auto;right:0}@media(max-width:1200px){#instrument{grid-template-columns:minmax(0,1fr)}}
+
+.amount-difference{display:inline-block;margin-left:10px;color:#b8c6d8;font-size:13px;font-weight:400}#market-summary{max-width:560px;flex-wrap:wrap}.auction-strip:empty{display:none}
+
+#live-charts.comparison.intraday{grid-template-columns:repeat(3,minmax(340px,1fr))}

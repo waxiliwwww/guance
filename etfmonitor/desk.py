@@ -230,4 +230,4 @@ def same_time_amount(payload,symbol,quote,prior):
     if '1130'<expected<'1300':expected='1130'
     mins=lambda t:int(t[:2])*60+int(t[2:])
     if mins(expected)-mins(tm)>3:raise ValueError('成交额数据延迟。')
-    return dict(change_pct=(current[tm]/previous[tm]-1)*100,current_amount=current[tm],previous_amount=previous[tm],date=quote['date'],previous_date=prior,time=tm[:2]+':'+tm[2:],source='腾讯五日分时累计成交额',basis='同一时刻累计成交额比较，含开盘成交；不是全天预测')
+    return dict(change_pct=(current[tm]/previous[tm]-1)*100,change_amount=current[tm]-previous[tm],current_amount=current[tm],previous_amount=previous[tm],date=quote['date'],previous_date=prior,time=tm[:2]+':'+tm[2:],source='腾讯五日分时累计成交额',basis='同一时刻累计成交额比较，含开盘成交；不是全天预测')
