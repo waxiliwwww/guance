@@ -61,5 +61,12 @@ class DailyTests(unittest.TestCase):
         snapshot=self.store.setting('node_brief:2026-12-10:10:00')
         save_brief(self.m,datetime(2026,12,10,10,2,tzinfo=CN))
         self.assertEqual(snapshot,self.store.setting('node_brief:2026-12-10:10:00'))
+    def test_fresh_price_does_not_hide_failed_rule_evaluation(self):
+        self.store.update_watch('510300',True,'both')
+        self.store.put_cache('510300',{'quote':self.q,'health':'数据异常','message':'历史复权不一致'})
+        result=overview(self.m,datetime(2026,12,10,10,1,tzinfo=CN))
+        self.assertEqual(result['available'],1)
+        self.assertIn('不完整',result['headline'])
+        self.assertIn('形态判断失败',result['issues'][0]['reason'])
 
 if __name__=='__main__':unittest.main()

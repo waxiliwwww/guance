@@ -25,11 +25,14 @@ def overview(monitor,now=None):
         change=q['price']/q['previous']-1
         up+=change>0;down+=change<0;flat+=change==0
         known.append(dict(code=w['code'],name=w['name'],change=change,date=q['date'],timestamp=q['timestamp']))
+        if w['enabled'] and monitor.store.setting('enabled',True) and d.get('health')=='数据异常':
+            issues.append(dict(code=w['code'],name=w['name'],reason='价格可用，但形态判断失败：'+d.get('message','等待完整数据')))
     events=[e for e in monitor.store.events() if e['created'][:10]==date and e['kind'] not in ('测试','数据异常')]
     pending=[e for e in monitor.store.episodes() if e['status']=='观察中' and any(w['code']==e['code'] and w['enabled'] for w in rows)]
     next_node=next(({'time':t,'label':label} for t,label in NODES if t>now.strftime('%H:%M')),None) if now.weekday()<5 else None
     if not rows:headline='先加入你想关注的 ETF，摘要会围绕自选生成。'
     elif issues:headline=f'{len(issues)} 只行情需要核对，当前信息不完整。'
+    elif monitor.busy:headline='行情已取得，正在核对条件；暂不下“未触发”的结论。'
     elif phase=='盘前':headline=f'自选有 {len(pending)} 个待确认条件；开盘后优先核对这些位置。' if pending else '暂无遗留待确认条件，开盘后先看自选变化。'
     elif phase=='盘后':headline=f'收盘回看：{up}涨、{down}跌，今天 {len(events)} 条条件记录，{len(pending)} 个条件继续观察。'
     elif events:headline=f'今天有 {len(events)} 条条件记录，先看最新变化。'
