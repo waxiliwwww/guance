@@ -53,3 +53,5 @@
 
 2026-12-10：常用网页操作须提供同源HTTP/MCP。看板展示命令独立于收藏，不因AI浏览自动添加自选；点评纯文本、方案结构化。讨论草稿不自动启用，用户明确委托后直接执行。跟踪方案默认可全沪深，显示范围、进度、未判断、错误、版本和通知状态；缺数据不等于无匹配，后台条件执行不冒充模型常驻。
 | 智能体操作必须实际在看板读回；方案执行和暂停、版本、未知数据、重启去重可核对 | tests/test_workbench.py + tests/workbench_browser.py经真实stdio MCP驱动已打开看板；隔离全市场覆盖证据data/workbench-fullmarket-v2.json |
+
+| 指数常驻顶部一排；缩放按钮必须位于主图内而非整组副图底部，并跟随主图尺寸变化 | tests/market_row_browser.py验证顶部4卡片及主图改变高度后的按钮边界；sidebar_browser.py按candle_pane实际矩形核对单图/多图缩放 |

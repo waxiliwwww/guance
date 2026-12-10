@@ -77,8 +77,8 @@ class TencentMarket:
 
     def quote(self, code):
         symbol = symbol_for(code)
-        text = get_text('https://qt.gtimg.cn/q=' + symbol, 'gbk')
-        match = re.search(r'="([^"]+)"', text)
+        text = get_text('https://qt.gtimg.cn/q=' + (','.join(INDEXES) if code in INDEXES else symbol), 'gbk')
+        match = re.search(r'v_'+re.escape(symbol)+r'="([^"]+)"', text)
         fields = match.group(1).split('~') if match else []
         if len(fields) < 35 or fields[2] != symbol[-6:]:
             raise ValueError('行情接口未返回该代码，请核对沪深股票或ETF代码。')

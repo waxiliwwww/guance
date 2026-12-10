@@ -52,3 +52,5 @@ header{height:44px;justify-content:space-between}main{padding:12px 16px}.detail-
 
 /* Keep transparent controls and selected tabs legible on interaction. */
 .tabs button:hover{background:#2c405b}.tabs button.active:hover{background:#3d6289}.menu-body button:active,.menu-body a:active{background:#3b5678}.primary:hover{background:#416c9e}.chart-zoom button:hover{background:#344b66}.quote-details-link:hover{background:transparent}.citation:hover{background:#2c405b}
+
+.chart-zoom{bottom:auto;top:340px}

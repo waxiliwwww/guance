@@ -33,6 +33,9 @@ def make_server(monitor,port=18765):
             if not self.host_allowed():return self.reply({'error':'仅允许本机访问'},403)
             path=urlparse(self.path).path
             if path=='/api/state':return self.reply({**monitor.state(),'csrf':token,'app_id':'local.etf.observer', 'source_root':str(ROOT),'data_dir':str(monitor.store.directory.resolve()),'pid':os.getpid()})
+            if path=='/api/benchmarks/quotes':
+                try:return self.reply(monitor.context.quotes())
+                except Exception:return self.reply({'error':'指数报价连接失败'},502)
             if path=='/api/benchmarks':
                 from .market import INDEXES
                 return self.reply([dict(code=c,name=n,kind='index') for c,n in INDEXES.items()])

@@ -1,11 +1,10 @@
 """Independent public market context. Failures remain scoped and explicit."""
 import json, re, math, threading, time
 from concurrent.futures import ThreadPoolExecutor
-from .market import get_text, now_cn
+from .market import get_text, now_cn, INDEXES
 
-INDEXES={'sh000001':'上证指数','sz399001':'深证成指','sz399006':'创业板指'}
 
-def indices():
+def indices(include_activity=True):
     raw=get_text('https://qt.gtimg.cn/q='+','.join(INDEXES),'gbk'); rows=[]
     for symbol,name in INDEXES.items():
         match=re.search(r'v_'+symbol+r'="([^"]+)"',raw)
@@ -18,6 +17,7 @@ def indices():
     # Shanghai composite and Shenzhen component quote turnover represent their markets;
     # never add ChiNext again, as it overlaps Shenzhen.
     result=dict(rows=rows,source='腾讯公开行情',scope='沪深指数',amount=rows[0]['amount']+rows[1]['amount'],amount_basis='沪市＋深市成交额，不重复累加创业板',date=rows[0]['timestamp'][:10])
+    if not include_activity:return result
     try:
         from .desk import same_time_amount,forecast_amount
         forecasts=[];times=[];prior_dates=[]
@@ -55,7 +55,11 @@ def sectors():
     return dict(leaders=rows[:5],laggards=rows[-5:][::-1],count=len(rows),source='新浪行业分类',scope='新浪行业平均涨跌幅，不等于行业指数收益',timestamp_precision='unavailable')
 
 class MarketContext:
-    def __init__(self):self.lock=threading.Lock();self.cached=None;self.at=0
+    def __init__(self):self.lock=threading.Lock();self.cached=None;self.at=0;self.quote_lock=threading.Lock();self.quote_cache=None;self.quote_at=0
+    def quotes(self):
+        with self.quote_lock:
+            if self.quote_cache and time.monotonic()-self.quote_at<30:return self.quote_cache
+            result=indices(False);self.quote_cache=result;self.quote_at=time.monotonic();return result
     def get(self):
         with self.lock:
             if self.cached and time.monotonic()-self.at<60:return self.cached
