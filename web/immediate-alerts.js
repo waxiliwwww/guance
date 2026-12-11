@@ -15,7 +15,7 @@ function assistantNote(job){if(!job)return null;return (state?.workbench?.notes|
 function assistantDelivery(result){
  const entries=Object.entries(result?.delivery||{});if(!entries.length)return result?.notify===false?'本次仅保存研判，未请求推送':'消息投递尚无回执';
  const labels={sent:'接口已接收（手机显示未确认）',rejected:'平台拒绝',send_unknown:'结果未知，请核对会话',not_configured:'未配置',pending:'待发送',sending:'发送中',expired:'已过期，未补发'};
- return entries.map(([channel,r])=>(channel==='weixin'?'微信':channel==='qq'?'QQ':channel)+'：'+(labels[r.status]||r.status||'状态未知')).join('；');
+ return entries.map(([channel,r])=>(channel==='weixin'?'微信':channel==='qq'?'QQ':channel)+'：'+(r.status==='sent'&&r.phone_confirmed===true?'用户已确认手机收到':labels[r.status]||r.status||'状态未知')).join('；');
 }
 function renderAssistantMonitor(){
  const m=assistantMonitor,now=Date.parse(state?.server_time)||Date.now();
