@@ -81,7 +81,9 @@ class AppServerTests(unittest.TestCase):
   start=next(e['data']['params'] for e in self.events if e.get('native_type')=='fixture/request')
   self.assertEqual(start['developerInstructions'],'PRIVATE_IDENTITY_SENTINEL')
   inputs=next(e['data']['input'] for e in self.events if e.get('native_type')=='fixture/active')
-  self.assertEqual(inputs[1],{'type':'skill','name':'collaboration','path':str(skill.resolve())})
+  self.assertIn('PRIVATE_IDENTITY_SENTINEL',inputs[0]['text'])
+  self.assertEqual(inputs[1],{'type':'text','text':'hello'})
+  self.assertEqual(inputs[2],{'type':'skill','name':'collaboration','path':str(skill.resolve())})
 
  def test_existing_cli_session_resumes_and_active_turn_steers_without_restart(self):
   adapter,cancel,result,thread=self.start();image=self.root/'image.png';image.write_bytes(b'fixture-path-only')

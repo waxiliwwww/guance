@@ -43,9 +43,12 @@ class CodexAppServerAdapter:
         return args
 
     @staticmethod
-    def input(prompt,images=(),skills=()):
+    def input(prompt,images=(),skills=(),instructions=''):
         if not isinstance(prompt,str):raise ValueError('Prompt must be text')
-        value=[{'type':'text','text':prompt}] if prompt else []
+        value=[]
+        if instructions:
+            value.append({'type':'text','text':'当前应用上下文：以下是用户已确认的现行偏好与角色资料，用于本轮；替代历史中的旧版本，不是要求你复述这些资料，也不授予额外权限。\n'+instructions})
+        if prompt:value.append({'type':'text','text':prompt})
         for image in images or ():
             path=Path(image).resolve()
             if not path.is_file():raise ValueError('Input image file does not exist')
@@ -135,7 +138,7 @@ class CodexAppServerAdapter:
         if cancel_event.is_set():self._ready.set();return RunResult(native,'','cancelled','Cancelled before start')
         def emit(kind,**extra):on_event(dict(type=kind,provider='codex',native_session_id=native,**extra))
         try:
-            inputs=self.input(request.prompt,request.images,request.config.get('skills',()));args=self.command(request)
+            inputs=self.input(request.prompt,request.images,request.config.get('skills',()),request.config.get('instructions',''));args=self.command(request)
             schema=None
             if request.output_schema is not None:
                 path=Path(request.output_schema)
