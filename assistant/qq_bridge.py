@@ -8,6 +8,7 @@ ROOT=DATA
 import websocket
 import text_bridge as base
 import shared_history
+import channel_dispatch
 from urllib.request import Request,urlopen
 from urllib.parse import urlparse,quote
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -54,32 +55,33 @@ def ingest(db,event):
  db.commit();return True
 def send(m,reply):
  owner=m['author']['user_openid']
- return http('https://api.sgroup.qq.com/v2/users/'+quote(owner,safe='')+'/messages',{'content':reply,'msg_type':0,'msg_id':m['id'],'msg_seq':1},token())
-def process(db,row):
- identity=row['id'];m=json.loads(row['body']);text=m.get('content','').strip();err=None
+ return http('https://api.sgroup.qq.com/v2/users/'+quote(owner,safe='')+'/messages',dict(content=reply,msg_type=0,**({} if m.get('_proactive') else {'msg_id':m['id'],'msg_seq':m.get('_reply_seq',1)})),token())
+def process(db,row,prepared_reply=None,prepared_error=None):
+ identity=row['id'];m=json.loads(row['body']);text=m.get('content','').strip();err=prepared_error
  db.execute("UPDATE inbox SET status='processing' WHERE id=?",(identity,));db.commit();status(model='thinking')
  try:
-  if row['reply']:reply=row['reply']
-  elif m.get('_pairing'):reply='已连接你的观策助手。QQ和微信共用投资偏好、观策数据和近期对话。你可以直接问我问题；目前支持文字，自动盯盘研判还未接通。'
-  else:reply=base.generate(db,{'item_list':[{'type':1,'text_item':{'text':text}}]})[:1800]
- except Exception as e:err=type(e).__name__;reply='消息已收到，但本机模型暂时未能完成回复。这次没有完成行情研判。'
+  if prepared_reply is not None:reply=prepared_reply
+  elif row['reply']:reply=row['reply']
+  elif m.get('_pairing'):reply='已连接你的通用助手。QQ和微信共用会话，观策作为工具使用。'
+  else:reply=base.generate(db,{'item_list':[{'type':1,'text_item':{'text':text}}]})
+ except Exception as e:err=type(e).__name__;reply='消息已收到，但本机模型暂时未能完成回复。任务记录已保留。'
+ reply=channel_dispatch.clip(reply,row,1800)
  db.execute("UPDATE inbox SET status='sending',reply=?,error=? WHERE id=?",(reply,err,identity));db.commit()
+ if 'ack_status' in row.keys() and row['ack_status']:m['_reply_seq']=2
+ if 'agent_job_id' in row.keys() and row['agent_job_id'] and time.time()-row['received']>240:m['_proactive']=True
  try:receipt=send(m,reply)
  except Exception as e:
   db.execute("UPDATE inbox SET status='send_unknown',error=? WHERE id=?",(type(e).__name__,identity));db.commit();status(model='idle',delivery='send_unknown');return
  db.execute("UPDATE inbox SET status='sent' WHERE id=?",(identity,));db.commit()
  shared_history.record('qq',identity,text,reply)
- status(model='idle',delivery='sent',last_reply_at=time.time(),model_succeeded=err is None and not m.get('_pairing'),paired=True)
+ status(model='idle',delivery='sent',last_reply_at=time.time(),model_succeeded=(err is None and not m.get('_pairing')) if prepared_reply is None or ('agent_job_id' in row.keys() and row['agent_job_id']) else None,paired=True)
 def worker():
- db=base.connect()
- db.execute("UPDATE inbox SET status='send_unknown' WHERE status='sending'")
- db.execute("UPDATE inbox SET status='pending' WHERE status='processing'");db.commit()
+ db=base.connect();channel_dispatch.migrate(db)
  while True:
-  row=db.execute("SELECT * FROM inbox WHERE status='pending' ORDER BY received,id LIMIT 1").fetchone()
-  if row:
-   try:process(db,row)
-   except Exception as e:status(worker_error=type(e).__name__);time.sleep(3)
-  else:time.sleep(.5)
+  try:channel_dispatch.pump(db,'qq',lambda m:m.get('content','').strip(),lambda row,reply,error:process(db,row,reply,error),lambda row,text:send(json.loads(row['body']),text))
+  except Exception as e:status(worker_error=type(e).__name__)
+  time.sleep(.5)
+
 def gateway():
  db=base.connect();session=None;seq=None
  while True:
@@ -122,7 +124,7 @@ class Page(BaseHTTPRequestHandler):
    p=STATE/'qr.png';data=p.read_bytes() if p.exists() else b'';mime='image/png'
   elif self.path=='/':
    phrase=pair_phrase()
-   data=('''<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>连接观策 QQ 助手</title><style>body{background:#111b28;color:#e8eef6;font:18px system-ui;max-width:650px;margin:40px auto;padding:20px}img{width:300px;max-width:100%}code{display:block;padding:16px;background:#283951;user-select:all}p{line-height:1.7}</style><h1>连接观策 QQ 助手</h1><p>1. 用手机 QQ 扫码，按官方页面创建或绑定机器人。</p><img id="qr" src="/qr.png"><p>2. 打开机器人聊天，发送下面这句话，确认只有你能访问个人投资资料：</p><code>'''+phrase+'''</code><p>3. 收到“已连接”后即可直接聊天。微信继续保留。</p><p id="status">等待扫码</p><script>setInterval(async()=>{let s=await(await fetch('/status')).json();document.getElementById('status').textContent=s.paired?'已配对，可以聊天':s.channel==='connected'?'QQ已连接，请发送上面的配对文字':s.channel==='waiting_scan'?'等待扫码':s.channel||'正在连接';document.getElementById('qr').src='/qr.png?t='+Date.now()},4000)</script>''').encode();mime='text/html; charset=utf-8'
+   data=('''<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>连接观策 QQ 助手</title><style>body{background:#111b28;color:#e8eef6;font:18px system-ui;max-width:650px;margin:40px auto;padding:20px}img{width:300px;max-width:100%}code{display:block;padding:16px;background:#283951;user-select:all}p{line-height:1.7}</style><h1>连接观策 QQ 助手</h1><p>1. 用手机 QQ 扫码，按官方页面创建或绑定机器人。</p><img id="qr" src="/qr.png"><p>2. 打开机器人聊天，发送下面这句话，确认只有你能访问个人资料：</p><code>'''+phrase+'''</code><p>3. 收到“已连接”后即可直接聊天。微信继续保留。</p><p id="status">等待扫码</p><script>setInterval(async()=>{let s=await(await fetch('/status')).json();document.getElementById('status').textContent=s.paired?'已配对，可以聊天':s.channel==='connected'?'QQ已连接，请发送上面的配对文字':s.channel==='waiting_scan'?'等待扫码':s.channel||'正在连接';document.getElementById('qr').src='/qr.png?t='+Date.now()},4000)</script>''').encode();mime='text/html; charset=utf-8'
   else:self.send_error(404);return
   self.send_response(200);self.send_header('Content-Type',mime);self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(data)
 def run():

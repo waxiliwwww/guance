@@ -1,0 +1,165 @@
+"""Exercise real inbox SQLite, runtime HTTP and jobs; only harness/transport substituted."""
+import json,sqlite3,sys,tempfile,threading,time,unittest,uuid
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
+import channel_dispatch as dispatch
+import runtime_client,agent_config,shared_history
+from agent_runtime.store import RuntimeStore
+from agent_runtime.service import RuntimeService,ProviderRegistry
+from agent_runtime.server import make_server,load_token
+from agent_runtime.contracts import RunResult
+
+
+class ControlledHarness:
+    """Native-history substitute. HTTP scheduling/storage are never mocked."""
+    capabilities={'provider':'fake','resume':True,'interrupt':True}
+    def __init__(self,seen,histories,gate):self.seen=seen;self.histories=histories;self.gate=gate
+    def run(self,request,on_event,cancel_event):
+        native=request.native_session_id or 'fake-'+uuid.uuid4().hex
+        user=request.prompt.rsplit('用户消息：\n',1)[-1]
+        history=self.histories.setdefault(native,[])
+        self.seen.append(dict(native=native,prompt=request.prompt,user=user,prior=list(history)))
+        on_event(dict(type='session',provider='fake',native_session_id=native))
+        on_event(dict(type='progress',provider='fake',text='开始处理'))
+        if user=='BLOCK':
+            while not self.gate.wait(.01):
+                if cancel_event.is_set():return RunResult(native,'','cancelled','用户已取消')
+        if user=='LONG':reply='分段正文：'+''.join(str(i%10) for i in range(5200))
+        else:reply='已处理 '+user+'；本会话之前：'+'|'.join(history)
+        history.append(user)
+        return RunResult(native,reply,'completed')
+
+
+class DispatchTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name);self.data=self.root/'data';self.data.mkdir()
+        workspace=self.data/'workspace';workspace.mkdir()
+        runtime=self.data/'agent-runtime';runtime.mkdir()
+        (runtime/'settings.json').write_text(json.dumps(dict(provider='fake',model='fake-model',cwd=str(workspace))),encoding='utf8')
+        self.store=RuntimeStore(runtime);self.seen=[];self.histories={};self.gate=threading.Event()
+        registry=ProviderRegistry();registry.register('fake',lambda:ControlledHarness(self.seen,self.histories,self.gate))
+        self.service=RuntimeService(self.store,registry,2)
+        self.server=make_server(self.service,load_token(runtime),0)
+        self.thread=threading.Thread(target=self.server.serve_forever,daemon=True);self.thread.start();self.service.start()
+        self.patches=[patch.object(dispatch,'DATA',self.data),patch.object(runtime_client,'DATA',self.data),
+            patch.object(runtime_client,'BASE','http://127.0.0.1:'+str(self.server.server_port)),
+            patch.object(agent_config,'DATA',self.data),patch.object(shared_history,'DB',self.data/'conversation.sqlite')]
+        for p in self.patches:p.start()
+        self.inboxes={};self.deliveries=[];self.unknown=set();self.acks=[]
+        for channel in ('weixin','qq'):
+            db=sqlite3.connect(self.data/(channel+'.sqlite'),timeout=15);db.row_factory=sqlite3.Row
+            db.execute('CREATE TABLE inbox(id TEXT PRIMARY KEY,body TEXT,status TEXT,received REAL,reply TEXT,client_id TEXT,error TEXT)')
+            db.commit();dispatch.migrate(db);self.inboxes[channel]=db
+    def tearDown(self):
+        self.gate.set();self.service.close();self.server.shutdown();self.server.server_close();self.thread.join(2)
+        for db in self.inboxes.values():db.close()
+        for p in reversed(self.patches):p.stop()
+        self.tmp.cleanup()
+    def add(self,channel,text,identity=None,age=0):
+        identity=identity or uuid.uuid4().hex;db=self.inboxes[channel]
+        db.execute('INSERT INTO inbox(id,body,status,received) VALUES (?,?,?,?)',(identity,json.dumps({'text':text}),'pending',time.time()-age));db.commit();return identity
+    def row(self,channel,identity):return self.inboxes[channel].execute('SELECT * FROM inbox WHERE id=?',(identity,)).fetchone()
+    def deliver(self,channel,row,reply,error):
+        db=self.inboxes[channel];reply=dispatch.clip(reply,row,1800)
+        # Production transports also persist before crossing the external boundary.
+        db.execute("UPDATE inbox SET status='sending',reply=?,client_id=COALESCE(client_id,?),error=? WHERE id=?",(reply,'test-'+row['id'],error,row['id']));db.commit()
+        self.deliveries.append(dict(channel=channel,id=row['id'],reply=reply,error=error))
+        state='send_unknown' if (channel,row['id']) in self.unknown else 'sent'
+        db.execute('UPDATE inbox SET status=? WHERE id=?',(state,row['id']));db.commit()
+    def pump(self,ack=None):
+        for channel,db in self.inboxes.items():
+            dispatch.pump(db,channel,lambda m:m['text'],lambda row,reply,error,c=channel:self.deliver(c,row,reply,error),ack=ack)
+    def until(self,condition,timeout=6):
+        deadline=time.monotonic()+timeout
+        while time.monotonic()<deadline:
+            self.pump()
+            if condition():return
+            time.sleep(.015)
+        self.fail('condition not reached; jobs='+str(self.store.jobs()))
+    def sent(self,channel,identity):return self.row(channel,identity)['status']=='sent'
+    def test_weixin_and_qq_resume_one_default_session_without_history_replay(self):
+        shared_history.record('weixin','old','旧微信资料','旧答复')
+        a=self.add('weixin','记住第一件事');self.until(lambda:self.sent('weixin',a))
+        b=self.add('qq','接着聊第二件事');self.until(lambda:self.sent('qq',b))
+        first=self.row('weixin',a);second=self.row('qq',b)
+        one=self.store.job(first['agent_job_id']);two=self.store.job(second['agent_job_id'])
+        self.assertEqual(one['session_id'],two['session_id'])
+        self.assertEqual(self.store.session(one['session_id'])['key'],'owner-default')
+        self.assertEqual(self.seen[0]['native'],self.seen[1]['native'])
+        self.assertEqual(self.seen[1]['prior'],['记住第一件事'])
+        self.assertIn('旧微信资料',self.seen[0]['prompt']);self.assertNotIn('旧微信资料',self.seen[1]['prompt'])
+    def test_long_running_job_does_not_block_progress_stop_or_followup(self):
+        slow=self.add('weixin','BLOCK');self.pump()
+        self.until(lambda:self.row('weixin',slow)['status']=='agent_running')
+        self.assertFalse(self.sent('weixin',slow))
+        progress=self.add('qq','任务进度');self.pump()
+        self.assertTrue(self.sent('qq',progress));self.assertIn('running',self.row('qq',progress)['reply'])
+        stop=self.add('qq','停止当前任务');self.pump()
+        self.assertTrue(self.sent('qq',stop));self.assertIn('已请求停止',self.row('qq',stop)['reply'])
+        self.until(lambda:self.sent('weixin',slow))
+        self.assertIn('已取消',self.row('weixin',slow)['reply'])
+        follow=self.add('weixin','继续新的问题');self.until(lambda:self.sent('weixin',follow))
+        self.assertIn('继续新的问题',self.row('weixin',follow)['reply'])
+    def test_invalid_result_pages_do_not_poison_following_messages(self):
+        base=self.add('weixin','先有一个结果');self.until(lambda:self.sent('weixin',base))
+        job_id=self.row('weixin',base)['agent_job_id']
+        invalids=[self.add('qq','/result '+job_id+' '+value) for value in ('oops','-1','1 extra')]
+        missing=self.add('qq','/result does-not-exist 0');following=self.add('qq','后续仍能正常处理')
+        self.until(lambda:self.sent('qq',following))
+        for identity in invalids:
+            self.assertTrue(self.sent('qq',identity));self.assertIn('用法',self.row('qq',identity)['reply'])
+        self.assertTrue(self.sent('qq',missing));self.assertIn('未找到',self.row('qq',missing)['reply'])
+        self.assertIn('后续仍能正常处理',self.row('qq',following)['reply'])
+        self.assertEqual(len(self.seen),2) # controls never reach the harness
+    def test_new_session_does_not_import_old_chat_and_switches_both_channels(self):
+        shared_history.record('weixin','old','绝不能自动灌进新会话的旧资料','旧答复')
+        first=self.add('weixin','旧会话问题');self.until(lambda:self.sent('weixin',first))
+        new=self.add('qq','新建会话');self.until(lambda:self.sent('qq',new))
+        self.assertTrue(dispatch.active_key().startswith('chat-'))
+        next_message=self.add('weixin','新会话问题');self.until(lambda:self.sent('weixin',next_message))
+        self.assertNotEqual(self.seen[0]['native'],self.seen[1]['native'])
+        self.assertEqual(self.seen[1]['prior'],[])
+        self.assertNotIn('旧资料',self.seen[1]['prompt']);self.assertNotIn('旧会话问题',self.seen[1]['prompt'])
+        self.assertEqual(self.row('weixin',next_message)['agent_session'],dispatch.active_key())
+    def test_frozen_inbox_survives_lost_submission_receipt_without_reexecution(self):
+        identity=self.add('weixin','唯一执行的请求');self.pump()
+        original=self.row('weixin',identity);job_id=original['agent_job_id']
+        self.assertTrue(job_id);self.assertTrue(original['agent_prompt']);self.assertTrue(original['agent_session']);self.assertTrue(original['agent_config'])
+        # Recreate a crash after server accepted submit but before inbox got its ID.
+        db=self.inboxes['weixin'];db.execute("UPDATE inbox SET status='pending',agent_job_id=NULL WHERE id=?",(identity,));db.commit()
+        self.until(lambda:self.sent('weixin',identity))
+        self.assertEqual(self.row('weixin',identity)['agent_job_id'],job_id)
+        for _ in range(3):self.pump()
+        self.assertEqual(len(self.store.jobs()),1);self.assertEqual(len(self.seen),1)
+        self.assertEqual(len(self.deliveries),1)
+    def test_ambiguous_final_send_and_restart_do_not_resend(self):
+        identity=self.add('qq','只发一次');self.unknown.add(('qq',identity))
+        self.until(lambda:self.row('qq',identity)['status']=='send_unknown')
+        dispatch.migrate(self.inboxes['qq'])
+        for _ in range(3):self.pump()
+        self.assertEqual(self.row('qq',identity)['status'],'send_unknown')
+        self.assertEqual(len(self.deliveries),1);self.assertEqual(len(self.seen),1)
+    def test_clipped_reply_can_retrieve_full_persisted_output_by_pages(self):
+        identity=self.add('qq','LONG');self.until(lambda:self.sent('qq',identity))
+        row=self.row('qq',identity);job=self.store.job(row['agent_job_id'])
+        self.assertLessEqual(len(row['reply']),1800);self.assertIn('/result '+job['id']+' 0',row['reply'])
+        full=job['final_text'];self.assertGreater(len(full),5000)
+        parts=[]
+        for index in range((len(full)+1399)//1400):
+            msg=self.add('weixin','/result '+job['id']+' '+str(index));self.pump();self.assertTrue(self.sent('weixin',msg))
+            text=self.row('weixin',msg)['reply'];parts.append(text.rsplit('\n下一段：',1)[0].removesuffix('\n已到末尾。'))
+        self.assertEqual(''.join(parts),full);self.assertEqual(len(self.seen),1)
+    def test_lost_acceptance_ack_is_not_resent_while_task_runs(self):
+        identity=self.add('weixin','BLOCK',age=10)
+        def failed_ack(row,text):self.acks.append((row['id'],text));raise TimeoutError('unknown delivery')
+        for _ in range(3):self.pump(ack=failed_ack)
+        self.assertEqual(self.row('weixin',identity)['ack_status'],'send_unknown')
+        dispatch.migrate(self.inboxes['weixin']);self.pump(ack=failed_ack)
+        self.assertEqual(len(self.acks),1)
+        control=self.add('qq','停止当前任务');self.pump();self.assertTrue(self.sent('qq',control))
+        self.until(lambda:self.sent('weixin',identity))
+
+
+if __name__=='__main__':unittest.main()

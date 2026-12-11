@@ -115,3 +115,13 @@ Codex新会话使用原生`exec`，恢复时使用保存的精确ID执行`exec r
 源码在`assistant/agent_runtime/`，Session、Job和Event在`data/assistant/agent-runtime/runtime.sqlite`，具体私有路径归属沿`ASSISTANT_STORAGE.md`。聊天原件和已形成的策略材料仍保留在各自正式目录，不因更换模型重复生成或抹掉研究失败记录。原生Codex登录和会话存储由Codex管理，应用保存精确原生ID；项目不复制OAuth文件。
 
 `gitignore`只是防止提交私有资料，不是备份。迁移机器需要应用私有数据、所用源码版本和相应原生会话资料，并重新核对账号及工具配置；只复制代码不能保证原生上下文可恢复。
+
+## 私有配置和资料位置
+
+`data/assistant/agent-runtime/settings.json`保存新会话默认provider、model和cwd，未配置时为codex、gpt-6.1-sol和data/assistant/workspace。更改默认值只影响新会话；既有会话须通过更新接口显式修改模型或配置。新增实际Harness时实现contracts并注册ProviderRegistry，通道及观策模块不需要改写。
+
+`data/assistant/agent-runtime/runtime.sqlite`保存应用会话、完整请求/回答和已收到的原生事件；`channel-state.sqlite`保存微信/QQ共同选择的会话。原渠道inbox、conversation.sqlite、绑定和profile继续使用，未被清空。data全部gitignore。
+
+为了直接复用原生登录和会话，Codex自身的认证及内部rollout仍由原生CODEX_HOME管理，不复制认证、不重定位全局目录。仓库保存可移植的请求/结果/事件及原生ID；另一套Harness不能直接读取Codex内部上下文，需明确的新会话迁移。默认原生workspace-write权限以当前会话cwd为工作区，其他目录开发应在对应项目创建会话；不会自动取得当前桌面聊天的全部权限。
+
+启动仍用仓库start-assistant.ps1：先准备通用workspace，再启动独立runtime、微信、QQ及monitor。普通聊天不设置固定4分钟期限；时效性盯盘调用仍单独设240秒期限，避免过时研判占用行情任务租期。

@@ -27,6 +27,10 @@ def status():
   if result[name].get('updated'):
    result[name]['heartbeat_age_seconds']=round(time.time()-result[name]['updated'],1)
    result[name]['heartbeat_recent']=result[name]['heartbeat_age_seconds']<120
+ try:
+  import runtime_client
+  result['agent_runtime']=runtime_client.request('/status')
+ except Exception as e:result['agent_runtime']={'available':False,'error':type(e).__name__}
  try:result['monitor']=api('/api/assistant/monitor')
  except Exception as e:result['monitor']={'available':False,'error':type(e).__name__}
  try:

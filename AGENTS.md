@@ -86,3 +86,7 @@
 
 后续扩展与独立证据见 INDEPENDENT_RESEARCH.md：49候选；跨标的盲测与未来时间验证分开。10只新标的按预声明名单完整保留；同一确认只复用原冻结结果，失败不重开。未来封存候选不是交易建议。
 | 新标的不能冒充新时间OOS；旧样本不能重标未见；未达固定未来截止日不打开收益 | tests/test_research_blind.py、原test_research_protocol.py；tests/profile_browser.py实际同页展开10只结果、29笔失败原因及stdio读回 |
+
+2026-12-11 通用Agent：微信/QQ仅为渠道，模型与工具循环使用原生Codex；harness接口、会话/任务存储独立，观策作为工具包。架构与替换边界见AGENT_RUNTIME.md。原生会话显式UUID续接，禁止退回每轮ephemeral或伪造历史恢复。当前默认普通会话共享，盯盘独立；原有绑定、记录、profile和样本账本保留。
+| 通道不被长任务阻塞、跨渠道续聊、取消与重启不重放、替换provider不混用原生会话 | tests/test_channel_dispatch.py + tests/test_agent_runtime_service.py；native会话和子Agent实证见AGENT_RUNTIME.md |
+| Windows服务硬退出须终止其原生子进程树；未知会话不可静默新建 | tests/test_native_codex.py 的真实子进程/硬退出及ID反例 |
