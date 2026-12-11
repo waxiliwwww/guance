@@ -172,19 +172,6 @@ def send_progress_once(db,row,text,ack,expected_status=None):
  except Exception:state='send_unknown'
  db.execute('UPDATE inbox SET ack_status=? WHERE id=?',(state,row['id']));db.commit()
 
-def public_commentary(events):
- for event in events:
-  payload=event.get('payload') or {}
-  if payload.get('native_type')!='item/completed':continue
-  data=payload.get('data') or {}
-  if not isinstance(data,dict):continue
-  item=data.get('item') or {}
-  if not isinstance(item,dict) or item.get('type')!='agentMessage' or item.get('phase')!='commentary':continue
-  text=item.get('text')
-  if isinstance(text,str) and text.strip():
-   text=text.strip();return text if len(text)<=1400 else text[:1399]+'…'
- return None
-
 def pump(db,channel,text_of,deliver,ack=None):
  for row in db.execute("SELECT * FROM inbox WHERE status='pending' ORDER BY received,id").fetchall():
   try:pending(db,channel,text_of,deliver,row)
@@ -200,16 +187,5 @@ def pump(db,channel,text_of,deliver,ack=None):
     deliver(row,reply_text(job),None if job['status']=='completed' else job['status'])
    elif job['status'] in ('running','queued'):
     db.execute("UPDATE inbox SET status=? WHERE id=?",('agent_running' if job['status']=='running' else 'agent_queued',row['id']));db.commit()
-    if ack and not row['ack_status'] and job['status']=='running':
-     page=runtime_client.request('/events?job_id='+job['id']+'&after='+str(row['progress_cursor'] or 0))
-     events=page.get('events',[]);text=public_commentary(events)
-     cursor=page.get('cursor',max((e['id'] for e in events),default=row['progress_cursor'] or 0))
-     db.execute('UPDATE inbox SET progress_cursor=? WHERE id=?',(cursor,row['id']));db.commit()
-     if text:
-      # A final answer may arrive while events are being read; do not send old progress.
-      latest=runtime_client.get_job(job['id'])
-      if latest['status'] in ('completed','failed','cancelled','interrupted'):
-       deliver(row,reply_text(latest),None if latest['status']=='completed' else latest['status'])
-      elif latest['status']=='running':send_progress_once(db,row,text,ack)
   except Exception as exc:
    db.execute('UPDATE inbox SET error=? WHERE id=?',('dispatch:'+type(exc).__name__,row['id']));db.commit()
