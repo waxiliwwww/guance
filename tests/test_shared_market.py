@@ -19,8 +19,18 @@ class SharedMarketTests(unittest.TestCase):
                     self.assertEqual([p['price'] for p in small['points']],[b['close'] for b in large['bars']])
                     self.assertEqual([b['volume'] for b in large['bars']],[100,100])
                     payload['data']['sz159516']['data']['data'].append('0930 1.01 300')
+                    m.market=TencentMarket()
                     for call in (lambda:m.market.intraday('159516'),lambda:m.desk._load_bars('159516','intraday')):
                         with self.assertRaisesRegex(ValueError,'顺序'):call()
+            finally:m.close()
+    def test_main_and_spark_reuse_one_successful_provider_request(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            m=Monitor(Store(tmp),TencentMarket(),Silent())
+            try:
+                payload=json.dumps({'data':{'sz159516':{'data':{'date':'20261210','data':['0930 1 100','0931 1.02 200']}}}})
+                with patch('etfmonitor.market.get_text',return_value=payload) as request:
+                    m.desk.bars('159516','intraday');m.desk.intraday('159516')
+                    self.assertEqual(request.call_count,1)
             finally:m.close()
     def test_daily_adjustment_fallback_and_validation_are_shared(self):
         with tempfile.TemporaryDirectory() as tmp:

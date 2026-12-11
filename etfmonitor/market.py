@@ -2,6 +2,7 @@
 import json
 import re
 import math
+import copy,threading,time
 from datetime import datetime, timezone, timedelta
 from urllib.request import Request, urlopen
 from urllib.parse import quote as encode_query
@@ -74,6 +75,16 @@ def daily_bars(code,adjust='qfq',count=320,fetch=None):
 
 class TencentMarket:
     name = '腾讯公开行情'
+    def __init__(self):self._samples={};self._samples_lock=threading.Lock();self._sample_locks={}
+    def samples(self,code):
+        # Display-only feed: main and compact charts share successful samples.
+        # No stale fallback here; each display owner records failure explicitly.
+        with self._samples_lock:lock=self._sample_locks.setdefault(code,threading.Lock())
+        with lock:
+            cached=self._samples.get(code)
+            if cached and time.monotonic()-cached[0]<30:return copy.deepcopy(cached[1])
+            result=minute_samples(code);self._samples[code]=(time.monotonic(),result)
+            return copy.deepcopy(result)
 
     def search(self,query):
         query=query.strip()
@@ -96,7 +107,7 @@ class TencentMarket:
         return found
 
     def intraday(self,code):
-        return {**minute_samples(code), 'source':self.name}
+        return {**self.samples(code), 'source':self.name}
 
     def quote(self, code):
         symbol = symbol_for(code)

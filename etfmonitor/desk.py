@@ -109,7 +109,8 @@ class Desk:
         key=(code,period,adjust)
         actual=adjust;rows=[]
         if period=='intraday':
-            data=minute_samples(code,get_text);day=data['date']
+            provider=getattr(self.monitor,'market',None)
+            data=provider.samples(code) if hasattr(provider,'samples') else minute_samples(code,get_text);day=data['date']
             lastvol=0;lastprice=None
             for p in data['points']:
                 price=p['price'];total=p['total_volume'];stamp=day+'T'+p['time']+':00+08:00'
