@@ -15,7 +15,7 @@ def install(data_root,code_root,runtime_url='http://127.0.0.1:18882'):
  client=target.parent/'client';client.mkdir(exist_ok=True)
  for name in ('instance.py','personal_agent.py'):shutil.copy2(code_root/name,client/name)
  launcher=target.parent/'agent.cmd'
- launcher.write_text('@echo off\n"'+sys.executable+'" -X utf8 "'+str(client/'personal_agent.py')+'" %*\n',encoding='utf8')
+ launcher.write_text('@echo off\n"'+getattr(sys,'_base_executable',sys.executable)+'" -X utf8 "'+str(client/'personal_agent.py')+'" %*\n',encoding='utf8')
  return {'entry':str(launcher),'locator':str(target),'instance_id':value['instance_id'],'readback':'matched'}
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('--data-root',required=True);p.add_argument('--code-root',default=str(Path(__file__).resolve().parent));a=p.parse_args();print(json.dumps(install(a.data_root,a.code_root)))
