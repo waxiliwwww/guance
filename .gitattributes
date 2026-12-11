@@ -8,4 +8,4 @@ etfmonitor/research_expansion_rules.py -text
 etfmonitor/research_guarded.py -text
 etfmonitor/research_blind.py -text
 etfmonitor/research_forward.py -text
-datasets/independent_20261211/** -text
+datasets/independent_20261211/** -text whitespace=cr-at-eol
