@@ -1,6 +1,6 @@
 # 助手代码与私有资料
 
-版本 1.0 · 2026-12-11
+版本 1.1 · 2026-12-11
 
 本机指运行观策的电脑。项目资料以本仓库为归属，不依赖某次 Codex 会话临时目录。
 
@@ -24,9 +24,13 @@
 
 使用仓库 `.venv` 安装 `requirements-assistant.txt`；在 `assistant/` 运行 `pnpm install --frozen-lockfile --ignore-scripts` 安装官方QQ扫码SDK。已有模型登录由原生Codex读取，不把OAuth复制进项目。
 
-仓库根目录运行 `./start-assistant.ps1`，或用 `-Channel qq`、`-Channel weixin`。扫码页为 http://127.0.0.1:18879/ 。已绑定无需重扫；仅首次配对文字用于绑定本人QQ身份。只支持个人文字会话；自动市场研判/主动提醒未接通。
+仓库根目录运行 `./start-assistant.ps1` 同时启动微信、QQ和主动监控worker，或用 `-Channel qq`、`-Channel weixin` 只启动指定聊天通道。观策后台也须运行。扫码页为 http://127.0.0.1:18879/ 。已绑定无需重扫；仅首次配对文字用于绑定本人QQ身份。主动监控频率、状态与边界见PROACTIVE_MONITOR.md。
 
-工作区工具由 prepare_workspace 刷新，PROFILE和私人笔记不覆盖。微信和QQ成功回复后写同一个conversation.sqlite，每次带入最近6轮；旧记录保留，尚未自动检索。此目录不等于数据备份：换机器需安全迁移整个data及相应源码版本，并重新验证模型登录。
+工作区工具由 prepare_workspace 刷新，PROFILE和私人笔记不覆盖。微信和QQ成功回复后写同一个conversation.sqlite，每次带入最近6轮；旧记录可通过get_chat_history检索。MCP共用观策查询、讨论、跟踪、主图标注和固定研究任务工具；聊天中可保存策略设想/复盘，但不会自动注册或启用策略。此目录不等于数据备份：换机器需安全迁移整个data及相应源码版本，并重新验证模型登录。
+
+主动通知投递账本在data/assistant/monitor-state/delivery.sqlite；任务、结果和主图事件存在原观策数据库。原生模型每次运行在data/assistant/model-runs保留独立日志/正文；包含个人对话，不能提交Git。发送前持久化；崩溃时不确定的投递记send_unknown，不自动重复发。QQ主动消息使用官方主动接口，不借用户消息ID规避限制；微信依赖有效会话上下文，平台拒绝和未知送达明确展示。
+
+2026-12-11实际验收：原生模型调用工具，后台test任务完成、看板读回，微信/QQ接口成功且用户确认两边手机均收到。仅证明这次链路；完整交易日、长期平台额度和独立新闻采集没有借此宣称完成。
 
 研究账本必须全机唯一，换工作树或输出目录不得产生空账本。此机原 LOCALAPPDATA/Guance/research 入口用目录联接指向仓库 data/research-ledger；这是同一文件的兼容入口，不是第二份账本。迁移时检查全部表和冻结记录，禁止重新运行研究掩盖丢失。
 

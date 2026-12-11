@@ -2,7 +2,7 @@
 import json,os,shutil,subprocess,sys,uuid
 from paths import REPO,DATA,WORKSPACE
 READ_TOOLS=['get_quote','get_chart','get_interval_statistics','get_market_context','get_market_overview','get_benchmarks','get_watchlist','get_watchlist_movements','get_workbench','get_saved_revision','get_research','get_research_capabilities','get_research_job_capabilities','get_research_jobs','get_strategy_pool','get_profile_research','get_chat_history','get_assistant_status']
-CHAT_TOOLS=READ_TOOLS+['search_instruments','manage_watchlist','manage_group','manage_price_alert','save_chart_annotation','set_dashboard_view','reset_dashboard_view','save_analysis','save_tracking_plan','control_tracking_plan','configure_monitoring','refresh_monitoring','plan_research_job','get_research_data_refresh','configure_assistant_monitoring','request_assistant_check','save_personal_note']
+CHAT_TOOLS=READ_TOOLS+['search_instruments','manage_watchlist','manage_group','manage_price_alert','save_chart_annotation','set_dashboard_view','reset_dashboard_view','save_analysis','save_tracking_plan','control_tracking_plan','configure_monitoring','refresh_monitoring','plan_research_job','get_research_data_refresh','refresh_research_data','submit_research_job','resume_research_job','export_research_job','configure_assistant_monitoring','request_assistant_check','save_personal_note']
 def command(prompt,out,schema=None,read_only=False):
  exe=shutil.which('codex')
  if not exe:raise RuntimeError('Native Codex not found')
