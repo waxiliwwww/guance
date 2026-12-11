@@ -73,6 +73,9 @@ class RuntimeTests(unittest.TestCase):
         self.wait(first['id'],'running');self.wait(third['id'],'running')
         self.assertEqual(self.store.job(second['id'])['status'],'queued')
         self.assertEqual(len(self.service.status()['active_job_ids']),2)
+        for _ in range(200):
+            if any(e['type']=='progress' for e in self.store.events(first['id'])):break
+            time.sleep(.01)
         self.assertTrue(any(e['type']=='progress' for e in self.store.events(first['id'])))
         self.assertIsNotNone(self.store.session(a['id'])['native_session_id'])
         gate.set();self.wait(second['id']);self.wait(third['id'])
