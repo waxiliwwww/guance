@@ -77,6 +77,42 @@ def real_fixture_update(source,versions,*,dry_run=False):
         provider=provider,action_provider=actions,dry_run=dry_run)
 
 
+def interrupted_runner(manager,request):
+    """Real core run, exposure reservation and first cell, then kill-safe pause.
+
+    Use threads inside this disposable child so terminating it leaves no worker
+    grandchildren. Numeric compute, cache writes and the kernel lock are real.
+    """
+    if manager.ledger is None:raise AssertionError('interruption tests require an isolated ledger')
+    prepared=manager._prepare(request);plan=prepared['plan'];job=manager.directory/'jobs'/plan['id']
+    script="""import concurrent.futures,json,sys,time
+from pathlib import Path
+from etfmonitor import research_workflow as w
+root,store,request,ledger=Path(sys.argv[1]),Path(sys.argv[2]),json.loads(sys.argv[3]),sys.argv[4]
+plan=w.make_plan(root,request,store);marker=store/'jobs'/plan['id']/'.interrupted-ready'
+original=w.write
+def checkpoint(path,value):
+ original(path,value)
+ if Path(path).parent.name=='cells' and not marker.exists():
+  marker.write_text('first real cell persisted',encoding='utf-8')
+  while True:time.sleep(.1)
+w.write=checkpoint
+w.concurrent.futures.ProcessPoolExecutor=concurrent.futures.ThreadPoolExecutor
+w.run(root,plan,store,1,ledger)
+"""
+    app=Path(__file__).resolve().parents[1]
+    process=subprocess.Popen([sys.executable,'-X','utf8','-B','-c',script,prepared['snapshot_root'],str(manager.directory),
+        json.dumps(plan['request']),str(manager.ledger)],cwd=app,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+        text=True,encoding='utf-8',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    until=time.monotonic()+30
+    while time.monotonic()<until:
+        if (job/'.interrupted-ready').exists():return process,plan,job
+        if process.poll() is not None:raise AssertionError(process.communicate())
+        time.sleep(.05)
+    process.terminate();process.wait(10)
+    raise AssertionError('real child did not reach first-cell checkpoint')
+
+
 class ResearchJobTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)
@@ -128,13 +164,52 @@ class ResearchJobTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'未核实的缺失日线'):self.manager.plan(self.request)
         self.assertFalse(self.manager.ledger.exists())
 
-    def test_previous_runner_state_is_not_silently_restarted(self):
-        prepared=self.manager._prepare(self.request);plan=prepared['plan']
-        job=self.manager.directory/'jobs'/plan['id'];workflow.write(job/'plan.json',plan)
-        workflow.write(job/'status.json',dict(status='running',total=len(plan['cells']),completed=1))
-        value=self.manager.submit(self.request)
-        self.assertTrue(value['reused']);self.assertFalse(value['current_process_worker'])
-        self.assertIn('已保存状态',value['status_note']);self.assertFalse(self.manager.threads)
+    def test_real_process_death_new_manager_resumes_original_snapshot_and_cached_cell(self):
+        process,plan,job=interrupted_runner(self.manager,self.request)
+        try:
+            saved=workflow.sha(job/'status.json')
+            busy=self.manager.submit(self.request)
+            self.assertTrue(busy['reused']);self.assertTrue(busy['external_worker'])
+            self.assertFalse(busy['can_resume']);self.assertFalse(self.manager.threads)
+            # A contender losing the core lock must not poison the owner's status.
+            self.manager._run(plan,1,str(self.manager.snapshot_root))
+            self.assertEqual(workflow.sha(job/'status.json'),saved)
+            cell=next((job/'cells').glob('*.json'));cached=(cell.name,workflow.sha(cell),cell.stat().st_mtime_ns)
+        finally:process.terminate();process.wait(10);process.communicate()
+        self.assertTrue(self.manager.get(plan['id'])['can_resume'])
+        old_root=self.manager.snapshot_root;self.manager.updater=real_fixture_update
+        update=await_refresh(self.manager,self.manager.refresh_data()['refresh_id'])
+        self.assertEqual(update['status'],'updated',update)
+        reopened=ResearchJobs(self.manager.directory,old_root,self.manager.ledger)
+        self.assertNotEqual(reopened.snapshot_root,old_root)
+        resumed=reopened.resume(plan['id'],2);self.assertTrue(resumed['resumed'])
+        complete=await_job(reopened,plan['id'])
+        self.assertEqual(complete['status'],'completed',complete['progress'])
+        self.assertEqual(complete['progress']['cached'],1)
+        self.assertEqual(complete['progress']['computed'],len(plan['cells'])-1)
+        self.assertEqual((cell.name,workflow.sha(cell),cell.stat().st_mtime_ns),cached)
+        self.assertEqual(reopened.export(plan['id'])['source']['snapshot_root'],str(old_root))
+        self.manager=reopened
+
+    def test_resume_rejects_changed_original_input_without_changing_saved_status(self):
+        prepared=self.manager._prepare(self.request);plan=prepared['plan'];job=self.manager.directory/'jobs'/plan['id']
+        workflow.write(job/'plan.json',plan)
+        workflow.write(job/'source.json',dict(snapshot_root=prepared['snapshot_root'],snapshot_sha256=plan['snapshot_sha256']))
+        workflow.write(job/'status.json',dict(status='running',completed=0,total=len(plan['cells'])))
+        before=workflow.sha(job/'status.json')
+        path=self.manager.snapshot_root/'runtime/engine.py';path.write_bytes(path.read_bytes()+b'\n')
+        with self.assertRaisesRegex(ValueError,'哈希|变化'):self.manager.resume(plan['id'])
+        self.assertEqual(workflow.sha(job/'status.json'),before);self.assertFalse(self.manager.threads)
+
+    def test_submit_automatically_continues_stale_active_when_kernel_lock_is_free(self):
+        prepared=self.manager._prepare(self.request);plan=prepared['plan'];job=self.manager.directory/'jobs'/plan['id']
+        workflow.write(job/'plan.json',plan)
+        workflow.write(job/'source.json',dict(snapshot_root=prepared['snapshot_root'],snapshot_sha256=plan['snapshot_sha256']))
+        workflow.write(job/'status.json',dict(status='running',completed=0,total=len(plan['cells'])))
+        result=self.manager.submit(self.request,2)
+        self.assertTrue(result['resumed']);self.assertFalse(result['reused'])
+        complete=await_job(self.manager,plan['id'])
+        self.assertEqual(complete['status'],'completed',complete['progress'])
 
     def test_complete_real_update_switches_next_plan_but_inflight_job_stays_frozen(self):
         old_root=self.manager.snapshot_root;old_hash=workflow.sha(old_root/'manifest.json')
@@ -242,6 +317,30 @@ class ResearchJobAdapterTests(unittest.TestCase):
         self.assertEqual(self.call('/api/research/jobs/refresh?id='+refresh_id)['status'],'needs_action_review')
         self.assertFalse(result['active_snapshot_changed']);self.assertFalse(self.root.joinpath('ledger.sqlite').exists())
         with self.assertRaises(HTTPError) as error:self.call('/api/research/jobs/refresh',dict(codes=['512690']))
+        self.assertEqual(error.exception.code,400)
+
+    def test_real_interrupted_job_resumes_through_stdio_after_active_data_update(self):
+        manager=self.monitor.research.jobs;old_root=manager.snapshot_root
+        process,plan,job=interrupted_runner(manager,self.request_config)
+        try:
+            busy=self.call('/api/research/jobs/resume',dict(job_id=plan['id'],workers=2))
+            self.assertTrue(busy['reused']);self.assertTrue(busy['external_worker'])
+        finally:process.terminate();process.wait(10);process.communicate()
+        manager.updater=real_fixture_update
+        self.assertEqual(await_refresh(manager,manager.refresh_data()['refresh_id'])['status'],'updated')
+        reopened=ResearchJobs(manager.directory,old_root,manager.ledger);self.monitor.research.jobs=reopened
+        root=Path(__file__).resolve().parents[1]
+        calls=[['resume_research_job',dict(job_id=plan['id'],workers=2)]]
+        process=subprocess.run([sys.executable,'tests/workbench_mcp_driver.py',json.dumps(calls)],cwd=root,
+            env={**os.environ,'ETF_BACKEND_PORT':str(self.server.server_port),'PYTHONUTF8':'1'},capture_output=True,text=True,encoding='utf-8',timeout=60)
+        self.assertEqual(process.returncode,0,process.stderr)
+        resumed=json.loads(process.stdout)[0];self.assertTrue(resumed['resumed'])
+        complete=await_job(reopened,plan['id'])
+        self.assertEqual(complete['status'],'completed',complete['progress'])
+        self.assertEqual(complete['progress']['cached'],1)
+        self.assertNotEqual(reopened.snapshot_root,old_root)
+        self.assertEqual(self.call('/api/research/jobs/export?id='+plan['id'])['source']['snapshot_root'],str(old_root))
+        with self.assertRaises(HTTPError) as error:self.call('/api/research/jobs/resume',dict(job_id=plan['id'],snapshot='different'))
         self.assertEqual(error.exception.code,400)
         with self.assertRaises(HTTPError) as error:self.call('/api/research/jobs/plan',dict(request=dict(self.request_config,end='2099-01-01')))
         self.assertEqual(error.exception.code,400)

@@ -161,6 +161,12 @@ def build_server(port=18765,mcp_port=18766):
         """同源后台提交固定研究任务，返回job_id和真实状态。沿用plan_research_job配置；同一冻结任务重复提交不重算。不会启用订阅、发送通知或下单。workers=1..4；get_research_jobs读取进度与摘要。"""
         return request('/api/research/jobs/submit',dict(request=request_config,workers=workers))
     @app.tool()
+    def resume_research_job(job_id:str,workers:int=4)->dict:
+        """按原job_id、原计划和source.json冻结快照续跑中断任务，复用已完成格子。活动数据更新不会改用新输入；代码/配置变化明确拒绝。仍有本进程或外部OS锁运行者时只读取进度，不重复启动。"""
+        from .strategy_pool import sha
+        sha(job_id,'研究任务编号')
+        return request('/api/research/jobs/resume',dict(job_id=job_id,workers=workers))
+    @app.tool()
     def get_research_jobs(job_id:str='')->dict:
         """空编号列任务；传job_id读取冻结请求、进度、真实错误、摘要与选择封存。历史门槛通过不等于已做新时间确认或未来收益。"""
         if job_id:

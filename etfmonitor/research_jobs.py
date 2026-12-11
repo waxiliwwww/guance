@@ -95,6 +95,14 @@ class ResearchJobs:
     def _read(self,path,default=None):
         return workflow.read(path) if path.is_file() else default
 
+    def _external_runner(self,job_id):
+        lock=workflow.protocol.JobLock(self._job(job_id)/'.run.lock')
+        try:lock.acquire()
+        except ValueError as error:
+            if str(error)=='同一任务已有运行者':return True
+            raise
+        else:lock.release();return False
+
     def get(self,job_id,include_summary=True):
         job=self._job(job_id);plan=self._read(job/'plan.json')
         if plan is None:raise ValueError('研究任务不存在')
@@ -102,11 +110,16 @@ class ResearchJobs:
             raise ValueError('冻结研究计划内容不一致')
         status=self._read(job/'status.json',dict(status='unknown'))
         with self.lock:owned=job_id in self.threads and self.threads[job_id].is_alive()
+        external=not owned and status['status'] not in SUCCESS and self._external_runner(job_id)
+        source=self._read(job/'source.json')
+        has_source=isinstance(source,dict) and bool(source.get('snapshot_root')) and source.get('snapshot_sha256')==plan['snapshot_sha256']
         result=dict(job_id=job_id,status=status['status'],progress=status,request=plan['request'],
             cell_count=len(plan['cells']),codes=plan['codes'],execution_allowed=False,current_process_worker=owned,
+            external_worker=external,can_resume=not owned and not external and status['status'] not in SUCCESS and has_source,
             selection_id=status.get('selection_id'),result_available=(job/'result.json').is_file())
         if status['status'] in ACTIVE and not owned:
-            result['status_note']='当前进程没有此运行线程；显示的是已保存状态，需核实原执行者。'
+            result['status_note']=('另一个执行者仍持有任务锁，继续读取其进度。' if external else
+                '原执行者已退出，可按原冻结快照继续此任务。' if has_source else '原快照记录缺失，不能猜测输入版本继续任务。')
         if include_summary:
             if status['status'] in SUCCESS:
                 self._result(job,plan,status)
@@ -133,9 +146,7 @@ class ResearchJobs:
         if type(workers) is not int or not 1<=workers<=4:raise ValueError('并行数须为1至4')
         prepared=self._prepare(request);plan=prepared['plan'];job=self._job(plan['id'])
         with self.lock:
-            saved=self._read(job/'status.json',{})
-            if saved.get('status') in SUCCESS|ACTIVE:
-                return dict(**self.get(plan['id']),reused=True)
+            if (job/'plan.json').is_file():return self.resume(plan['id'],workers)
             job.mkdir(parents=True,exist_ok=True)
             workflow.write(job/'plan.json',plan)
             workflow.write(job/'source.json',dict(snapshot_root=prepared['snapshot_root'],snapshot_sha256=plan['snapshot_sha256']))
@@ -145,10 +156,34 @@ class ResearchJobs:
             self.threads[plan['id']]=worker;worker.start()
             return dict(**self.get(plan['id']),reused=False)
 
+    def resume(self,job_id,workers=4):
+        if type(workers) is not int or not 1<=workers<=4:raise ValueError('并行数须为1至4')
+        with self.lock:
+            view=self.get(job_id)
+            if view['status'] in SUCCESS or view['current_process_worker'] or view['external_worker']:
+                return dict(**view,reused=True,resumed=False)
+            job=self._job(job_id);plan=workflow.read(job/'plan.json');source=self._read(job/'source.json')
+            if not isinstance(source,dict) or not source.get('snapshot_root') or source.get('snapshot_sha256')!=plan['snapshot_sha256']:
+                raise ValueError('原快照记录缺失或不一致，不能猜测版本继续任务')
+            root=Path(source['snapshot_root']).resolve()
+            try:
+                if workflow.make_plan(root,plan['request'],self.directory)!=plan:
+                    raise ValueError('原任务的代码、配置或快照已变化，不能以原编号继续')
+                workflow.quality(root,plan)
+            except (OSError,KeyError) as error:raise ValueError('原冻结输入不可用：'+str(error)) from None
+            if view['status'] not in ACTIVE:
+                previous=view['progress']
+                workflow.write(job/'status.json',dict(status='queued',total=len(plan['cells']),
+                    completed=previous.get('completed',previous.get('cached',0)),resume_requested=True))
+            worker=threading.Thread(target=self._run,args=(plan,workers,str(root)),name='research-'+job_id[:10],daemon=True)
+            self.threads[job_id]=worker;worker.start()
+            return dict(**self.get(job_id),reused=False,resumed=True)
+
     def _run(self,plan,workers,snapshot_root):
         try:
             workflow.run(snapshot_root,plan,self.directory,workers,self.ledger)
         except Exception as error:
+            if isinstance(error,ValueError) and str(error)=='同一任务已有运行者':return
             job=self._job(plan['id']);previous=self._read(job/'status.json',{})
             workflow.write(job/'status.json',dict(**{k:v for k,v in previous.items() if k not in ('status','error')},status='failed',error=str(error)))
         finally:

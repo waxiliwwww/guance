@@ -3,6 +3,7 @@ let jobCapabilities,currentResearchJob,pollingResearchJobs=false,jobSavedStrateg
 const jobStateNames={queued:'等待运行',running:'运行中',completed:'历史研究已完成',confirmed_pass:'新时间段确认通过',confirmed_fail:'新时间段确认未通过',failed:'失败',unknown:'状态未确认'};
 const refreshStateNames={running:'正在检查整池已收盘数据',updated:'完整新版本已保存',no_completed_bars:'没有新增已完成日线',needs_action_review:'公司行动需要核验，保留原快照',source_unavailable:'行情来源不可用，保留原快照',history_revision:'历史数据发生变化，保留原快照',history_gap:'历史窗口不完整，保留原快照',invalid_data:'数据校验未通过，保留原快照',incomplete_coverage:'整池新日线未齐，保留原快照',staged:'仅暂存检查，未切换快照',ready:'仅检查通过，未切换快照',failed:'数据更新失败，保留原快照'};
 function jobMessage(text,error=false){$('job-feedback').textContent=text;$('job-feedback').className=error?'error':''}
+function jobStatusTitle(value){return value.can_resume&&['queued','running'].includes(value.status)?'任务已中断，可继续':jobStateNames[value.status]||value.status}
 function jobDatasetText(){return `${jobCapabilities.data_kind==='synthetic'?'合成数据软件验证 · ':''}完整日线截至 ${jobCapabilities.cutoff} · 原始价与公司行动快照`}
 function jobRequest(){
  const request={mode:$('job-mode').value,profile:$('job-profile').value,start:$('job-start').value,end:$('job-end').value,capital_per_pair:Number($('job-capital').value)};
@@ -27,10 +28,11 @@ function jobName(id){return [...(jobCapabilities?.strategies||[]),...(jobCapabil
 function renderResearchJob(value){
  currentResearchJob=value.job_id;
  const p=value.progress,done=p.completed??(p.status==='running'?0:p.total),q=value.request;
- $('job-state').textContent=`${jobStateNames[value.status]||value.status}${p.total?` · ${done}/${p.total} 格`:''}`;
+ $('job-state').textContent=`${jobStatusTitle(value)}${p.total?` · ${done}/${p.total} 格`:''}`;
  $('job-identity').textContent=`${q.start} — ${q.end} · 每组 ${Number(q.capital_per_pair).toLocaleString()} 元 · ${value.codes.length} 只ETF · ${value.job_id.slice(0,12)}`;
  $('job-error').textContent=p.error||value.status_note||'';
  $('job-export').hidden=false;
+ $('job-resume').hidden=!value.can_resume;
  const rows=value.summary?.rows||[];
  $('job-summary-results').hidden=!value.summary;
  $('job-summary-note').textContent=value.summary?.claim==='synthetic_software_test'?'合成数据软件验证 · 不代表真实回测结论':value.summary?.claim==='new_time_confirmation'?'新时间段确认结果 · 压力成本口径 · 未执行交易':'历史研究结果 · 压力成本口径 · 未执行交易';
@@ -42,10 +44,10 @@ function renderResearchJob(value){
 }
 async function refreshResearchJobs(selectLatest=false){
  const list=await api('/api/research/jobs');
- $('job-history').innerHTML=list.jobs.map(j=>`<button type="button" data-research-job="${esc(j.job_id)}">${esc(j.request.start)}—${esc(j.request.end)} · ${jobStateNames[j.status]||esc(j.status)}</button>`).join('')||'<p>尚无研究任务。</p>';
+ $('job-history').innerHTML=list.jobs.map(j=>`<button type="button" data-research-job="${esc(j.job_id)}">${esc(j.request.start)}—${esc(j.request.end)} · ${esc(jobStatusTitle(j))}</button>`).join('')||'<p>尚无研究任务。</p>';
  const initial=selectLatest&&!currentResearchJob&&list.jobs.length;
  if(initial)currentResearchJob=list.jobs[0].job_id;
- if(currentResearchJob){const value=await api('/api/research/jobs/job?id='+currentResearchJob);renderResearchJob(value);if(initial)fillJobRequest(value.request)}
+ if(currentResearchJob){const id=currentResearchJob,value=await api('/api/research/jobs/job?id='+id);if(currentResearchJob===id){renderResearchJob(value);if(initial)fillJobRequest(value.request)}}
 }
 async function initializeResearchJobs(){
  jobCapabilities=await api('/api/research/jobs/capabilities');
@@ -68,8 +70,12 @@ $('job-form').onsubmit=async e=>{
  e.preventDefault();$('job-submit').disabled=true;
  try{const value=await api('/api/research/jobs/submit',{request:jobRequest(),workers:4});renderResearchJob(value);jobMessage(value.reused?'已打开同一冻结任务，未重复计算。':'已提交后台研究。');await refreshResearchJobs()}catch(error){jobMessage(error.message,true)}finally{$('job-submit').disabled=!jobCapabilities?.available}
 };
-$('job-history').onclick=async e=>{const b=e.target.closest('[data-research-job]');if(!b)return;try{const value=await api('/api/research/jobs/job?id='+b.dataset.researchJob);renderResearchJob(value);fillJobRequest(value.request)}catch(error){jobMessage(error.message,true)}};
+$('job-history').onclick=async e=>{const b=e.target.closest('[data-research-job]');if(!b)return;const id=b.dataset.researchJob;currentResearchJob=id;try{const value=await api('/api/research/jobs/job?id='+id);if(currentResearchJob===id){renderResearchJob(value);fillJobRequest(value.request)}}catch(error){jobMessage(error.message,true)}};
 $('job-refresh').onclick=()=>refreshResearchJobs().catch(e=>jobMessage(e.message,true));
+$('job-resume').onclick=async()=>{
+ const id=currentResearchJob;
+ try{const value=await api('/api/research/jobs/resume',{job_id:id,workers:4});if(currentResearchJob===id){renderResearchJob(value);fillJobRequest(value.request)}jobMessage(value.resumed?'已按原冻结快照继续此任务。':'已有执行结果或运行者，未重复启动。')}catch(error){jobMessage(error.message,true)}
+};
 function renderDataRefresh(value){
  currentDataRefresh=value.status==='running'?value.refresh_id:null;
  $('job-data-state').textContent=refreshStateNames[value.status]||value.status;
@@ -89,7 +95,8 @@ $('job-refresh-data').onclick=async()=>{
  try{const value=await api('/api/research/jobs/refresh',{});renderDataRefresh(value);if(value.status!=='running')await readDataRefresh(value.refresh_id)}catch(error){$('job-data-error').textContent=error.message}
 };
 $('job-export').onclick=async()=>{
- try{const value=await api('/api/research/jobs/export?id='+currentResearchJob),blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ETF研究任务-${currentResearchJob.slice(0,12)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(error){jobMessage(error.message,true)}
+ const id=currentResearchJob;
+ try{const value=await api('/api/research/jobs/export?id='+id),blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ETF研究任务-${id.slice(0,12)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(error){jobMessage(error.message,true)}
 };
 initializeResearchJobs().catch(e=>jobMessage('研究任务读取失败：'+e.message,true));
-setInterval(async()=>{if(pollingResearchJobs||(!currentResearchJob&&!currentDataRefresh))return;pollingResearchJobs=true;try{if(currentResearchJob){const value=await api('/api/research/jobs/job?id='+currentResearchJob);renderResearchJob(value)}if(currentDataRefresh)await readDataRefresh(currentDataRefresh)}catch(error){jobMessage(error.message,true)}finally{pollingResearchJobs=false}},2000);
+setInterval(async()=>{if(pollingResearchJobs||(!currentResearchJob&&!currentDataRefresh))return;pollingResearchJobs=true;try{if(currentResearchJob){const id=currentResearchJob,value=await api('/api/research/jobs/job?id='+id);if(currentResearchJob===id)renderResearchJob(value)}if(currentDataRefresh)await readDataRefresh(currentDataRefresh)}catch(error){jobMessage(error.message,true)}finally{pollingResearchJobs=false}},2000);

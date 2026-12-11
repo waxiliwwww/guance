@@ -1,6 +1,6 @@
 # MCP工具清单
 
-0.9.2。共39个工具（原29个、策略池3个、研究任务及数据更新7个）。参数以连接时返回的JSON Schema为准。
+0.9.2。共40个工具（原29个、策略池3个、研究任务及数据更新8个）。参数以连接时返回的JSON Schema为准。
 
 流程见[智能体工作台](WORKBENCH.md)，数据见[离线日线数据](datasets/README.md)。
 
@@ -36,6 +36,7 @@
 | `get_research_data_refresh` | 读取更新真实状态与issues；行动待核、断源、历史修订、无新完整日线均不假装成功 |
 | `plan_research_job` | 数据与任务量预检，不计算收益、不写样本暴露 |
 | `submit_research_job` | 同源后台执行冻结任务；同一已运行/完成任务重复提交不重算 |
+| `resume_research_job` | 按原job_id、原计划及原快照续跑；已有OS锁运行者时只读进度，原代码/输入变化则拒绝 |
 | `get_research_jobs` | 列任务；传job_id读真实进度、错误、摘要及程序封存 |
 | `export_research_job` | 导出冻结计划、质量、状态、摘要、结果和选择封存；不启用交易 |
 | `get_strategy_pool` | 列出只读机器验证记录/固定资格口径；传record_id取完整指标、A/B评估和证据 |

@@ -137,6 +137,9 @@ def make_server(monitor,port=18765):
                 elif path=='/api/research/jobs/submit':
                     if set(data)-{'request','workers'}:raise ValueError('研究提交只接受request/workers，不接受数据路径或账本覆盖')
                     result=monitor.research.jobs.submit(data.get('request'),data.get('workers',4))
+                elif path=='/api/research/jobs/resume':
+                    if set(data)-{'job_id','workers'}:raise ValueError('继续任务只接受原job_id/workers，不能覆盖配置或输入路径')
+                    result=monitor.research.jobs.resume(data.get('job_id'),data.get('workers',4))
                 elif path=='/api/research/pool/import':result=monitor.research.pool.import_record(data.get('record'))
                 elif path=='/api/research/pool/activate':result=monitor.research.pool.activate(data.get('record_id',''))
                 elif path=='/api/research/activate':result=monitor.research.activate(str(data.get('run_id','')),str(data.get('variant','')))

@@ -13,7 +13,7 @@
 1. 选探索比较、适用性、复现或新时间段确认，再选样本池和区间。非确认阶段可比较全部29套或指定固定规则。历史样本仍保留已使用身份。
 2. “检查数据与任务量”只检查固定程序、原始数据、公司行动、日历和任务配置，不计算策略收益、不写暴露账本。
 3. “提交研究任务”后立即取得任务编号。后台按冻结计划执行，页面显示queued/running及实际格子进度；完成后读压力成本摘要和真实错误。JSON导出包含冻结计划、质量检查、状态、摘要、结果及选择封存。
-4. 同一冻结请求运行中或已完成时，重复提交读回同一任务，不再调用run。代码、运行版本、数据、资金或配置变化会生成不同计划。正常失败后再次明确提交可由原workflow验证后复用已保存格子。
+4. 同一冻结请求确有本进程线程/外部OS锁运行者，或已完成时，重复提交读回同一任务，不再启动计算。仅有遗留running文件但锁空闲时，可继续原任务。代码、运行版本、数据、资金或配置变化会生成不同计划，不能用原ID混算。
 5. 新时间段确认只能传程序产生的selection_id，不能自由改候选。必须沿用同名单/资金/执行身份，并使用探索结束之后且统一账本未暴露的时间段；不足的新数据会真实拒绝。当前旧快照不冒充新的独立确认。
 
 历史六门槛通过不意味着已做新时间确认，更不意味着允许执行交易。所有入口均execution_allowed=false，不订阅、不通知、不连接证券账户。
@@ -27,6 +27,7 @@
 | GET /api/research/jobs/refresh?id=更新编号 | get_research_data_refresh(refresh_id) |
 | POST /api/research/jobs/plan | plan_research_job(request_config) |
 | POST /api/research/jobs/submit | submit_research_job(request_config,workers=4) |
+| POST /api/research/jobs/resume | resume_research_job(job_id,workers=4) |
 | GET /api/research/jobs | get_research_jobs() |
 | GET /api/research/jobs/job?id=任务编号 | get_research_jobs(job_id) |
 | GET /api/research/jobs/export?id=任务编号 | export_research_job(job_id) |
@@ -39,12 +40,12 @@ POST沿用本机会话token；plan请求体为`{"request":CONFIG}`，submit为`{
 
 确认CONFIG将strategies替换为selection_id；编号必须来自本机程序的探索封存，不能手工杜撰。capabilities返回实际样本池、可用数据状态、29套策略和4个对照。get返回冻结请求、状态、进度、摘要及封存；export还返回完整result报告。底层逐格净值/交易/订单保存在任务cells目录中，不塞进普通轮询响应。
 
-get与export校验冻结计划ID及完成结果哈希。摘要显示自然交易样本数，较纯债净收益差以百分点展示。读取到另一个进程/上次运行留下的running记录、当前没有运行线程时，会明确附上“已保存状态、需核实原执行者”，不私自删除锁或假装恢复。此版本没有强制取消或自动重启旧任务接口。
+get与export校验冻结计划ID及完成结果哈希。摘要显示自然交易样本数，较纯债净收益差以百分点展示。读取到遗留running记录时会探测核心JobLock：真有运行者则继续读其进度；锁空闲则显示“任务已中断，可继续”。页面“继续此任务”及resume接口只接收原job_id/workers，按source.json原快照与原plan重新校验后复用格子，活动版本更新不改原输入。原计算代码、配置或数据不匹配时明确拒绝；不删除锁文件，不覆盖其他执行者状态。进程死亡由OS自动释放锁，不靠人工清SQLite锁行。此版本没有强制取消或无请求自动启动旧任务。
 
 metadata为合成测试的输入会标成synthetic_software_test，并在页面与摘要明确显示“合成数据软件验证，不代表真实回测结论”。测试快照不会因进入同一工作流就被包装成真实市场验收。
 
 ## 已做验证
 
-`python -m unittest discover -s tests -p test_research_jobs.py -v`：9项真实集成，包含固定引擎执行、同一任务幂等、结果哈希、重新创建manager读回、真实stdio MCP提交/更新后HTTP读回、质量错误及禁止账本/代码覆盖；实际快照模块完整另存后切换新版本、在途旧任务仍使用旧版、非updated各状态和伪updated未真正补数据均不切换。
+`python -m unittest discover -s tests -p test_research_jobs.py -v`：12项真实集成，包含固定引擎执行、同一任务幂等、结果哈希、重新创建manager读回、真实stdio MCP提交/更新/续跑后HTTP读回、质量错误及禁止账本/代码覆盖；实际快照模块完整另存后切换新版本、在途旧任务仍使用旧版、非updated各状态和伪updated未真正补数据均不切换。真实子进程运行core.run并保存首格后终止，再更新活动版本、创建新manager，恢复原ID时cached=1且原缓存mtime/hash不变；持外部锁的竞争者不会被错误标失败。中断测试子进程内用线程调度真实计算，以确保终止后不遗留孙进程，OS锁、暴露记录、金融函数和缓存均真实执行。
 
-`python tests/jobs_browser.py`：独立无头Chrome，临时合成snapshot与临时账本，实际点击预检、异步提交、进度、完成摘要、导出、重复提交不重算、区间错误、刷新恢复和390px；另点更新按钮，验证行动待核、没有新完整日线、真实模块完整另存、活动截止日变化和旧任务保留原版。更新provider/行动资料均为注入的合成数据，不冒充真实全池联网更新。截图与结果在data/jobs-verification；不碰18765正式实例、不写统一正式账本、不发送通知。
+`python tests/jobs_browser.py`：独立无头Chrome，临时合成snapshot与临时账本，实际点击预检、异步提交、进度、完成摘要、导出、重复提交不重算、区间错误、刷新恢复和390px；另点更新按钮验证各状态，并在真实进程中断、活动版本更新和新manager读回后，实际点击“继续此任务”完成原任务。更新provider/行动资料均为注入的合成数据，不冒充真实全池联网更新。截图与结果在data/jobs-verification；不碰18765正式实例、不写统一正式账本、不发送通知。
