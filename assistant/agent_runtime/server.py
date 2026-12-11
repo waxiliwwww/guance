@@ -32,6 +32,10 @@ def make_server(service,token,port=18882):
             if not self.authorized():return self.reply({'error':'需要本机运行服务凭据'},403)
             try:
                 if path=='/status':return self.reply(service.status())
+                if path=='/context':return self.reply({'instructions':service.context_loader() if service.context_loader else '', 'skills':service.skills_loader() if service.skills_loader else []})
+                if path=='/history':
+                    rows=service.store.history(q['session_id'][0],q.get('after',['0'])[0])
+                    return self.reply({'turns':rows,'cursor':rows[-1]['cursor'] if rows else int(q.get('after',['0'])[0])})
                 if path=='/sessions':
                     if 'key' in q:return self.reply({'session':service.store.session(key=q['key'][0])})
                     if 'id' in q:return self.reply({'session':service.store.session(q['id'][0])})
@@ -55,6 +59,7 @@ def make_server(service,token,port=18882):
                 if not isinstance(data,dict):raise ValueError('请求须为对象')
                 path=urlparse(self.path).path
                 if path=='/sessions':result={'session':service.create_session(data)}
+                elif path=='/chat':result={'job':service.chat(data)}
                 elif path=='/sessions/update':
                     if set(data)-{'id','model','config'}:raise ValueError('仅可更新model/config；更换provider/cwd请新建会话')
                     result={'session':service.store.update_session(data.get('id'),data.get('model'),data.get('config'))}
@@ -71,11 +76,21 @@ def main():
     from .store import RuntimeStore
     from .service import RuntimeService,ProviderRegistry
     from .codex_appserver import CodexAppServerAdapter
+    from .codex_cli import CodexCliAdapter
     from paths import DATA
+    from instance import context
+    import identity
     parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=18882);parser.add_argument('--workers',type=int,default=2)
     parser.add_argument('--data-dir',type=Path,default=DATA/'agent-runtime');args=parser.parse_args()
     store=RuntimeStore(args.data_dir);registry=ProviderRegistry();registry.register('codex',CodexAppServerAdapter)
-    service=RuntimeService(store,registry,args.workers);server=make_server(service,load_token(args.data_dir),args.port)
+    registry.register('codex-cli',CodexCliAdapter)
+    plugins=args.data_dir/'harnesses.json'
+    if plugins.exists():
+        import importlib
+        for provider,spec in json.loads(plugins.read_text(encoding='utf8')).items():
+            module,name=spec['factory'].rsplit(':',1)
+            registry.register(provider,getattr(importlib.import_module(module),name))
+    service=RuntimeService(store,registry,args.workers,context_loader=lambda:context(args.data_dir.parent),skills_loader=identity.skills);server=make_server(service,load_token(args.data_dir),args.port)
     # Bind succeeds before recovery: a second server cannot interrupt active jobs.
     service.start()
     try:server.serve_forever(poll_interval=.25)

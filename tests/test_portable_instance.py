@@ -1,0 +1,57 @@
+import sys,json,tempfile,threading,time,os,subprocess,unittest
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
+from instance import discover,context
+from install_instance import install
+from agent_runtime.store import RuntimeStore
+from agent_runtime.service import RuntimeService,ProviderRegistry
+from agent_runtime.contracts import RunResult
+class PortableTests(unittest.TestCase):
+ def test_discovery_from_unrelated_repos_and_relocated_core(self):
+  with tempfile.TemporaryDirectory() as t:
+   r=Path(t);data=r/'private';(data/'workspace').mkdir(parents=True)
+   for n in ['DEFAULTS.md','PROFILE.md','ASSISTANT_PROFILE.md']:(data/'workspace'/n).write_text(n+' UNIQUE',encoding='utf8')
+   locator=r/'host/instance.json'
+   with patch.dict(os.environ,{'PERSONAL_AGENT_INSTANCE':str(locator)}):
+    install(data,Path(__file__).resolve().parents[1]/'assistant');self.assertEqual(discover()['data_root'],str(data.resolve()))
+    import shutil
+    core=r/'different-host';core.mkdir();shutil.copy2(Path(__file__).resolve().parents[1]/'assistant/instance.py',core/'instance.py')
+    for name in ['repo-a','repo-b']:
+     cwd=r/name;cwd.mkdir()
+     code="import sys;sys.path.insert(0,"+repr(str(core))+");from instance import discover,context;i=discover(True);print(i['data_root']);print(context(i['data_root']))"
+     p=subprocess.run([sys.executable,'-X','utf8','-c',code],cwd=cwd,capture_output=True,text=True,encoding='utf8',check=True)
+     self.assertIn(str(data.resolve()),p.stdout);self.assertIn('PROFILE.md UNIQUE',p.stdout)
+    with self.assertRaises(ValueError):
+     other=r/'other';(other/'workspace').mkdir(parents=True)
+     for n in ['DEFAULTS.md','PROFILE.md','ASSISTANT_PROFILE.md']:(other/'workspace'/n).write_text('other')
+     install(other,r)
+ def test_harness_switch_preserves_logical_id_history_and_each_native_mapping(self):
+  with tempfile.TemporaryDirectory() as t:
+   r=Path(t);a=r/'a';b=r/'b';a.mkdir();b.mkdir();store=RuntimeStore(r/'state');seen=[]
+   class Harness:
+    capabilities={'resume':True}
+    def __init__(self,provider):self.provider=provider
+    def run(self,req,emit,cancel):
+     seen.append((self.provider,req));native=req.native_session_id or self.provider+'-native'
+     return RunResult(native,'ANSWER '+req.prompt,'completed')
+   reg=ProviderRegistry();reg.register('one',lambda:Harness('one'));reg.register('two',lambda:Harness('two'))
+   props=['PERSONA_A'];service=RuntimeService(store,reg,context_loader=lambda:props[0]);service.start()
+   def turn(text,provider,cwd):
+    job=service.chat({'key':'owner-default','prompt':text,'provider':provider,'model':'test','cwd':str(cwd)})
+    end=time.monotonic()+5
+    while time.monotonic()<end:
+     value=store.job(job['id'])
+     if value['status'] not in ('queued','running'):self.assertEqual(value['status'],'completed');return value
+     time.sleep(.01)
+    self.fail('timeout')
+   try:
+    one=turn('remember ALPHA','one',a);props[0]='PERSONA_B';two=turn('recall it','two',b)
+    self.assertEqual(one['session_id'],two['session_id']);self.assertIsNone(seen[1][1].native_session_id)
+    self.assertIn('PERSONA_B',seen[1][1].config['instructions']);self.assertIn('ALPHA',seen[1][1].config['instructions'])
+    back=turn('continue','one',a);self.assertEqual(seen[2][1].native_session_id,'one-native');self.assertIn('recall it',seen[2][1].config['instructions'])
+    self.assertEqual(len(store.history(one['session_id'])),3);self.assertEqual(back['session_id'],one['session_id'])
+    with store.connect() as db:self.assertEqual(db.execute('SELECT count(*) FROM harness_bindings').fetchone()[0],2)
+   finally:service.close()
+   reopened=RuntimeStore(r/'state');self.assertEqual(len(reopened.history(one['session_id'])),3);self.assertEqual(reopened.session(key='owner-default')['id'],one['session_id'])
+if __name__=='__main__':unittest.main()

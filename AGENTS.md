@@ -106,3 +106,5 @@
 | 微信QQ不转发模型过程事件；人设以接话体现，背景资料不默认复述 | test_channel_dispatch的过程消息静默与最终回复测试；真实失败会话分叉重放验收 |
 
 | 正式渠道复用已绑定会话并保留归档选择；测试会话不得留在侧栏 | test_codex_appserver正常/取消恢复归档；测试结束核对活动列表不含副本 |
+
+| 实例发现独立于cwd/观策；切换harness保留逻辑会话与完整历史、原生ID按provider隔离，最新属性由服务加载 | tests/test_portable_instance.py跨仓库子进程发现、往返harness与重启持久化；认证HTTP及真实双harness验收 |

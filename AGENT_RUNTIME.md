@@ -1,6 +1,6 @@
 # 通用助手运行时
 
-版本 1.8 · 2026-12-11
+版本 2.0 · 2026-12-11
 
 微信、QQ是消息入口，观策是可调用的业务能力。助手的会话和任务由独立运行服务保存，原生Codex负责模型、工具和子智能体执行。渠道不直接拼接每次临时提示词来代替长期会话；每轮加载独立的用户profile与助手人设，以投资为主要协作方向，通用任务也正常处理。
 
@@ -165,3 +165,17 @@ agent-runtime/skills.json列出实际安装的技能入口；当前使用本机a
 
 ### 助手默认属性
 私有workspace/DEFAULTS.md保存用户助手实例的长期约定，与PROFILE.md、ASSISTANT_PROFILE.md每轮统一加载；不随业务工具和仓库重置。可用既有GUANCE_ASSISTANT_DATA_DIR选择同一数据根，搬迁应连同会话与历史迁移，不只复制人设。跨provider原生ID不可通用，需要适配导入或检索历史；目前仅Codex适配器完成，不宣称其他宿主已接入。技能私有偏好入口只保留唯一正文路由。
+
+## 独立实例入口（0.10.0）
+
+instance.py不导入观策；默认从LOCALAPPDATA/PersonalAgent/instance.json发现实例，可由PERSONAL_AGENT_INSTANCE指定另一个宿主入口。入口仅含稳定instance_id、私有data_root、runtime_url和代码位置，无凭据。资料/绑定/历史仍保存在用户选择的仓库私有根；不同仓库不新建资料。PERSONAL_AGENT_DATA_DIR为显式隔离测试或多实例覆盖，旧GUANCE_ASSISTANT_DATA_DIR兼容。
+
+install_instance.py安装独立client与agent.cmd。client无需导入观策代码，读取同一个入口、使用私有根已有运行服务凭据。从任意目录调用agent.cmd，默认key=owner-default；--cwd只改变工作目录；--provider改变harness。未指定的属性沿当前会话，不重置成默认provider。/chat由运行服务统一加载实时profile/persona/defaults；客户端不必重复拼提示词，旧config不会覆盖现行属性。
+
+已有认证本机HTTP新增POST /chat（prompt、key可选、provider/model/cwd可选）和GET /context、GET /history?session_id=...&after=...。外部宿主可以通过独立client或HTTP接入；不注入无关宿主的所有聊天。完整历史分页保留，切换时自动传最近12轮最多60000字符的有来源记录，超量注明截断。归档、历史与用户明确新会话按原机制。
+
+RuntimeStore.bind事务保留逻辑ID/key；harness_bindings按provider保存原生ID，harness_changes留切换记录。在途/排队任务禁止切换。更换目录保留原provider原生会话；更换provider只用该provider自己的原生映射，不把其他provider ID传过去。切回时补传跨harness对话，避免只恢复过时native上下文。业务工具config独立可更换。
+
+内置codex(App Server)与codex-cli两种harness。扩展在私有agent-runtime/harnesses.json声明provider到factory模块入口，格式 {"name":{"factory":"installed_package.adapter:Factory"}}；factory返回既有HarnessAdapter协议实现。通过注册与认证API接入后自动沿实例上下文，未安装插件明确失败，不静默换provider。模块由本机用户配置，不接受远程网页动态安装。
+
+迁移必须迁移data_root完整私有资料并更新新宿主入口；平台凭据仍由各自原生认证管理。不声称远程机器或未接入的第三方平台能凭一份文档自动读取本机数据。

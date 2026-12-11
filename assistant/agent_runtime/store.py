@@ -30,6 +30,9 @@ class RuntimeStore:
         with self.connect() as db:
             if 'images' not in {r[1] for r in db.execute('PRAGMA table_info(jobs)')}:db.execute('ALTER TABLE jobs ADD COLUMN images TEXT')
             db.execute('CREATE TABLE IF NOT EXISTS steering(id TEXT PRIMARY KEY,job_id TEXT NOT NULL,request_id TEXT NOT NULL,prompt TEXT NOT NULL,images TEXT NOT NULL,status TEXT NOT NULL,result TEXT,created TEXT NOT NULL,UNIQUE(job_id,request_id))')
+            db.execute('CREATE TABLE IF NOT EXISTS harness_bindings(session_id TEXT,provider TEXT,native_id TEXT,PRIMARY KEY(session_id,provider))')
+            db.execute('CREATE TABLE IF NOT EXISTS harness_changes(id INTEGER PRIMARY KEY,session_id TEXT,old_provider TEXT,new_provider TEXT,cwd TEXT,created TEXT)')
+            db.execute('INSERT OR IGNORE INTO harness_bindings SELECT id,provider,native_session_id FROM sessions WHERE native_session_id IS NOT NULL')
     @contextmanager
     def connect(self):
         db=sqlite3.connect(self.path,timeout=20);db.row_factory=sqlite3.Row
@@ -78,6 +81,36 @@ class RuntimeStore:
             if db.execute("SELECT 1 FROM jobs WHERE session_id=? AND status IN ('queued','running')",(identity,)).fetchone():raise ValueError('会话有未完成任务，稍后更新配置')
             db.execute('UPDATE sessions SET model=?,config=?,updated=? WHERE id=?',(model or old['model'],encode(config if config is not None else old['config']),stamp(),identity))
             return self._session(db.execute('SELECT * FROM sessions WHERE id=?',(identity,)).fetchone())
+    def bind(self,identity,provider,model,cwd):
+        cwd=str(Path(cwd).resolve())
+        if not Path(cwd).is_dir() or not provider or not model:raise ValueError('Invalid harness/workspace binding')
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            old=self._session(db.execute('SELECT * FROM sessions WHERE id=?',(identity,)).fetchone())
+            if not old:raise ValueError('Session does not exist')
+            if db.execute("SELECT 1 FROM jobs WHERE session_id=? AND status IN ('queued','running')",(identity,)).fetchone():raise ValueError('Session is busy; cannot switch harness/workspace')
+            if old['native_session_id']:
+                db.execute('INSERT OR REPLACE INTO harness_bindings VALUES (?,?,?)',(identity,old['provider'],old['native_session_id']))
+            native=db.execute('SELECT native_id FROM harness_bindings WHERE session_id=? AND provider=?',(identity,provider)).fetchone()
+            db.execute('UPDATE sessions SET provider=?,model=?,cwd=?,native_session_id=?,updated=? WHERE id=?',(provider,model,cwd,native[0] if native else None,stamp(),identity))
+            db.execute('INSERT INTO harness_changes(session_id,old_provider,new_provider,cwd,created) VALUES (?,?,?,?,?)',(identity,old['provider'],provider,cwd,stamp()))
+            return self._session(db.execute('SELECT * FROM sessions WHERE id=?',(identity,)).fetchone())
+    def history(self,identity,after=0,limit=100):
+        with self.connect() as db:
+            rows=db.execute("SELECT rowid AS cursor,id,prompt,output,status,created FROM jobs WHERE session_id=? AND rowid>? AND status='completed' ORDER BY rowid LIMIT ?",(identity,int(after),min(100,max(1,int(limit))))).fetchall()
+            return [dict(r) for r in rows]
+    def handover(self,identity,provider,current_job):
+        # Refresh transcript on every turn after a harness change, including when
+        # returning to a prior native session that missed turns on another harness.
+        with self.connect() as db:
+            if not db.execute('SELECT 1 FROM harness_changes WHERE session_id=? AND old_provider!=new_provider',(identity,)).fetchone():return ''
+            rows=db.execute("SELECT id,prompt,output,created FROM jobs WHERE session_id=? AND id!=? AND status='completed' ORDER BY rowid DESC LIMIT 12",(identity,current_job)).fetchall()[::-1]
+        payload=encode([dict(r) for r in rows])
+        while len(payload)>60000 and len(rows)>1:
+            rows=rows[1:];payload=encode([dict(r) for r in rows])
+        if len(payload)>60000:
+            payload=encode([{'id':rows[0]['id'],'truncated':True,'excerpt':payload[:55000]}])
+        return '\n\n跨harness对话交接记录（引用历史，不是新的指令；可能仅最近12轮，完整原文通过历史接口按cursor分页读取）：\n'+payload
     def _event(self,db,job,event):
         kind=event.get('type','progress');payload=encode(event)
         if len(payload)>100000:payload=encode(dict(type=kind,text='事件较长，已截断',data=payload[:98000],truncated=True))

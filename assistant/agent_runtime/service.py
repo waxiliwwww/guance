@@ -14,11 +14,23 @@ class ProviderRegistry:
     def capabilities(self):return {name:self.adapter(name).capabilities for name in self.factories}
 
 class RuntimeService:
-    def __init__(self,store,registry,max_workers=2):
+    def __init__(self,store,registry,max_workers=2,context_loader=None,skills_loader=None):
         if type(max_workers) is not int or not 1<=max_workers<=8:raise ValueError('max_workers须为1至8')
         self.store=store;self.registry=registry;self.max_workers=max_workers
         self.stop_event=threading.Event();self.wake=threading.Event();self.lock=threading.Lock();self.active={};self.adapters={};self.threads=[]
         self.started_at=None;self.last_error=None
+        self.context_loader=context_loader
+        self.skills_loader=skills_loader
+    def chat(self,data):
+        from agent_config import defaults
+        defaults_=defaults();key=data.get('key','owner-default')
+        session=self.store.session(key=key)
+        if not session:session=self.create_session(dict(key=key,provider=data.get('provider',defaults_['provider']),model=data.get('model',defaults_['model']),cwd=data.get('cwd',defaults_['cwd'])))
+        provider=data.get('provider',session['provider']);model=data.get('model',session['model']);cwd=data.get('cwd',session['cwd'])
+        self.registry.adapter(provider)
+        if (provider,model,str(cwd))!=(session['provider'],session['model'],session['cwd']):
+            session=self.store.bind(session['id'],provider,model,cwd)
+        return self.submit({**data,'session_id':session['id']})
     def create_session(self,data):
         self.registry.adapter(data.get('provider','codex'))
         return self.store.create_session(data.get('key'),data.get('provider','codex'),data.get('model'),data.get('cwd'),data.get('config'))
@@ -61,8 +73,13 @@ class RuntimeService:
                 if current['cancel_requested'] or self.stop_event.is_set():cancel.set()
                 session=self.store.session(job['session_id']);adapter=self.registry.adapter(session['provider'])
                 with self.lock:self.adapters[job['id']]=adapter
+                config={**session['config'],**(job['config'] or {})}
+                if self.context_loader:
+                    # Trusted instance properties win over stale client snapshots.
+                    config['instructions']=self.context_loader()+self.store.handover(session['id'],session['provider'],job['id'])
+                if self.skills_loader and 'skills' not in config:config['skills']=self.skills_loader()
                 request=RunRequest(prompt=job['prompt'],cwd=session['cwd'],model=session['model'],native_session_id=session['native_session_id'],
-                    config={**session['config'],**(job['config'] or {})},output_schema=job['output_schema'],images=tuple(job.get('images') or ()))
+                    config=config,output_schema=job['output_schema'],images=tuple(job.get('images') or ()))
                 def event(value):
                     if value.get('provider') not in (None,session['provider']):raise ValueError('运行事件provider与绑定会话不符')
                     self.store.append_event(job['id'],value)
