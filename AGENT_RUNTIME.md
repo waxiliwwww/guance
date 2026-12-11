@@ -238,3 +238,5 @@ GET /transcript?session_id=...&after=...以既有events的追加ID作cursor，�
 通用个人MCP get_conversation_history独立于etfmonitor与mcp_tools，检索当前逻辑会话所有入口；早期渠道记录保留在shared_history，以include_legacy显式查询或无匹配的首次搜索回查，标明未核定逻辑会话归属。翻到会话开头或查询某job失败时不悄悄填入其他渠道历史。运行服务失败会标记partial/runtime_error，不冒充完整结果。
 
 工具服务可声明logical_session_arg（个人MCP使用--session-id）。RuntimeService在每次执行前将当前逻辑ID绑定到该参数，替换旧ID且不改保存的配置；未声明的工具不变。该机制属于通用工具配置，不依赖Codex模型或观策。MCP跟随当前任务而非全局active选择，子agent继承相同工具上下文；其他harness照既有tools配置映射即可。runtime_client的地址从独立实例定位中读取，支持更换服务端口；会话ID不是凭据，profile正文仍不进argv。
+
+应用层补齐旧版自带个人工具的会话参数；没有指定tool_servers的新客户端使用通用个人工具默认包。显式空工具集、第三方自定义工具集和独立盯盘通道保持原配置。GET /context默认跟随与/chat相同的active选择，导出session_id和已绑定的个人工具参数；指定key可读取另一会话的配置，不创建或切换会话。

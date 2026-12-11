@@ -35,20 +35,17 @@ def make_server(service,token,port=18882):
                 if path=='/status':return self.reply(service.status())
                 if path=='/goals':return self.reply({'goals':service.store.goals()})
                 if path=='/active':
-                    import sqlite3
-                    state=service.store.directory/'channel-state.sqlite';key='owner-default'
-                    if state.exists():
-                        with closing(sqlite3.connect(state)) as db:
-                            selected=db.execute("SELECT value FROM state WHERE key='active'").fetchone()
-                            if selected:key=selected[0]
-                    return self.reply({'key':key})
+                    return self.reply({'key':service.active_key()})
                 if path=='/context':
-                    session={'key':q.get('key',['owner-default'])[0]}
+                    key=q.get('key',[service.active_key()])[0];session=service.store.session(key=key) or {'key':key}
                     properties=service.session_context_loader(session) if service.session_context_loader else service.context_loader() if service.context_loader else ''
                     config={'instructions':properties, 'skills':service.skills_loader() if service.skills_loader else []}
-                    if service.config_transform:config=service.config_transform({'key':q.get('key',['owner-default'])[0]},config)
+                    if service.config_transform:config=service.config_transform(session,config)
+                    if session.get('id'):
+                        from .session_tools import bind_session
+                        config=bind_session(config,session['id'])
                     base=config.get('provider_options',{}).get('model_instructions_file')
-                    return self.reply({**config,'base_instructions':Path(base).read_text(encoding='utf-8-sig') if base else None})
+                    return self.reply({**config,'session_id':session.get('id'),'base_instructions':Path(base).read_text(encoding='utf-8-sig') if base else None})
                 if path=='/properties':
                     from instance import read_property
                     return self.reply(read_property(service.store.directory.parent,q.get('document',['profile'])[0],q.get('section',[''])[0]))
@@ -104,6 +101,7 @@ def main():
     from instance import context
     import identity
     import dialogue
+    import presets
     parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=18882);parser.add_argument('--workers',type=int,default=2)
     parser.add_argument('--data-dir',type=Path,default=DATA/'agent-runtime');args=parser.parse_args()
     store=RuntimeStore(args.data_dir);registry=ProviderRegistry();registry.register('codex',CodexAppServerAdapter)
@@ -114,7 +112,7 @@ def main():
         for provider,spec in json.loads(plugins.read_text(encoding='utf8')).items():
             module,name=spec['factory'].rsplit(':',1)
             registry.register(provider,getattr(importlib.import_module(module),name))
-    service=RuntimeService(store,registry,args.workers,context_loader=lambda:context(args.data_dir.parent),skills_loader=identity.skills,config_transform=lambda session,config:dialogue.configure(args.data_dir.parent,session,config),session_context_loader=lambda session:dialogue.context_for_session(args.data_dir.parent,session));server=make_server(service,load_token(args.data_dir),args.port)
+    service=RuntimeService(store,registry,args.workers,context_loader=lambda:context(args.data_dir.parent),skills_loader=identity.skills,config_transform=lambda session,config:dialogue.configure(args.data_dir.parent,session,presets.with_session_context(session,config)),session_context_loader=lambda session:dialogue.context_for_session(args.data_dir.parent,session));server=make_server(service,load_token(args.data_dir),args.port)
     # Bind succeeds before recovery: a second server cannot interrupt active jobs.
     service.start()
     try:server.serve_forever(poll_interval=.25)

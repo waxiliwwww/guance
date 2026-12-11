@@ -6,6 +6,7 @@ from agent_runtime.store import RuntimeStore
 from agent_runtime.service import RuntimeService,ProviderRegistry
 from agent_runtime.contracts import RunResult
 from agent_runtime.session_tools import bind_session
+import presets
 
 class TranscriptTests(unittest.TestCase):
  def setUp(self):
@@ -70,6 +71,16 @@ class TranscriptTests(unittest.TestCase):
   self.assertEqual(bound['tool_servers']['personal']['args'],['tools.py','--session-id',self.session['id']])
   self.assertEqual(original['tool_servers']['personal']['args'][-1],'old')
   self.assertEqual(bound['tool_servers']['other'],original['tool_servers']['other'])
+
+ def test_instance_defaults_and_legacy_owned_tools_are_scoped_but_explicit_toolsets_are_respected(self):
+  session={'key':'owner'}
+  default=presets.with_session_context(session,{'instructions':'properties'})
+  self.assertEqual(set(default['tool_servers']),{'personal'})
+  old={'tool_servers':{'personal':{'command':'python','args':[str(Path(presets.__file__).with_name('assistant_tools.py'))]}}}
+  upgraded=presets.with_session_context(session,old)
+  self.assertEqual(upgraded['tool_servers']['personal']['logical_session_arg'],'--session-id');self.assertNotIn('logical_session_arg',old['tool_servers']['personal'])
+  self.assertEqual(presets.with_session_context(session,{'tool_servers':{}})['tool_servers'],{})
+  monitor={'instructions':'readonly'};self.assertEqual(presets.with_session_context({'key':'guance-monitor'},monitor),monitor)
 
  def test_invalid_or_oversized_receipt_does_not_lose_text_or_claim_acceptance(self):
   job=self.task();r=self.store.reserve_steer(job['id'],'invalid-receipt','INVALID_RECEIPT_BODY')

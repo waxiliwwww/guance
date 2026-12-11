@@ -29,17 +29,17 @@ class RuntimeService:
         with self.lock:self.draining=enabled
         self.wake.set()
         return self.status()
+    def active_key(self):
+        import sqlite3
+        path=self.store.directory/'channel-state.sqlite';key='owner-default'
+        if path.exists():
+            with closing(sqlite3.connect(path)) as db:
+                selected=db.execute("SELECT value FROM state WHERE key='active'").fetchone()
+                if selected:key=selected[0]
+        return key
     def chat(self,data):
         from agent_config import defaults
-        defaults_=defaults();key=data.get('key')
-        if not key:
-            import sqlite3
-            path=self.store.directory/'channel-state.sqlite'
-            key='owner-default'
-            if path.exists():
-                with closing(sqlite3.connect(path)) as db:
-                    selected=db.execute("SELECT value FROM state WHERE key='active'").fetchone()
-                    if selected:key=selected[0]
+        defaults_=defaults();key=data.get('key') or self.active_key()
         session=self.store.session(key=key)
         if not session:session=self.create_session(dict(key=key,provider=data.get('provider',defaults_['provider']),model=data.get('model',defaults_['model']),cwd=data.get('cwd',defaults_['cwd'])))
         provider=data.get('provider',session['provider']);model=data.get('model',session['model']);cwd=data.get('cwd',session['cwd'])

@@ -2,7 +2,7 @@
 import sys,os,json,tempfile,shutil,threading,unittest,sqlite3
 from unittest.mock import patch
 from contextlib import closing
-from urllib.request import urlopen
+from urllib.request import urlopen,Request
 from urllib.error import HTTPError
 from pathlib import Path
 from mcp import ClientSession,StdioServerParameters
@@ -12,6 +12,7 @@ from agent_runtime.store import RuntimeStore
 from agent_runtime.service import RuntimeService,ProviderRegistry
 from agent_runtime.server import make_server,load_token
 import shared_history
+import presets
 
 class HistoryMCPTests(unittest.IsolatedAsyncioTestCase):
  async def test_tool_loads_from_standalone_copy_and_follows_bound_session_not_global_active(self):
@@ -25,11 +26,14 @@ class HistoryMCPTests(unittest.IsolatedAsyncioTestCase):
    with patch.object(shared_history,'DB',data/'conversation.sqlite'):shared_history.record('qq','legacy','MID_SCOPE_A legacy reference','legacy reply')
    with closing(sqlite3.connect(data/'agent-runtime/channel-state.sqlite')) as db:
     db.execute('CREATE TABLE state(key TEXT PRIMARY KEY,value TEXT)');db.execute("INSERT INTO state VALUES('active','b')");db.commit()
-   server=make_server(RuntimeService(store,ProviderRegistry()),load_token(data/'agent-runtime'),0)
+   secret=load_token(data/'agent-runtime')
+   server=make_server(RuntimeService(store,ProviderRegistry(),config_transform=presets.with_session_context),secret,0)
    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
    try:
     with self.assertRaises(HTTPError) as denied:urlopen('http://127.0.0.1:'+str(server.server_port)+'/transcript?session_id='+a['id'])
     self.assertEqual(denied.exception.code,403)
+    with urlopen(Request('http://127.0.0.1:'+str(server.server_port)+'/context',headers={'Authorization':'Bearer '+secret})) as response:export=json.load(response)
+    self.assertEqual(export['session_id'],b['id']);self.assertEqual(export['tool_servers']['personal']['args'][-2:],['--session-id',b['id']])
     locator=root/'instance.json';locator.write_text(json.dumps({'schema_version':1,'instance_id':'isolated','data_root':str(data),'runtime_url':'http://127.0.0.1:'+str(server.server_port)}),encoding='utf8')
     standalone=root/'standalone';standalone.mkdir();source=Path(__file__).resolve().parents[1]/'assistant'
     for name in ('assistant_tools.py','conversation_history.py','runtime_client.py','shared_history.py','paths.py','instance.py','agent_config.py'):shutil.copy2(source/name,standalone/name)
