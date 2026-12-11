@@ -1,0 +1,117 @@
+# 通用助手运行时
+
+版本 1.0 · 2026-12-11
+
+微信、QQ是消息入口，观策是可调用的业务能力。助手的会话和任务由独立运行服务保存，原生Codex负责模型、工具和子智能体执行。渠道不直接拼接每次临时提示词来代替长期会话；普通任务不默认加载投资profile。
+
+本文记录本轮接口约定和已经取得的原生能力证据。软件验收、部署和手机送达分别核对，不以架构说明替代已运行结果。
+
+## 边界与调用
+
+```mermaid
+flowchart LR
+  W[微信] --> C[渠道适配]
+  Q[QQ] --> C
+  C --> S[独立会话与任务服务]
+  M[观策监控任务] --> S
+  S --> DB[(仓库私有SQLite)]
+  S --> H[Harness契约]
+  H --> N[原生Codex适配器]
+  H --> F[Fake适配器\n合同测试]
+  N --> E[原生exec / resume]
+  E --> T[模型、原生工具与子智能体]
+  T --> G[观策MCP等明确配置的能力]
+```
+
+| 对象 | 负责什么 | 不代表什么 |
+|---|---|---|
+| 渠道适配器 | 收消息、身份配对、把消息送入指定会话、发送进展与结果 | 不是模型会话本身 |
+| Session | 稳定的应用会话ID、provider、model、cwd、config、原生会话ID | 不是微信/QQ消息ID |
+| Job | 用户请求、排队/运行/完成/失败/取消、持久事件、输出 | 不以HTTP请求持续连接决定存活 |
+| Harness适配器 | 启动或恢复模型执行、流事件、取消、最终结果、用量 | 不拥有业务路由和渠道凭据 |
+| Codex原生会话 | 原生上下文、压缩、工具调用及子智能体执行 | 不会自动接管当前桌面聊天的所有工具与插件 |
+| 观策监控 | 提供带时间的数据、程序信号、专用研判任务及回执 | 不把未经验证策略启用或自动下单 |
+
+同一个已配对用户可以从微信和QQ映射到同一通用Session，因此切换入口时继续原会话。自动盯盘使用独立投资Session，投资profile仅在该领域任务需要时加载；当前可以共用同一个私有工作目录。两个Session可以调用相同模型，但不得把监控提示词、投资profile和历史研判自动塞进普通问答。新建会话不自动灌入上一会话的近期对话；首次迁移旧渠道记录是单独、可核对的步骤。
+
+## 独立服务接口
+
+本机服务监听 `127.0.0.1:18882`，除基本存活探针外，使用本地Bearer token。token在仓库私有数据中，不写入URL、文档或Git。
+
+| 接口 | 用途 |
+|---|---|
+| GET /health | 基本存活探针 |
+| GET /status | 会话/任务计数、已注册provider和能力 |
+| GET /sessions | 读取应用会话 |
+| POST /sessions | 以key幂等创建会话；首次保存provider/model/cwd/config，已有会话保留原config |
+| POST /sessions/update | 无在途任务时显式更新model/config |
+| POST /jobs | 提交session_id、prompt、idempotency_key，可附output_schema/config；立即返回排队结果 |
+| GET /jobs?id=… 或 session_id=… | 查询任务与结果 |
+| POST /jobs/cancel | 以任务id请求取消 |
+| GET /events?job_id=…&after=0 | 按持久序号增量读取事件，断开后继续 |
+
+同一Session串行执行，避免两条输入同时改写同一个原生会话；不同Session可在服务并发额度内执行。新建相同key时，provider/model/cwd不同须报错；已有config原样保留，不因调用方更新了默认工具配置就隐式改变会话权限。需要变更时，在无在途任务的状态下通过sessions/update明确更新同provider的model/config。provider和cwd变化另建Session，不能将旧provider的原生会话ID交给新provider。任务的同一幂等键必须对应相同prompt/config/output_schema，变化须报错，不把不同请求复用成旧结果。
+
+重启时，未完成运行任务标为interrupted，不自动重放可能已有副作用的prompt；已保存的native_session_id供下一条明确请求恢复会话。排队、运行、模型错误、取消和渠道发送状态是不同对象，最终答案完成不等于手机送达。
+
+Windows原生执行器已补运行服务退出保护：先以CREATE_SUSPENDED创建Codex子进程，加入不可继承、KILL_ON_JOB_CLOSE的Job Object后才恢复执行。运行服务持有唯一Job句柄，进程退出或崩溃时由Windows清理本次原生进程及其后代，避免留下旧执行器后又恢复同一会话。分配失败即终止，不能先执行再降级绕过。真实受控验收已覆盖owner硬退出后子进程/孙进程均停止、分配失败时子进程尚未执行。
+
+这项保护停止执行，不撤回已经完成的文件或外部操作。SQLite中interrupted状态也不等于业务副作用被回滚。Linux当前只验证正常取消时的进程组清理，没有相同的父进程SIGKILL保护，不能照搬Windows保证。
+
+## 可替换Harness合同
+
+适配器接口：
+
+```text
+RunRequest(prompt, cwd, model, native_session_id=None, config={}, output_schema=None)
+adapter.run(request, on_event, cancel_event)
+  -> RunResult(native_session_id, final_text, status, error, usage)
+```
+
+provider工厂由ProviderRegistry注册。服务按Session的provider创建适配器，通过同一事件/结果合同收取输出。Fake适配器用于验证服务合同，不伪装成第二个已接通的真实大模型。
+
+Codex新会话使用原生`exec`，恢复时使用保存的精确ID执行`exec resume`。不使用`--last`挑选未知会话，不使用`--ephemeral`丢弃上下文，也不靠“最近12条聊天”替代原生会话。原生session事件一到达就持久化ID；中途进程退出不能把已创建的会话身份丢掉。
+
+服务没有固定240秒结束任务的规则。长任务继续产生持久进展事件，用户可以查询或取消；是否有调用方明确设置的期限、原生工具期限、账号额度或模型错误，以实际配置和事件为准。取消通过cancel_event传入适配器，最终需记录确实停止后的状态，不能只把HTTP请求返回当作停止。
+
+渠道收到任务后，处理超过8秒仍未完成时会发送简短排队/处理中确认。QQ确认和最终回复使用不同msg_seq；超过被动回复窗口的结果走主动消息接口，平台仍可能按权限或额度拒绝。未知送达不自动重发，完整结果可通过`/result 任务ID 页码`读取。坏的控制命令或单条任务异常不会阻塞后面的停止/查询消息。
+
+更换Harness不会删除应用保存的prompt、结果和事件，但不同Harness的原生上下文没有通用二进制格式。本轮不承诺把Codex内部历史直接交给另一套Harness无损续跑；需要显式新会话与上下文迁移，并保留旧结果。换模型、换消息平台和换Harness是三个不同动作。
+
+## 原生能力实查
+
+本机 `codex-cli 0.173.0-alpha.4.1` 的help明确提供`exec resume`、持久会话和`app-server`。官方App Server说明了thread/turn、流事件和恢复接口；本轮适配器以CLI流事件实现，未同时另建一套App Server接入。[官方App Server说明](https://developers.openai.com/codex/app-server/)
+
+原生子智能体不是观策自己模拟的循环。本机已做一次真实隔离验证：显式请求仅创建一个子智能体，让其返回固定文字，父智能体等待结果后返回。核对原生会话的结构化记录，`collaboration.spawn_agent`和`wait_agent`均完成，并有`/root/native_child`的固定结果消息；最后输出`NATIVE_SUBAGENT_OK: NATIVE_CHILD_OK`。本次未修改全局配置、未复制模型认证、未增加第二次模型探测。
+
+当时本机agents配置为max_depth=1、max_concurrent_threads_per_session=3、默认子模型gpt-6.1-sol。feature列表中multi_agent为deprecated/true、multi_agent_v2为stable/false；实际可调用结果优先于根据某个flag名字猜测。官方说明也要求以直接请求或适用项目/技能规则触发委派，子智能体会增加用量。[官方子智能体说明](https://developers.openai.com/codex/multi-agent/)
+
+这次原生调用约26秒，父会话报告input 83,418，其中cached 55,296，output 78；这不是人民币费用估算或免费无限承诺。完整原始记录和账号元数据只留私有目录。
+
+重要显示边界：本机`exec --json`的stdout只暴露了legacy wait事件，receiver IDs为空；完整spawn和子智能体回执在原生rollout中。可以说原生委派已验证，不能说当前适配器已经完整展示子智能体的所有生命周期。未来扩展展示须依据真实原生事件，不能自造执行进度。
+
+独立Codex进程读取自己明确可用的原生配置、MCP、技能和权限。桌面应用中的插件、浏览器标签、登录状态和工具管道并不会因为复用了模型账号就全部继承。运行能力应由实际注册配置和调用证据说明，不能在微信里自称拥有当前桌面聊天的完整能力。
+
+## 最少验收对象
+
+以下是交付判据；通过状态须引用本轮实际测试记录，不以本表代替通过。
+
+| 用例 | 操作 | 必须核对的结果 |
+|---|---|---|
+| 跨渠道续聊 | 微信发送随机记忆口令，QQ询问该口令 | 两条消息指向同一应用Session和native_session_id，回答正确；不能把口令重复写进第二条prompt来假装记忆 |
+| 重启续聊 | 第一轮保存原生ID，停止并重启服务，再提交第二轮 | 原生resume使用同ID，旧prompt和结果仍可查询；running中断不自动重放 |
+| 取消 | 提交一个持续输出进度的受控任务，再cancel | 适配器收到取消、执行实际停止、事件及最终状态为cancelled；后续同Session可继续 |
+| 长任务 | 受控适配器运行跨过240秒，期间断开HTTP客户端 | 服务不因客户端断开或旧240秒常量结束；进度持续，可读取最终结果或取消。若只做加速合同测试，不称已完成真实四分钟运行 |
+| 更换Harness合同 | 注册FakeAdapter运行同样的session/job流程 | 不修改业务/渠道代码即可收事件和结果；不向Fake传Codex原生ID，不称另一个真实模型已接通 |
+| 通用/投资隔离 | 普通Session请求写代码或日常问答；监控Session读投资资料 | 普通请求不自动带投资profile/监控提示词；投资任务的数据及来源仍可查，两边状态不混写 |
+| 原生子智能体 | 原生父智能体spawn一个固定结果子智能体并wait | 查真实spawn调用、子结果和父汇总，不能仅相信最终文本；本项已有上述一次实查证据 |
+| 权限与工具 | 查询实际capabilities并调用一个明确注册能力 | 未提供的插件/浏览器明确不可用；审批或原生失败能读到，不伪装成功 |
+| 消息送达 | 任务完成后在两个已绑定渠道投递 | 每渠道记录sent/rejected/send_unknown等真实回执；接口接收和手机确认分别记录 |
+
+本轮已完成真实245秒墙钟HTTP验收：240.55秒时任务仍为running、已有52条持久事件；245.66秒完成并可读取完整结果。每次HTTP请求都已关闭后再轮询，工作没有依靠一条持续连接存活。使用的是受控FakeHarness，模型调用和外部消息均为0；该结果证明独立任务服务的长任务/持久事件路径，不冒称一次真实模型推理已运行四分钟。可复用`tests/agent_runtime_long_probe.py`，必须显式加`--run`才会执行，不纳入每次快速测试。
+
+## 保存与迁移
+
+源码在`assistant/agent_runtime/`，Session、Job和Event在`data/assistant/agent-runtime/runtime.sqlite`，具体私有路径归属沿`ASSISTANT_STORAGE.md`。聊天原件和已形成的策略材料仍保留在各自正式目录，不因更换模型重复生成或抹掉研究失败记录。原生Codex登录和会话存储由Codex管理，应用保存精确原生ID；项目不复制OAuth文件。
+
+`gitignore`只是防止提交私有资料，不是备份。迁移机器需要应用私有数据、所用源码版本和相应原生会话资料，并重新核对账号及工具配置；只复制代码不能保证原生上下文可恢复。
