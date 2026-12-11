@@ -1,4 +1,4 @@
-import base64,io,json,socket,sqlite3,sys,tempfile,unittest
+import base64,io,json,socket,sqlite3,sys,tempfile,unittest,os,subprocess
 import hashlib
 from pathlib import Path
 from unittest.mock import patch
@@ -14,7 +14,7 @@ def png():
 class AttachmentTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name)
-        self.patches=[patch.object(a,'ROOT',self.root/'attachments'),patch.object(a,'DB',self.root/'attachments/index.sqlite'),patch.object(a,'WORKSPACE',self.root/'workspace'),patch.object(a,'DATA',self.root)]
+        self.patches=[patch.object(a,'ROOT',self.root/'workspace/attachments'),patch.object(a,'DB',self.root/'attachments/index.sqlite'),patch.object(a,'WORKSPACE',self.root/'workspace'),patch.object(a,'DATA',self.root)]
         for p in self.patches:p.start()
         a.WORKSPACE.mkdir()
     def tearDown(self):
@@ -59,6 +59,48 @@ class AttachmentTests(unittest.TestCase):
         with patch.object(a,'_owner',return_value='owner'),patch.object(a,'exchange') as network:
             records=a.receive('qq',message);again=a.receive('qq',message)
         self.assertEqual(records,again);self.assertEqual(records[0]['status'],'error');network.assert_not_called()
+    def _crash_download(self, stage):
+        source=Path(a.__file__).parent
+        script=self.root/'crash.py'
+        script.write_text('''
+import os,sys
+os.environ['GUANCE_ASSISTANT_DATA_DIR']=sys.argv[2]
+sys.path.insert(0,sys.argv[1])
+import attachments as a
+a._owner=lambda channel:'owner'
+if sys.argv[3]=='download':
+ a._download=lambda *args:os._exit(17)
+else:
+ a._download=lambda *args:b'recovered file content'
+ original=a._put
+ def save(db,table,key,record,channel=None):
+  if record.get('status')=='ready':os._exit(18)
+  return original(db,table,key,record,channel)
+ a._put=save
+a.receive('qq',{'id':'crash-message','author':{'user_openid':'owner'},'attachments':[{'filename':'notes.txt','url':'https://gchat.qpic.cn/a'}]})
+''',encoding='utf8')
+        child=subprocess.run([sys.executable,str(script),str(source),str(self.root),stage],timeout=15,
+                             creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+        self.assertEqual(child.returncode,17 if stage=='download' else 18)
+        return {'id':'crash-message','author':{'user_openid':'owner'},'attachments':[{'filename':'notes.txt','url':'https://gchat.qpic.cn/a'}]}
+    def test_real_crash_during_get_releases_lock_and_retries_safe_get(self):
+        message=self._crash_download('download')
+        with patch.object(a,'_owner',return_value='owner'),patch.object(a,'_download',return_value=b'recovered file content') as download:
+            records=a.receive('qq',message)
+        self.assertEqual(records[0]['status'],'ready');download.assert_called_once()
+        self.assertEqual(Path(records[0]['path']).read_bytes(),b'recovered file content')
+    def test_real_crash_after_rename_reuses_hash_without_network(self):
+        message=self._crash_download('rename')
+        with patch.object(a,'_owner',return_value='owner'),patch.object(a,'_download') as download:
+            records=a.receive('qq',message)
+        self.assertEqual(records[0]['status'],'ready');download.assert_not_called()
+        self.assertEqual(Path(records[0]['path']).read_bytes(),b'recovered file content')
+    def test_failed_get_is_not_retried_until_a_new_message(self):
+        message={'id':'failed-once','author':{'user_openid':'owner'},'attachments':[{'filename':'notes.txt','url':'https://gchat.qpic.cn/a'}]}
+        with patch.object(a,'_owner',return_value='owner'),patch.object(a,'_download',side_effect=[TimeoutError(),b'fresh retry']) as download:
+            failed=a.receive('qq',message);again=a.receive('qq',message)
+            new=a.receive('qq',dict(message,id='user-resent'))
+        self.assertEqual(failed,again);self.assertEqual(failed[0]['status'],'error');self.assertEqual(new[0]['status'],'ready');self.assertEqual(download.call_count,2)
     def test_send_qq_protocol_and_stable_id(self):
         source=a.WORKSPACE/'report.txt';source.write_text('attachment smoke')
         calls=[]

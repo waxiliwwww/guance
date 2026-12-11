@@ -4,6 +4,7 @@ Protocol sources: Tencent openclaw-weixin 2.4.10 and official QQBot 2026.7.1.
 No attachment content, signed CDN URL, AES key, or bot token enters public logs.
 """
 import base64
+import errno
 from contextlib import closing
 import hashlib
 import io
@@ -206,6 +207,97 @@ def _put(db, table, key, record, channel=None):
         db.execute('INSERT OR REPLACE INTO outgoing VALUES (?,?,?)', (key, channel, json.dumps(record, ensure_ascii=False)))
     db.commit()
 
+class _DownloadLock:
+    """Kernel releases the per-attachment lock if its downloader crashes."""
+    def __init__(self, identity):
+        self.path = DB.parent/'locks'/(identity+'.lock')
+        self.file = None
+        self.acquired = False
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        self.file = self.path.open('a+b')
+        if self.file.tell() == 0:
+            self.file.write(b'0');self.file.flush()
+        self.file.seek(0)
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                msvcrt.locking(self.file.fileno(),msvcrt.LK_NBLCK,1)
+            else:
+                import fcntl
+                fcntl.flock(self.file.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+            self.acquired = True
+        except OSError as error:
+            if error.errno not in (errno.EACCES,errno.EAGAIN):
+                self.file.close()
+                raise AttachmentError('attachment_lock_failed') from None
+        return self.acquired
+    def __exit__(self,*args):
+        try:
+            if self.acquired:
+                self.file.seek(0)
+                if os.name == 'nt':
+                    import msvcrt
+                    msvcrt.locking(self.file.fileno(),msvcrt.LK_UNLCK,1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.file.fileno(),fcntl.LOCK_UN)
+        finally:
+            self.file.close()
+
+def _receive_one(db, channel, message_id, index, descriptor, total):
+    identity = hashlib.sha256((channel+'\0'+message_id+'\0'+str(index)).encode()).hexdigest()
+    record = dict(id=identity,channel=channel,message_id=message_id,name=_safe_name(descriptor['name']),
+                  kind=descriptor['kind'],status='downloading',untrusted=True,received=time.time())
+    with _DownloadLock(identity) as acquired:
+        old = db.execute('SELECT record FROM inbound WHERE id=?',(identity,)).fetchone()
+        if old:
+            record = json.loads(old[0])
+        if not acquired or record['status'] in ('ready','error'):
+            return record
+        # The old downloader no longer owns its OS lock. Reuse a fully renamed,
+        # hashed file after a crash; otherwise retry this safe GET, never a send.
+        path = Path(record['path']) if record.get('path') else None
+        if path and path.resolve().is_relative_to(ROOT.resolve()) and path.is_file() and record.get('sha256'):
+            with path.open('rb') as stream:
+                cached = stream.read(MAX_BYTES+1)
+            if len(cached) == record.get('size') and hashlib.sha256(cached).hexdigest() == record['sha256']:
+                record['status'] = 'ready'
+                _put(db,'inbound',identity,record)
+                return record
+        _put(db,'inbound',identity,record)
+        try:
+            if index >= MAX_ATTACHMENTS:
+                raise AttachmentError('attachment_count_limit')
+            if total >= MAX_MESSAGE_BYTES:
+                raise AttachmentError('attachment_size_limit')
+            data = _download(channel,descriptor,min(MAX_BYTES,MAX_MESSAGE_BYTES-total))
+            if len(data) > MAX_BYTES or total+len(data) > MAX_MESSAGE_BYTES:
+                raise AttachmentError('attachment_size_limit')
+            picture = _image(data)
+            if descriptor['kind'] == 'image' and not picture:
+                raise AttachmentError('invalid_image_content')
+            if picture:
+                record.update(kind='image',name=str(Path(record['name']).with_suffix(picture['extension'])),mime=picture['mime'])
+            else:
+                record['mime'] = mimetypes.guess_type(record['name'])[0] or 'application/octet-stream'
+            folder = ROOT/'inbound'/channel/identity
+            if not folder.resolve().is_relative_to(ROOT.resolve()):
+                raise AttachmentError('attachment_storage_escape')
+            folder.mkdir(parents=True,exist_ok=True)
+            path = folder/record['name']
+            # Persist intended hash/path before rename so a crash after rename
+            # can be recovered without downloading again.
+            record.update(path=str(path),size=len(data),sha256=hashlib.sha256(data).hexdigest())
+            _put(db,'inbound',identity,record)
+            temp = path.with_name(path.name+'.part')
+            temp.write_bytes(data);temp.replace(path)
+            record['status'] = 'ready'
+        except Exception as error:
+            record.update(status='error',error=str(error) if isinstance(error,(AttachmentError,MediaTransferError)) else type(error).__name__)
+        _put(db,'inbound',identity,record)
+        return record
+
 def receive(channel, message):
     """Persist owner's images/files once. Duplicates return stored status, no GET.
 
@@ -226,44 +318,10 @@ def receive(channel, message):
     total = 0
     with closing(connect()) as db:
         for index, descriptor in enumerate(descriptors):
-            identity = hashlib.sha256((channel+'\0'+message_id+'\0'+str(index)).encode()).hexdigest()
-            db.execute('BEGIN IMMEDIATE')
-            old = db.execute('SELECT record FROM inbound WHERE id=?', (identity,)).fetchone()
-            if old:
-                record = json.loads(old[0]);db.commit()
-                records.append(record);total += record.get('size', 0)
-                continue
-            record = dict(id=identity, channel=channel, message_id=message_id, name=_safe_name(descriptor['name']),
-                          kind=descriptor['kind'], status='downloading', untrusted=True, received=time.time())
-            _put(db, 'inbound', identity, record)
-            try:
-                if index >= MAX_ATTACHMENTS:
-                    raise AttachmentError('attachment_count_limit')
-                if total >= MAX_MESSAGE_BYTES:
-                    raise AttachmentError('attachment_size_limit')
-                data = _download(channel, descriptor, min(MAX_BYTES,MAX_MESSAGE_BYTES-total))
-                total += len(data)
-                if len(data) > MAX_BYTES or total > MAX_MESSAGE_BYTES:
-                    raise AttachmentError('attachment_size_limit')
-                picture = _image(data)
-                if descriptor['kind'] == 'image' and not picture:
-                    raise AttachmentError('invalid_image_content')
-                if picture:
-                    record['kind'] = 'image'
-                    record['name'] = str(Path(record['name']).with_suffix(picture['extension']))
-                    record['mime'] = picture['mime']
-                else:
-                    record['mime'] = mimetypes.guess_type(record['name'])[0] or 'application/octet-stream'
-                folder = ROOT/'inbound'/channel/identity
-                folder.mkdir(parents=True, exist_ok=True)
-                path = folder/record['name']
-                temp = path.with_name(path.name+'.part')
-                temp.write_bytes(data);temp.replace(path)
-                record.update(status='ready', path=str(path), size=len(data), sha256=hashlib.sha256(data).hexdigest())
-            except Exception as error:
-                record.update(status='error', error=str(error) if isinstance(error, (AttachmentError, MediaTransferError)) else type(error).__name__)
-            _put(db, 'inbound', identity, record)
+            record = _receive_one(db,channel,message_id,index,descriptor,total)
             records.append(record)
+            if record['status'] == 'ready':
+                total += record.get('size',0)
     return records
 
 def model_context(records):
