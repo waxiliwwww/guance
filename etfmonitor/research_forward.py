@@ -65,6 +65,14 @@ def readiness(plan,snapshot):
             if events!=oldevents:raise ValueError('前向样本改写了历史公司行动: '+code)
     return dict(status='ready' if m['cutoff']>=plan['request']['end'] else 'awaiting_future_data',observed_through=m['cutoff'],required_through=plan['request']['end'],execution_allowed=False)
 
+def annual_returns(equity):
+    """Attribute the continuous path; a short first year is not a new backtest."""
+    years=sorted({r['date'][:4] for r in equity});previous=1.;result=[]
+    for year in years:
+        segment=[r for r in equity if r['date'].startswith(year)];last=segment[-1]['value']
+        result.append(dict(year=year,net_return=last/previous-1));previous=last
+    return result
+
 def evaluate(plan,snapshot,output,ledger=None):
     """Only open a completed fixed horizon, never intermediate pass/fail peeking."""
     state=readiness(plan,snapshot)
@@ -86,7 +94,6 @@ def evaluate(plan,snapshot,output,ledger=None):
         p.started(plan,ledger)
         start,end=plan['test_period']
         windows=[dict(id='full',start=start,end=end,stress=s) for s in (False,True)]
-        windows.extend(dict(id=str(y),start=max(start,f'{y}-01-01'),end=min(end,f'{y}-12-31'),stress=True) for y in range(int(start[:4]),int(end[:4])+1))
         for code,name in plan['candidate_by_asset'].items():
             bt=single.runtime(snapshot,m);original=bt.decide
             bt.decide=lambda name,bars,i,held,age,entry,extra:rules.decide(name,bars,i,held,age,entry,extra) if name in rules.RULES else original(name,bars,i,held,age,entry,extra)
@@ -102,9 +109,10 @@ def evaluate(plan,snapshot,output,ledger=None):
                         r=x.pad_result(bt,r,dates,{v['date'] for v in raw},set(m['assets'][code].get('verified_halts',[])))
                     r.update(x.diagnostics(r['equity'],r['trades']));runs[window['id']+'/'+str(stress)]=r
             bond=w.compute(snapshot,core,dict(code=code,strategy='bond_hold',window=dict(start=start,end=end),stress=True))['result']
-            gates=b.checks(runs['full/False'],runs['full/True'],[runs[str(y)+'/True'] for y in range(int(start[:4]),int(end[:4])+1)],bond)
+            yearly=annual_returns(runs['full/True']['equity'])
+            gates=b.checks(runs['full/False'],runs['full/True'],yearly,bond)
             p.save(folder/(code+'.json'),dict(strategy=name,runs=runs,bond=bond))
-            rows.append(dict(code=code,strategy=name,checks=gates,statistical_pass=all(gates.values()),metrics={k:{a:v for a,v in r.items() if a not in ('equity','trades','order_log')} for k,r in runs.items()},execution_allowed=False))
+            rows.append(dict(code=code,strategy=name,checks=gates,statistical_pass=all(gates.values()),annual_returns=yearly,metrics={k:{a:v for a,v in r.items() if a not in ('equity','trades','order_log')} for k,r in runs.items()},execution_allowed=False))
         result=dict(plan_id=plan['id'],claim='prospective_time_test',per_asset=rows,execution_allowed=False,risk_sizing=None)
         readiness(plan,snapshot);p.save(folder/'result.json',result);p.save(folder/'status.json',dict(status='completed',result_sha256=p.filehash(folder/'result.json')))
         p.finish(plan,'confirmed_pass' if all(r['statistical_pass'] for r in rows) else 'confirmed_fail',ledger);return result

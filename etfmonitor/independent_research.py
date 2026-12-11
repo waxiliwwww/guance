@@ -17,7 +17,8 @@ def read(directory):
     for frozen in (plan,future):
         if p.digest({k:v for k,v in frozen.items() if k!='id'})!=frozen['id']:raise ValueError('验证封存内容变化')
     if cross['plan_id']!=plan['id'] or cross['execution_allowed'] is not False or future['execution_allowed'] is not False:raise ValueError('验证包不允许实盘启用')
-    return dict(available=True,id=identity,cross=cross,sample_names=plan['sample_plan']['codes'],future=future,uncertainty=p.load(folder/'uncertainty.json'),execution_allowed=False)
+    revision=p.load(folder/'future-revision.json') if (folder/'future-revision.json').exists() else None
+    return dict(available=True,id=identity,cross=cross,sample_names=plan['sample_plan']['codes'],future=future,future_prestart_revision=revision,uncertainty=p.load(folder/'uncertainty.json'),execution_allowed=False)
 
 def publish(directory,cross_folder,future_folder,uncertainty):
     root=Path(directory)/'independent_research';root.mkdir(parents=True,exist_ok=True)
@@ -26,6 +27,10 @@ def publish(directory,cross_folder,future_folder,uncertainty):
     with tempfile.TemporaryDirectory(dir=root) as temp:
         staged=Path(temp)/'package';staged.mkdir()
         for source,name in [(cross_folder/'result.json','cross-result.json'),(cross_folder/'plan.json','cross-plan.json'),(future_folder/'plan.json','future-plan.json'),(Path(uncertainty),'uncertainty.json')]:shutil.copyfile(source,staged/name)
+        revision=future_folder.parent.parent/'forward-prestart-revision.json'
+        if revision.exists():
+            if p.load(revision)['new_id']!=p.load(future_folder/'plan.json')['id']:raise ValueError('前向修订记录与当前封存不符')
+            shutil.copyfile(revision,staged/'future-revision.json')
         manifest=dict(version=1,files={f.name:p.filehash(f) for f in staged.iterdir()})
         identity=p.digest(manifest);p.save(staged/'manifest.json',manifest)
         target=root/identity

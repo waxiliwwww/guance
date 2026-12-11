@@ -46,5 +46,11 @@ class BlindTests(unittest.TestCase):
   with patch.object(forward.w,'snapshot') as snapshot:
    with self.assertRaises(ValueError):forward.readiness(plan,'unused')
    snapshot.assert_not_called()
+ def test_short_first_calendar_year_uses_real_continuous_path(self):
+  path=[dict(date='2026-12-14',value=1.),dict(date='2026-12-31',value=1.02),dict(date='2027-12-31',value=1.01)]
+  years=forward.annual_returns(path)
+  self.assertAlmostEqual(years[0]['net_return'],.02)
+  self.assertAlmostEqual(years[1]['net_return'],1.01/1.02-1)
+  self.assertLess(years[1]['net_return'],0)
 
 if __name__=='__main__':unittest.main()
