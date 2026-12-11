@@ -8,7 +8,8 @@ from urllib.request import Request, urlopen
 from urllib.parse import quote as encode_query
 
 CN = timezone(timedelta(hours=8))
-INDEXES={'sh000001':'上证指数','sz399001':'深证成指','sz399006':'创业板指','sh000300':'沪深300'}
+BENCHMARKS={'sh000001':'上证指数','sz399006':'创业板指','sh000688':'科创50','bj899050':'北证50'}
+INDEXES={**BENCHMARKS,'sz399001':'深证成指','sh000300':'沪深300'}
 
 def validate_prices(row, close='close'):
     values=[row[k] for k in ('open',close,'high','low')]
@@ -143,8 +144,8 @@ class TencentMarket:
         if kind=='index':q.update(bids=[],asks=[],turnover_pct=None)
         return q
 
-    def history(self, code):
-        return daily_bars(code)
+    def history(self, code,count=320):
+        return daily_bars(code,count=count)
 
 
 def session(now):

@@ -1,8 +1,8 @@
 # MCP工具清单
 
-0.8.2。由真实stdio MCP tools/list生成，共29个工具。参数以连接时返回的JSON Schema为准。
+0.9.0。由真实stdio MCP tools/list生成，共29个工具。参数以连接时返回的JSON Schema为准。
 
-流程与执行边界见[智能体工作台](WORKBENCH.md)。
+流程见[智能体工作台](WORKBENCH.md)，数据见[离线日线数据](datasets/README.md)。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -20,7 +20,7 @@
 | `configure_monitoring` | 设置通知/监控总开关，不停止行情展示 |
 | `get_quote` | 查询任意支持标的当前报价、涨跌基准、五档、量额和源时间，不要求先收藏；stale=True为保留报价，查看timestamp/data_as_of，不当成新行情 |
 | `refresh_monitoring` | 请求立即检查已有形态监控；跟踪方案用control_tracking_plan(check) |
-| `get_benchmarks` | 大盘默认指数代码：sh000001上证、sz399001深证、sz399006创业板、sh000300沪深300；可传get_quote/get_chart/set_dashboard_view |
+| `get_benchmarks` | 大盘默认指数代码：sh000001上证、sz399006创业板、sh000688科创50、bj899050北证50；可传get_quote/get_chart/set_dashboard_view |
 | `get_market_context` | 主要指数、市场涨跌家数、行业强弱 |
 | `get_watchlist_movements` | 仅自选动态清单和当日实际观察记录，含阈值、首次/最近观察时间；不是买卖信号，不发送通知 |
 | `set_movement_thresholds` | 修改自选动态清单阈值，单位百分数；不改变提醒或交易设置 |
@@ -30,8 +30,8 @@
 | `get_chart` | 真实K线及10种指标，带时间/复权/来源 |
 | `get_interval_statistics` | 指定日期区间涨幅/收盘最大回撤/成交量 |
 | `get_watchlist` | 查询关注ETF、策略订阅、提醒和最近研究 |
-| `get_research_capabilities` | 查询可回测ETF、策略默认参数、数据要求、本机历史数据目录和已保存研究编号；不会取行情或启动回测 |
-| `compare_etf_strategies` | 在线日线回测接近支撑与企稳确认两方案，保存不可变记录 |
+| `get_research_capabilities` | 查询可回测ETF、默认参数、本机缓存、仓库离线数据集及已保存研究；不会取行情或启动回测 |
+| `compare_etf_strategies` | 日线回测接近支撑与企稳确认两方案 |
 | `get_research` | 读取已保存研究的参数、数据指纹、交易和验证结果，无需在线行情 |
 | `activate_strategy` | 用户明确选定已回测方案后启用监控；替换该ETF订阅 |
 | `pause_strategy` | 暂停该ETF的策略提醒，保留研究和历史 |
@@ -774,7 +774,7 @@ activate/pause/archive控制方案；check立即异步检查，get_workbench读�
 <details>
 <summary>get_benchmarks 参数与说明</summary>
 
-大盘默认指数代码：sh000001上证、sz399001深证、sz399006创业板、sh000300沪深300；可传get_quote/get_chart/set_dashboard_view。不把上证与平安银行000001混淆。
+大盘默认指数代码：sh000001上证、sz399006创业板、sh000688科创50、bj899050北证50；可传get_quote/get_chart/set_dashboard_view。不把上证与平安银行000001混淆。
 
 ```json
 {
@@ -1010,7 +1010,7 @@ ETF当日竞价参考价；保留原始采样时刻、来源、失败原因与�
 <details>
 <summary>get_research_capabilities 参数与说明</summary>
 
-查询可回测ETF、策略默认参数、数据要求、本机历史数据目录和已保存研究编号；不会取行情或启动回测。新回测需在线，断网可读取旧快照。
+查询可回测ETF、默认参数、本机缓存、仓库离线数据集及已保存研究；不会取行情或启动回测。data_modes说明auto/local/online选法。
 
 ```json
 {
@@ -1025,7 +1025,7 @@ ETF当日竞价参考价；保留原始采样时刻、来源、失败原因与�
 <details>
 <summary>compare_etf_strategies 参数与说明</summary>
 
-在线日线回测接近支撑与企稳确认两方案，保存不可变记录。标的范围见get_research_capabilities；不支持任意公式。commission/slippage为小数比例（.0003=万3），与网页同口径。胜率为历史统计，不是预测概率。
+日线回测接近支撑与企稳确认两方案。data_mode=auto先联网更新并保存数据、失败用本地；local只读仓库数据，离线也能创建新回测；online失败报错。结果含来源/截止日期/指纹。标的见get_research_capabilities，不支持任意公式。commission/slippage为小数比例（.0003=万3），与网页同口径。胜率为历史统计。
 
 ```json
 {
@@ -1068,6 +1068,11 @@ ETF当日竞价参考价；保留原始采样时刻、来源、失败原因与�
       "default": 0.0002,
       "title": "Slippage",
       "type": "number"
+    },
+    "data_mode": {
+      "default": "auto",
+      "title": "Data Mode",
+      "type": "string"
     }
   },
   "required": [

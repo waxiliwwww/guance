@@ -37,8 +37,8 @@ def make_server(monitor,port=18765):
                 try:return self.reply(monitor.context.quotes())
                 except Exception:return self.reply({'error':'指数报价连接失败'},502)
             if path=='/api/benchmarks':
-                from .market import INDEXES
-                return self.reply([dict(code=c,name=n,kind='index') for c,n in INDEXES.items()])
+                from .market import BENCHMARKS
+                return self.reply([dict(code=c,name=n,kind='index') for c,n in BENCHMARKS.items()])
             if path=='/api/research/capabilities':return self.reply(monitor.research.capabilities())
             if path=='/api/market-context':return self.reply(monitor.context.get())
             if path=='/api/movements':return self.reply(monitor.movements.get())
@@ -111,7 +111,7 @@ def make_server(monitor,port=18765):
                     result={'ok':True}
                 elif path=='/api/price-alert':
                     with monitor.lock:result=monitor.desk.set_alert(data)
-                elif path=='/api/research/compare':result=monitor.research.compare(str(data.get('code','')),data.get('config'))
+                elif path=='/api/research/compare':result=monitor.research.compare(str(data.get('code','')),data.get('config'),data.get('data_mode','auto'))
                 elif path=='/api/research/activate':result=monitor.research.activate(str(data.get('run_id','')),str(data.get('variant','')))
                 elif path=='/api/research/pause':
                     code=str(data.get('code',''))
@@ -144,11 +144,13 @@ def make_server(monitor,port=18765):
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=18765)
     parser.add_argument('--data-dir',type=Path,default=ROOT/'data')
+    parser.add_argument('--dataset-dir',type=Path,default=None)
     args=parser.parse_args()
     ownership=InstanceLock(args.data_dir)
     monitor=server=None
     try:
-        store=Store(args.data_dir);monitor=Monitor(store,TencentMarket(),PushPlus(args.data_dir))
+        dataset_dir=args.dataset_dir or (ROOT/'datasets' if args.data_dir.resolve()==(ROOT/'data').resolve() else args.data_dir/'datasets')
+        store=Store(args.data_dir);monitor=Monitor(store,TencentMarket(),PushPlus(args.data_dir),dataset_dir)
         server=make_server(monitor,args.port);monitor.start()
         print(f'观策 {__version__} http://127.0.0.1:{server.server_port}',flush=True)
         try:server.serve_forever()

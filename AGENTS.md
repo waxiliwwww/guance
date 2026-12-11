@@ -61,3 +61,6 @@
 | 指数卡片与自选小图共用sparks.js及/api/intraday，不另建取数、缓存或绘图逻辑 | tests/cache_browser.py核对同代码双挂载去重、四指数走势、断源重启恢复、颜色与手机布局 |
 
 | 主图/小图与研究/看盘的供应商解析共用market.minute_samples/daily_bars，研究标的来自Research.capabilities | tests/test_shared_market.py拒绝同一异常数据；research能力只读测试及真实MCP/研究页回读 |
+
+2026-12-11用户明确授权真实日线保存到私有仓库datasets/，用于离线回测；data/个人运行数据库/凭据仍不提交。顶部指数来源统一BENCHMARKS，上证/创业板/科创50/北证50；沪深成交额单独按上证+深证计算。
+| datasets日线与显示缓存分开；离线新回测不取公网、数据校验失败停止 | tests/test_datasets.py；offline_research_browser.py禁止公网后真实MCP与网页创建新回测，不读取生产SQLite |

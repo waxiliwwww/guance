@@ -1,28 +1,31 @@
 """Independent public market context. Failures remain scoped and explicit."""
 import json, re, math, threading, time
 from concurrent.futures import ThreadPoolExecutor
-from .market import get_text, now_cn, INDEXES
+from .market import get_text, now_cn, INDEXES,BENCHMARKS
 from .read_cache import ReadCache
 
 
 def indices(include_activity=True):
-    raw=get_text('https://qt.gtimg.cn/q='+','.join(INDEXES),'gbk'); rows=[]
-    for symbol,name in INDEXES.items():
+    wanted={**BENCHMARKS,**({'sz399001':INDEXES['sz399001']} if include_activity else {})}
+    raw=get_text('https://qt.gtimg.cn/q='+','.join(wanted),'gbk'); allrows=[]
+    for symbol,name in wanted.items():
         match=re.search(r'v_'+symbol+r'="([^"]+)"',raw)
         if not match:raise ValueError('指数返回不完整')
         f=match[1].split('~');price,previous,amount=map(float,(f[3],f[4],f[37]))
         if not all(math.isfinite(x) and x>0 for x in (price,previous,amount)):raise ValueError('指数数据无效')
         stamp=f[30]
         if not re.fullmatch(r'\d{14}',stamp):raise ValueError('指数时间缺失')
-        rows.append(dict(symbol=symbol,name=name,price=price,change_pct=(price/previous-1)*100,amount=amount*10000,timestamp=stamp[:4]+'-'+stamp[4:6]+'-'+stamp[6:8]+'T'+stamp[8:10]+':'+stamp[10:12]+':'+stamp[12:]+'+08:00'))
+        allrows.append(dict(symbol=symbol,name=name,price=price,change_pct=(price/previous-1)*100,amount=amount*10000,timestamp=stamp[:4]+'-'+stamp[4:6]+'-'+stamp[6:8]+'T'+stamp[8:10]+':'+stamp[10:12]+':'+stamp[12:]+'+08:00'))
     # Shanghai composite and Shenzhen component quote turnover represent their markets;
     # never add ChiNext again, as it overlaps Shenzhen.
-    result=dict(rows=rows,source='腾讯公开行情',scope='沪深指数',amount=rows[0]['amount']+rows[1]['amount'],amount_basis='沪市＋深市成交额，不重复累加创业板',date=rows[0]['timestamp'][:10])
+    by_code={r['symbol']:r for r in allrows};rows=[by_code[c] for c in BENCHMARKS]
+    amount=(by_code['sh000001']['amount']+by_code['sz399001']['amount']) if include_activity else None
+    result=dict(rows=rows,source='腾讯公开行情',scope='沪深指数',amount=amount,amount_basis='沪市＋深市成交额，不重复累加创业板',date=rows[0]['timestamp'][:10])
     if not include_activity:return result
     try:
         from .desk import same_time_amount,forecast_amount
         forecasts=[];times=[];prior_dates=[]
-        for row in rows[:2]:
+        for row in [by_code['sh000001'],by_code['sz399001']]:
             symbol=row['symbol'];payload=json.loads(get_text('https://web.ifzq.gtimg.cn/appstock/app/day/query?code='+symbol))
             dates=sorted(d['date'] for d in payload['data'][symbol]['data'] if d['date']<row['timestamp'][:10].replace('-',''))
             prior=dates[-1];prior=prior[:4]+'-'+prior[4:6]+'-'+prior[6:]
@@ -60,7 +63,7 @@ class MarketContext:
     def saved_quotes(self):
         if not self.display.store:return None
         rows=[];known=False
-        for code,name in INDEXES.items():
+        for code,name in BENCHMARKS.items():
             q=self.display.store.cache(code).get('quote',{})
             try:
                 if min(q['price'],q['previous'])<=0:raise ValueError('bad quote')
@@ -70,14 +73,14 @@ class MarketContext:
     def quotes(self):
         with self.quote_lock:
             if self.quote_cache and time.monotonic()-self.quote_at<30:return self.quote_cache
-            result=self.display.fetch('benchmark-quotes',lambda:indices(False),fallback=self.saved_quotes);self.quote_cache=result;self.quote_at=time.monotonic();return result
+            result=self.display.fetch('benchmark-quotes-v2',lambda:indices(False),fallback=self.saved_quotes);self.quote_cache=result;self.quote_at=time.monotonic();return result
     def get(self):
         with self.lock:
             if self.cached and time.monotonic()-self.at<60:return self.cached
             result={'fetched_at':now_cn().isoformat(),'sections':{}}
             def read(item):
                 name,fn=item
-                try:return name,dict(available=True,**self.display.fetch('context:'+name,fn,60))
+                try:return name,dict(available=True,**self.display.fetch('context-v2:'+name,fn,60))
                 except Exception as e:return name,dict(available=False,error=str(e))
             with ThreadPoolExecutor(max_workers=3) as pool:
                 for name,value in pool.map(read,[('indices',indices),('breadth',breadth),('sectors',sectors)]):result['sections'][name]=value

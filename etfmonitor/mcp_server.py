@@ -94,7 +94,7 @@ def build_server(port=18765,mcp_port=18766):
         return request('/api/check',{})
     @app.tool()
     def get_benchmarks()->list:
-        """大盘默认指数代码：sh000001上证、sz399001深证、sz399006创业板、sh000300沪深300；可传get_quote/get_chart/set_dashboard_view。不把上证与平安银行000001混淆。"""
+        """大盘默认指数代码：sh000001上证、sz399006创业板、sh000688科创50、bj899050北证50；可传get_quote/get_chart/set_dashboard_view。不把上证与平安银行000001混淆。"""
         return request('/api/benchmarks')
     @app.tool()
     def get_market_context()->dict:
@@ -140,13 +140,13 @@ def build_server(port=18765,mcp_port=18766):
         return {k:s[k] for k in ('watches','subscriptions','research_runs','events','wechat_configured','groups','metadata','brief','briefs','price_alerts')}
     @app.tool()
     def get_research_capabilities()->dict:
-        """查询可回测ETF、策略默认参数、数据要求、本机历史数据目录和已保存研究编号；不会取行情或启动回测。新回测需在线，断网可读取旧快照。"""
+        """查询可回测ETF、默认参数、本机缓存、仓库离线数据集及已保存研究；不会取行情或启动回测。data_modes说明auto/local/online选法。"""
         return request('/api/research/capabilities')
     @app.tool()
     def compare_etf_strategies(code:str,mode:str='pullback',band_atr:float=.5,
-                              confirm_days:int=3,hold_days:int=10,target_atr:float=2.,commission:float=.0003,slippage:float=.0002)->dict:
-        """在线日线回测接近支撑与企稳确认两方案，保存不可变记录。标的范围见get_research_capabilities；不支持任意公式。commission/slippage为小数比例（.0003=万3），与网页同口径。胜率为历史统计，不是预测概率。"""
-        return compact(request('/api/research/compare',dict(code=code,config=dict(mode=mode,
+                              confirm_days:int=3,hold_days:int=10,target_atr:float=2.,commission:float=.0003,slippage:float=.0002,data_mode:str='auto')->dict:
+        """日线回测接近支撑与企稳确认两方案。data_mode=auto先联网更新并保存数据、失败用本地；local只读仓库数据，离线也能创建新回测；online失败报错。结果含来源/截止日期/指纹。标的见get_research_capabilities，不支持任意公式。commission/slippage为小数比例（.0003=万3），与网页同口径。胜率为历史统计。"""
+        return compact(request('/api/research/compare',dict(code=code,data_mode=data_mode,config=dict(mode=mode,
             band_atr=band_atr,confirm_days=confirm_days,hold_days=hold_days,target_atr=target_atr,commission=commission,slippage=slippage))))
     @app.tool()
     def get_research(run_id:str,include_data:bool=False)->dict:

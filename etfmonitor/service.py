@@ -18,13 +18,13 @@ from .annotations import Annotations
 CANDIDATES=[{'code':'159516','name':'半导体设备ETF国泰'},{'code':'518880','name':'黄金ETF华安'},{'code':'513120','name':'港股创新药ETF广发'}]
 
 class Monitor:
-    def __init__(self,store,market,notifier):
+    def __init__(self,store,market,notifier,dataset_dir=None):
         self.store,self.market,self.notifier=store,market,notifier
         self.lock=threading.RLock();self.stop=threading.Event();self.busy=False
         self.last_check=None;self.next_check=None;self.worker=None
         self.sender_lock=threading.Lock();self.sender=None;self.scheduler_thread=None
         self.reconciled_dates={}
-        self.research=Research(self)
+        self.research=Research(self,dataset_dir)
         self.desk=Desk(self)
         self.context=MarketContext(store);self.movements=Movements(store)
         self.quote_worker=None

@@ -72,7 +72,7 @@ class ResearchTests(unittest.TestCase):
         self.store.save_research(dict(id='saved',code='159516',created='2026-01-01',bars=self.bars))
         d=self.monitor.research.capabilities()
         self.assertEqual(len(d['instruments']),4)
-        self.assertEqual(d['new_run_data'],'online_complete_daily_only')
+        self.assertEqual(d['new_run_data'],'auto_online_then_local')
         self.assertEqual([r['count'] for r in d['local_datasets']],[180,180])
         self.assertEqual(d['saved_runs'][0]['id'],'saved')
         self.assertEqual(len(self.store.research_list()),1)

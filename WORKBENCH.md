@@ -1,6 +1,6 @@
 # 智能体与看板工作台
 
-当前版本：0.8.2。智能体负责讨论、调用与解释；观策后台执行保存好的条件。MCP配置本身不会让模型常驻，也不会在每个行情更新后自动调用模型。
+当前版本：0.9.0。智能体负责讨论、调用与解释；观策后台执行保存好的条件。MCP配置本身不会让模型常驻，也不会在每个行情更新后自动调用模型。
 
 ## 一次完整使用
 
@@ -78,7 +78,7 @@
 网页可创建、编辑、启用、暂停和归档方案，查看命中并点开标的；支持记录和编辑讨论。当前最多保存100方案、300点评；命中列表页面展示前100条，完整结果由API/MCP查询。当前运行结果保存在方案中，版本修改保存旧快照；逐轮完整结果尚非永久全量归档，已触发事件保存在事件表。
 
 ## 大盘走势
-左侧“大盘走势”入口提供sh000001上证指数、sz399001深证成指、sz399006创业板指、sh000300沪深300。点选看图或最多3个并排，分时/分钟/日周月年共用图表接口；不加入个人收藏，不显示基金资料或伪造指数盘口。指数通过带市场前缀的代码查询，000001仍代表深市平安银行。智能体可用get_benchmarks取得默认清单，再调用get_quote/get_chart/set_dashboard_view。应用设置菜单可“恢复手动看盘”，或调用reset_dashboard_view清除展示指令。
+左侧“大盘走势”入口提供sh000001上证指数、sz399006创业板指、sh000688科创50、bj899050北证50。点选看图或最多3个并排，分时/分钟/日周月年共用图表接口；不加入个人收藏，不显示基金资料或伪造指数盘口。指数通过带市场前缀的代码查询，000001仍代表深市平安银行。智能体可用get_benchmarks取得默认清单，再调用get_quote/get_chart/set_dashboard_view。应用设置菜单可“恢复手动看盘”，或调用reset_dashboard_view清除展示指令。
 
 
 ## 图上的方案与消息
@@ -95,4 +95,4 @@ get_chart/get_quote/市场背景可返回stale=true、data_as_of、refresh_error
 
 智能体已形成明确区间时，应调用save_chart_annotation落图，不能仅保存为文字点评；跟踪条件用独立方案启用。新闻可传impact=positive/negative/neutral/unknown，图上“偏利好/偏利空”为提供者研判，不是事实保证；图上最多3条消息标签，其余见时间线或消息列表。
 
-研究能力与本机数据目录统一通过 `get_research_capabilities` 查询；`compare_etf_strategies` 开放与网页相同的小数比例 commission/slippage，`get_research(include_data=True)` 可返回完整输入与结果。现为四只ETF的日线支撑策略；新回测需在线，旧快照离线可读，不能将全市场筛选说成任意策略全市场回测。
+研究能力与本机数据目录统一通过 `get_research_capabilities` 查询；`compare_etf_strategies` 开放与网页相同的小数比例 commission/slippage，`get_research(include_data=True)` 可返回完整输入与结果。现为四只ETF的日线支撑策略；新回测支持auto/local/online；local读取datasets日线，不联网也可创建新记录，auto在线失败回退本地，online失败停止。结果标明实际数据覆盖和指纹，不能将全市场筛选说成任意策略全市场回测。

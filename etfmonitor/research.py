@@ -6,6 +6,7 @@ import uuid
 from .market import now_cn, symbol_for, validate_prices
 from .strategy import specification, replay, advance
 from .rules import analyze
+from .datasets import DailyDatasets
 
 INSTRUMENTS={'159516':dict(name='半导体设备ETF国泰',t_plus_one=True),'518880':dict(name='黄金ETF华安',t_plus_one=False),'518850':dict(name='黄金ETF华夏',t_plus_one=False),'513120':dict(name='港股创新药ETF广发',t_plus_one=False)}
 PROFILES={code:v['t_plus_one'] for code,v in INSTRUMENTS.items()}
@@ -66,7 +67,7 @@ def engine_run(bars,config,code,start):
         open_position=bool(final_state.get('position')),initial_cash=capital,pending=final_state.get('pending'))
 
 class Research:
-    def __init__(self,monitor):self.monitor=monitor;self.lock=threading.Lock()
+    def __init__(self,monitor,dataset_dir=None):self.monitor=monitor;self.lock=threading.Lock();self.datasets=DailyDatasets(dataset_dir or monitor.store.directory/'datasets')
     def capabilities(self):
         datasets=[]
         with self.monitor.store.connect() as db:
@@ -76,24 +77,36 @@ class Research:
             for r in db.execute('SELECT key,payload FROM display_cache'):
                 d=json.loads(r['payload']);bars=d.get('bars',[]);points=d.get('points',[])
                 if bars or points:datasets.append(dict(code=r['key'].split(':')[1],kind='display',key=r['key'],count=len(bars or points),start=bars[0]['date'] if bars else d.get('date'),end=bars[-1]['date'] if bars else d.get('data_as_of'),adjust=d.get('adjust')))
-        return dict(instruments=[dict(code=c,**v) for c,v in INSTRUMENTS.items()],defaults=specification(),engine='AKQuant 0.4.19',min_complete_daily_bars=120,local_datasets=datasets,saved_runs=self.monitor.store.research_list(),new_run_data='online_complete_daily_only',offline='可读取已保存研究快照；新回测目前要求在线取数，不自动采用展示缓存。',arbitrary_strategy_code=False)
-    def compare(self,code,values=None):
+        return dict(instruments=[dict(code=c,**v) for c,v in INSTRUMENTS.items()],defaults=specification(),engine='AKQuant 0.4.19',min_complete_daily_bars=120,local_datasets=datasets,portable_datasets=self.datasets.inventory(INSTRUMENTS),saved_runs=self.monitor.store.research_list(),data_modes=['auto','local','online'],new_run_data='auto_online_then_local',offline='可用仓库日线数据创建新回测；local模式不请求行情，auto联网失败时回退本地。每次结果记录实际数据来源、截止日期和指纹。',arbitrary_strategy_code=False)
+    def compare(self,code,values=None,data_mode='auto'):
         symbol_for(code)
         if code not in PROFILES:raise ValueError('此版研究标的：159516、518880、518850、513120。')
         config=specification(values)
+        if data_mode not in ('auto','local','online'):raise ValueError('数据来源只支持auto/local/online。')
         if not self.lock.acquire(blocking=False):raise ValueError('已有回测运行中，请等结果返回。')
         try:
-            bars=checked_bars([b for b in self.monitor.market.history(code) if b['date']<now_cn().date().isoformat()])
+            online_error='';used_local=data_mode=='local'
+            if not used_local:
+                try:
+                    bars=checked_bars([b for b in self.monitor.market.history(code,640) if b['date']<now_cn().date().isoformat()])
+                    dataset=self.datasets.save(code,bars,self.monitor.market.name)
+                except Exception as e:
+                    if data_mode=='online':raise
+                    online_error=str(e);used_local=True
+            if used_local:
+                dataset=self.datasets.load(code)
+                bars=checked_bars([b for b in dataset['bars'] if b['date']<now_cn().date().isoformat()])
+            data=dict(mode='local' if used_local else 'online',requested_mode=data_mode,code=code,start=bars[0]['date'],end=bars[-1]['date'],count=len(bars),sha256=digest(bars),source=dataset['source'],fetched_at=dataset['fetched_at'],price_basis=dataset['price_basis'],online_error=online_error)
             split=max(80,int(len(bars)*.7));variants=[]
             for entry,title in [('near','接近支撑'),('confirmed','企稳确认')]:
                 p={**config,'entry':entry}
                 variants.append(dict(id=entry,title=title,config=p,development=engine_run(bars[:split],p,code,60),
                                      validation=engine_run(bars,p,code,split)))
-            run=dict(id=uuid.uuid4().hex,code=code,created=now_cn().isoformat(),source=self.monitor.market.name,
+            run=dict(id=uuid.uuid4().hex,code=code,created=now_cn().isoformat(),source=dataset['source'],data=data,
                 bars=bars,snapshot=digest(bars),split=bars[split]['date'],variants=variants,
                 current_structure=analyze(bars,config,config['mode']),engine='AKQuant 0.4.19',
                 methodology='固定两方案；前70%观察、后30%时间留出验证；10000元研究账户、每次100份、次日开盘成交。',
-                limitations=['免费单一源、最近约320日，未覆盖全部市场状态。','日线收盘策略不等同于盘中触及预警。',
+                limitations=['免费单一源、有限历史区间，未覆盖全部市场状态。','日线收盘策略不等同于盘中触及预警。',
                              '验证区间已展示，之后据此调参不再是未见数据。','费用为研究假设，不含券商最低费；胜率不是未来上涨概率。'])
             self.monitor.store.save_research(run);return run
         finally:self.lock.release()
