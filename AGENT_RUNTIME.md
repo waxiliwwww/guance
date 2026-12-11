@@ -179,3 +179,5 @@ RuntimeStore.bind事务保留逻辑ID/key；harness_bindings按provider保存原
 内置codex(App Server)与codex-cli两种harness。扩展在私有agent-runtime/harnesses.json声明provider到factory模块入口，格式 {"name":{"factory":"installed_package.adapter:Factory"}}；factory返回既有HarnessAdapter协议实现。通过注册与认证API接入后自动沿实例上下文，未安装插件明确失败，不静默换provider。模块由本机用户配置，不接受远程网页动态安装。
 
 迁移必须迁移data_root完整私有资料并更新新宿主入口；平台凭据仍由各自原生认证管理。不声称远程机器或未接入的第三方平台能凭一份文档自动读取本机数据。
+
+Codex CLI适配器也通过原生RPC检查已有会话，仅在明确归档拒绝时临时恢复，运行结束后恢复归档；不新建替代会话。预检不启动模型轮次。
