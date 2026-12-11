@@ -1,0 +1,31 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@tencent-connect/qqbot-connector':
+        specifier: 1.1.0
+        version: 1.1.0
+
+packages:
+
+  '@tencent-connect/qqbot-connector@1.1.0':
+    resolution: {integrity: sha512-3nQ2mdyzPRKpBHjd3QiKZDwNzw1F7fBN+rSq8Xms2gg+JWZR4SY2Zdf+doqTyXdyVjG4Y0QM7IA4U42zT9xxzw==}
+    engines: {node: '>=18.0.0'}
+
+  qrcode-terminal@0.12.0:
+    resolution: {integrity: sha512-EXtzRZmC+YGmGlDFbXKxQiMZNwCLEO6BANKXG4iCtSIM0yqc/pappSx3RIKr4r0uh5JsBckOXeKrB3Iz7mdQpQ==}
+    hasBin: true
+
+snapshots:
+
+  '@tencent-connect/qqbot-connector@1.1.0':
+    dependencies:
+      qrcode-terminal: 0.12.0
+
+  qrcode-terminal@0.12.0: {}

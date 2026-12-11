@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 *.log
 /.venv/
+/assistant/node_modules/
+# data/assistant/ contains private profile, conversations, credentials and runtime state.
