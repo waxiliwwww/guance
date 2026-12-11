@@ -24,7 +24,7 @@ def main():
      wait(p,"typeof immediateInitialized!=='undefined'&&immediateInitialized&&deskCharts.size===1")
      assert p.locator('#immediate-alert').is_hidden()
      event=store.event('159516','策略条件',now_cn().isoformat(),'受控提醒：价格变化待研判；不是实盘信号','new-live','仅记录')
-     p.evaluate('refresh()');p.locator('#immediate-alert').wait_for(state='visible');assert '尚无自动智能体研判' in p.locator('#immediate-status').inner_text()
+     p.evaluate('refresh()');p.locator('#immediate-alert').wait_for(state='visible');assert '尚未找到关联智能体研判' in p.locator('#immediate-status').inner_text()
      p.locator('#immediate-view').click();p.locator('#immediate-detail').wait_for(state='visible');assert '受控提醒' in p.locator('#immediate-detail-body').inner_text();p.locator('#immediate-detail-close').click()
      p.evaluate("deskPeriod='day';$('desk-period').value='day';plot()")
      wait(p,"deskCharts.get(selected)?.data.period==='day'")

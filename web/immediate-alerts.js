@@ -4,11 +4,49 @@ const alertTray=document.createElement('aside');alertTray.id='immediate-alert';a
 alertTray.innerHTML='<strong id="immediate-title"></strong><p id="immediate-body"></p><p id="immediate-status"></p><div><button id="immediate-view">查看主图</button><button id="immediate-dismiss">知道了</button></div>';document.body.append(alertTray);
 const alertDialog=document.createElement('dialog');alertDialog.id='immediate-detail';alertDialog.innerHTML='<div class="dialog-head"><h2>提醒详情</h2><button id="immediate-detail-close">关闭</button></div><p id="immediate-detail-body"></p><p id="immediate-detail-status"></p>';document.body.append(alertDialog);$('immediate-detail-close').onclick=()=>alertDialog.close();
 let immediateInitialized=false,immediateSeen=new Set(),immediateQueue=[];
+let assistantMonitor=null,assistantMonitorError='';
+const monitorButton=document.createElement('button');monitorButton.id='assistant-monitor-open';monitorButton.textContent='盯盘状态';document.querySelector('header .app-menu').before(monitorButton);
+const monitorDialog=document.createElement('dialog');monitorDialog.id='assistant-monitor-detail';monitorDialog.innerHTML='<div class="dialog-head"><h2>盯盘与研判</h2><button id="assistant-monitor-close">关闭</button></div><p id="assistant-monitor-summary"></p><p id="assistant-monitor-worker"></p><details><summary>运行详情</summary><p id="assistant-monitor-frequency"></p><p id="assistant-monitor-queue"></p><p id="assistant-monitor-error"></p></details><h3>最近研判</h3><p id="assistant-last-analysis"></p><p id="assistant-last-actions"></p><p id="assistant-last-delivery"></p>';document.body.append(monitorDialog);
+$('assistant-monitor-close').onclick=()=>monitorDialog.close();monitorButton.onclick=()=>{renderAssistantMonitor();monitorDialog.showModal()};
+function localTime(value){return value?String(value).slice(0,19).replace('T',' '):'暂无'}
+function isAssistantEvent(e){return e.kind==='智能体研判'||e.kind==='assistant_analysis'}
+function assistantJobForEvent(e){const jobs=assistantMonitor?.jobs||[];return jobs.find(j=>j.result?.event_ids?.some(id=>String(id)===String(e.id))||String(j.source_event_id||'')===String(e.id)||String(e.unique_key||'').startsWith('assistant:'+j.id+':'))}
+function assistantNote(job){if(!job)return null;return (state?.workbench?.notes||[]).find(n=>n.id===job.result?.note_id||n.assistant_job_id===job.id)}
+function assistantDelivery(result){
+ const entries=Object.entries(result?.delivery||{});if(!entries.length)return result?.notify===false?'本次仅保存研判，未请求推送':'消息投递尚无回执';
+ const labels={sent:'接口已接收（手机显示未确认）',rejected:'平台拒绝',send_unknown:'结果未知，请核对会话',not_configured:'未配置',pending:'待发送',sending:'发送中',expired:'已过期，未补发'};
+ return entries.map(([channel,r])=>(channel==='weixin'?'微信':channel==='qq'?'QQ':channel)+'：'+(labels[r.status]||r.status||'状态未知')).join('；');
+}
+function renderAssistantMonitor(){
+ const m=assistantMonitor,now=Date.parse(state?.server_time)||Date.now();
+ if(!m){monitorButton.textContent='盯盘：状态不可用';$('assistant-monitor-summary').textContent=assistantMonitorError||'后台尚未提供自动监控状态';$('assistant-monitor-worker').textContent='无法确认研判进程正在运行';$('assistant-last-analysis').textContent='暂无可核验结果';for(const id of ['assistant-monitor-frequency','assistant-monitor-queue','assistant-monitor-error','assistant-last-actions','assistant-last-delivery'])$(id).textContent='';return}
+ const beats=Object.values(m.worker||{}).map(w=>Date.parse(w.at)).filter(Number.isFinite),beat=beats.length?Math.max(...beats):null;
+ const stale=!beat||(now-beat)>(m.lease_seconds||360)*1000,enabled=!!m.enabled;
+ monitorButton.textContent=!enabled?'盯盘已暂停':stale?'盯盘：研判未在线':'盯盘已开启';
+ if(assistantMonitorError)monitorButton.textContent='盯盘：状态读取异常';
+ $('assistant-monitor-summary').textContent=(enabled?'自动监控已开启':'自动监控已暂停')+' · '+(m.phase==='intraday'?'交易时段':m.phase==='closing'?'收盘核对时段':'非交易时段')+(assistantMonitorError?'；'+assistantMonitorError:'');
+ $('assistant-monitor-worker').textContent=beat?'研判进程最近心跳：'+new Date(beat).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'})+'；'+(stale?'心跳已过期，不能确认进程在线':'心跳有效'):'尚未收到研判进程心跳，不能确认自动研判可用';
+ $('assistant-monitor-frequency').textContent='事件扫描 '+m.event_scan_seconds+' 秒；交易时段定期观察 '+m.periodic_seconds/60+' 分钟；最近扫描 '+localTime(m.last_tick)+'。'+(m.external_news_collection?'':'外部新闻持续采集尚未接入。');
+ $('assistant-monitor-queue').textContent='待研判 '+(m.counts?.pending||0)+' · 处理中 '+(m.counts?.running||0)+' · 失败 '+(m.counts?.failed||0)+' · 过期 '+(m.counts?.expired||0);
+ $('assistant-monitor-error').textContent=m.loop_error?'后台异常：'+(m.loop_error.error||m.loop_error):'';
+ const job=(m.jobs||[]).find(j=>j.result?.analysis),note=assistantNote(job);
+ $('assistant-last-analysis').textContent=job?localTime(job.finished||job.created)+'\n'+(note?.body||job.result.analysis):'尚无完成的研判记录';
+ $('assistant-last-actions').textContent=job?.result?.actions?.length?'条件化操作参考：\n'+job.result.actions.map(a=>typeof a==='string'?a:JSON.stringify(a)).join('\n'):'';
+ $('assistant-last-delivery').textContent=job?assistantDelivery(job.result):'';
+}
+async function refreshAssistantMonitor(){try{assistantMonitor=await api('/api/assistant/monitor');assistantMonitorError=''}catch(e){assistantMonitor=state?.assistant_monitor||null;assistantMonitorError='监控状态读取失败，暂不能确认最新运行状态'}renderAssistantMonitor()}
 try{immediateSeen=new Set(JSON.parse(localStorage.getItem('guance-seen-events')||'[]'))}catch(e){}
 function alertEvents(){return (state?.events||[]).filter(e=>e.kind!=='测试')}
-function alertDescription(e){return '发生时间：'+e.created.slice(0,19).replace('T',' ')+' · 微信：'+e.delivery+'。'+(e.detail||'')+' 当前为事件记录，尚无自动智能体研判。'}
-function showImmediateDetail(e){$('immediate-detail-body').textContent=e.body;$('immediate-detail-status').textContent=alertDescription(e);alertDialog.showModal()}
-function showImmediate(){const e=immediateQueue[0];alertTray.hidden=!e;if(!e)return;$('immediate-title').textContent=e.kind+(immediateQueue.length>1?' · 另有'+(immediateQueue.length-1)+'条':'');$('immediate-body').textContent=e.body;$('immediate-status').textContent=alertDescription(e);$('immediate-view').hidden=!e.code}
+function alertDescription(e){
+ const job=assistantJobForEvent(e);let text='发生时间：'+localTime(e.created)+' · '+(isAssistantEvent(e)?'智能体判断':'程序事件')+'。';
+ if(job?.result?.analysis)text+='关联研判已完成；'+assistantDelivery(job.result)+'。';
+ else if(job)text+=({pending:'已进入研判队列',running:'正在研判',failed:'研判失败',expired:'研判已过期，未补发'}[job.status]||'尚无完整研判结果')+'。';
+ else text+=isAssistantEvent(e)?'关联研判详情暂不可用。':'尚未找到关联智能体研判。';
+ if(!job?.result)text+='事件记录：'+(e.delivery||'状态未知')+'。';
+ return text+(e.detail||'');
+}
+function showImmediateDetail(e){const job=assistantJobForEvent(e),note=assistantNote(job);$('immediate-detail-body').textContent=e.body+(note&&!isAssistantEvent(e)?'\n\n关联智能体判断：\n'+note.body:'');$('immediate-detail-status').textContent=alertDescription(e);alertDialog.showModal()}
+function showImmediate(){const e=immediateQueue[0];alertTray.hidden=!e;if(!e)return;$('immediate-title').textContent=(isAssistantEvent(e)?'智能体判断':e.kind)+(immediateQueue.length>1?' · 另有'+(immediateQueue.length-1)+'条':'');$('immediate-body').textContent=e.body;$('immediate-status').textContent=alertDescription(e);$('immediate-view').hidden=!e.code}
 function rememberImmediate(){localStorage.setItem('guance-seen-events',JSON.stringify([...immediateSeen].slice(-1000)))}
 function consumeImmediate(){
  const events=alertEvents(),now=Date.parse(state.server_time);
@@ -28,9 +66,10 @@ function drawImmediateEvents(){if(!state)return;for(const [code,row] of deskChar
  for(const e of entries){const time=Date.parse(e.created),day=e.created.slice(0,10);let bar;
   if(row.data.period==='intraday'||/^\d+$/.test(row.data.period)){if(time<bars[0].timestamp||time>bars.at(-1).timestamp)continue;bar=[...bars].reverse().find(b=>b.timestamp<=time)}
   else bar=bars.find(b=>b.date.slice(0,10)===day);
-  if(!bar)continue;row.c.createOverlay({id:'immediate-event-'+e.id,groupId:'immediate-events',name:'immediateEvent',lock:true,points:[{timestamp:bar.timestamp,value:bar.close}],extendData:{title:e.kind},onClick:()=>{showImmediateDetail(e);return true}})
+  if(!bar)continue;row.c.createOverlay({id:'immediate-event-'+e.id,groupId:'immediate-events',name:'immediateEvent',lock:true,points:[{timestamp:bar.timestamp,value:bar.close}],extendData:{title:isAssistantEvent(e)?'智能体判断':e.kind},onClick:()=>{showImmediateDetail(e);return true}})
  }
 }}
-const immediateRefresh=refresh;refresh=async function(){await immediateRefresh();consumeImmediate();drawImmediateEvents()};
+const immediateRefresh=refresh;refresh=async function(){await immediateRefresh();await refreshAssistantMonitor();consumeImmediate();drawImmediateEvents()};
 const immediatePlot=plot;plot=async function(){await immediatePlot();drawImmediateEvents()};
 const immediateRender=renderDetail;renderDetail=function(){immediateRender();drawImmediateEvents()};
+refreshAssistantMonitor();
