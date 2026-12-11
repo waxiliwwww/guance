@@ -1,0 +1,523 @@
+{
+  "512690": {
+    "rows": 1846,
+    "first": "2019-05-06",
+    "last": "2026-12-10",
+    "expected_master_sessions": 1847,
+    "missing_sessions": [
+      "2021-05-14"
+    ],
+    "verified_halts": [
+      "2021-05-14"
+    ],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "dividends",
+        "date": "2021-12-31"
+      },
+      {
+        "kind": "splits",
+        "date": "2021-05-14"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "512480": {
+    "rows": 1820,
+    "first": "2019-06-12",
+    "last": "2026-12-10",
+    "expected_master_sessions": 1821,
+    "missing_sessions": [
+      "2021-03-26"
+    ],
+    "verified_halts": [
+      "2021-03-26"
+    ],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "splits",
+        "date": "2026-07-02"
+      },
+      {
+        "kind": "splits",
+        "date": "2021-03-26"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "512170": {
+    "rows": 1817,
+    "first": "2019-06-17",
+    "last": "2026-12-10",
+    "expected_master_sessions": 1818,
+    "missing_sessions": [
+      "2021-02-24"
+    ],
+    "verified_halts": [
+      "2021-02-24"
+    ],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "splits",
+        "date": "2021-02-24"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "512200": {
+    "rows": 2234,
+    "first": "2017-09-25",
+    "last": "2026-12-10",
+    "expected_master_sessions": 2234,
+    "missing_sessions": [],
+    "verified_halts": [],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "splits",
+        "date": "2024-08-09"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "515030": {
+    "rows": 1644,
+    "first": "2020-03-04",
+    "last": "2026-12-10",
+    "expected_master_sessions": 1644,
+    "missing_sessions": [],
+    "verified_halts": [],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "512890": {
+    "rows": 1913,
+    "first": "2019-01-18",
+    "last": "2026-12-10",
+    "expected_master_sessions": 1914,
+    "missing_sessions": [
+      "2021-10-22"
+    ],
+    "verified_halts": [
+      "2021-10-22"
+    ],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "splits",
+        "date": "2021-10-22"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "512100": {
+    "rows": 2453,
+    "first": "2016-11-04",
+    "last": "2026-12-10",
+    "expected_master_sessions": 2454,
+    "missing_sessions": [
+      "2022-09-02"
+    ],
+    "verified_halts": [
+      "2022-09-02"
+    ],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "dividends",
+        "date": "2026-01-19"
+      },
+      {
+        "kind": "dividends",
+        "date": "2025-01-15"
+      },
+      {
+        "kind": "splits",
+        "date": "2022-09-02"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "515210": {
+    "rows": 1646,
+    "first": "2020-03-02",
+    "last": "2026-12-10",
+    "expected_master_sessions": 1646,
+    "missing_sessions": [],
+    "verified_halts": [],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "dividends",
+        "date": "2025-12-24"
+      },
+      {
+        "kind": "dividends",
+        "date": "2024-12-24"
+      },
+      {
+        "kind": "dividends",
+        "date": "2023-12-28"
+      },
+      {
+        "kind": "dividends",
+        "date": "2022-12-27"
+      },
+      {
+        "kind": "dividends",
+        "date": "2021-12-27"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "159949": {
+    "rows": 2522,
+    "first": "2016-07-22",
+    "last": "2026-12-10",
+    "expected_master_sessions": 2522,
+    "missing_sessions": [],
+    "verified_halts": [],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "515220": {
+    "rows": 1646,
+    "first": "2020-03-02",
+    "last": "2026-12-10",
+    "expected_master_sessions": 1646,
+    "missing_sessions": [],
+    "verified_halts": [],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "dividends",
+        "date": "2025-12-24"
+      },
+      {
+        "kind": "dividends",
+        "date": "2024-12-24"
+      },
+      {
+        "kind": "dividends",
+        "date": "2023-12-28"
+      },
+      {
+        "kind": "dividends",
+        "date": "2022-12-27"
+      },
+      {
+        "kind": "dividends",
+        "date": "2021-12-27"
+      },
+      {
+        "kind": "splits",
+        "date": "2024-04-11"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "516160": {
+    "rows": 1416,
+    "first": "2021-02-04",
+    "last": "2026-12-10",
+    "expected_master_sessions": 1416,
+    "missing_sessions": [],
+    "verified_halts": [],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "splits",
+        "date": "2024-09-13"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "512580": {
+    "rows": 2378,
+    "first": "2017-02-28",
+    "last": "2026-12-10",
+    "expected_master_sessions": 2378,
+    "missing_sessions": [],
+    "verified_halts": [],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "510300": {
+    "rows": 3384,
+    "first": "2013-01-04",
+    "last": "2026-12-10",
+    "expected_master_sessions": 3384,
+    "missing_sessions": [],
+    "verified_halts": [],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "dividends",
+        "date": "2026-01-19"
+      },
+      {
+        "kind": "dividends",
+        "date": "2025-06-18"
+      },
+      {
+        "kind": "dividends",
+        "date": "2024-01-18"
+      },
+      {
+        "kind": "dividends",
+        "date": "2023-01-16"
+      },
+      {
+        "kind": "dividends",
+        "date": "2022-01-19"
+      },
+      {
+        "kind": "dividends",
+        "date": "2021-01-18"
+      },
+      {
+        "kind": "dividends",
+        "date": "2019-12-11"
+      },
+      {
+        "kind": "dividends",
+        "date": "2019-01-16"
+      },
+      {
+        "kind": "dividends",
+        "date": "2018-01-23"
+      },
+      {
+        "kind": "dividends",
+        "date": "2017-01-23"
+      },
+      {
+        "kind": "dividends",
+        "date": "2016-01-20"
+      },
+      {
+        "kind": "dividends",
+        "date": "2015-01-20"
+      },
+      {
+        "kind": "dividends",
+        "date": "2014-01-21"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": [
+      {
+        "kind": "dividends",
+        "date": "2012-12-18",
+        "ratio": null,
+        "precision": null
+      },
+      {
+        "kind": "splits",
+        "date": "2012-05-11",
+        "ratio": 0.3709,
+        "precision": "provider table rounded"
+      }
+    ]
+  },
+  "510500": {
+    "rows": 3337,
+    "first": "2013-03-15",
+    "last": "2026-12-10",
+    "expected_master_sessions": 3339,
+    "missing_sessions": [
+      "2015-04-13",
+      "2015-04-14"
+    ],
+    "verified_halts": [
+      "2015-04-13",
+      "2015-04-14"
+    ],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "dividends",
+        "date": "2026-07-15"
+      },
+      {
+        "kind": "dividends",
+        "date": "2026-01-16"
+      },
+      {
+        "kind": "dividends",
+        "date": "2025-01-16"
+      },
+      {
+        "kind": "dividends",
+        "date": "2024-05-17"
+      },
+      {
+        "kind": "splits",
+        "date": "2022-08-26"
+      },
+      {
+        "kind": "splits",
+        "date": "2015-04-14"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "518850": {
+    "rows": 1581,
+    "first": "2020-06-05",
+    "last": "2026-12-10",
+    "expected_master_sessions": 1581,
+    "missing_sessions": [],
+    "verified_halts": [],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [],
+    "actions_before_quote_range_not_to_apply": [
+      {
+        "kind": "splits",
+        "date": "2020-05-28",
+        "ratio": 0.25742422,
+        "precision": "official8digits"
+      }
+    ]
+  },
+  "511010": {
+    "rows": 3333,
+    "first": "2013-03-25",
+    "last": "2026-12-10",
+    "expected_master_sessions": 3333,
+    "missing_sessions": [],
+    "verified_halts": [],
+    "unresolved_gaps": [],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "dividends",
+        "date": "2026-09-18"
+      },
+      {
+        "kind": "dividends",
+        "date": "2026-06-25"
+      },
+      {
+        "kind": "dividends",
+        "date": "2026-03-25"
+      },
+      {
+        "kind": "dividends",
+        "date": "2025-12-26"
+      },
+      {
+        "kind": "dividends",
+        "date": "2025-09-23"
+      },
+      {
+        "kind": "dividends",
+        "date": "2015-10-09"
+      },
+      {
+        "kind": "dividends",
+        "date": "2013-06-03"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": [
+      {
+        "kind": "splits",
+        "date": "2013-03-05",
+        "ratio": 0.01,
+        "precision": "provider table rounded"
+      }
+    ]
+  },
+  "159905": {
+    "rows": 3383,
+    "first": "2013-01-04",
+    "last": "2026-12-10",
+    "expected_master_sessions": 3384,
+    "missing_sessions": [
+      "2013-12-31"
+    ],
+    "verified_halts": [],
+    "unresolved_gaps": [
+      "2013-12-31"
+    ],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "dividends",
+        "date": "2024-12-23"
+      },
+      {
+        "kind": "dividends",
+        "date": "2024-11-29"
+      },
+      {
+        "kind": "dividends",
+        "date": "2024-10-30"
+      },
+      {
+        "kind": "dividends",
+        "date": "2024-09-27"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  },
+  "510900": {
+    "rows": 3383,
+    "first": "2013-01-04",
+    "last": "2026-12-10",
+    "expected_master_sessions": 3384,
+    "missing_sessions": [
+      "2014-05-06"
+    ],
+    "verified_halts": [],
+    "unresolved_gaps": [
+      "2014-05-06"
+    ],
+    "extra_sessions": [],
+    "validation_errors": [],
+    "actions_within_quote_range": [
+      {
+        "kind": "dividends",
+        "date": "2018-06-29"
+      }
+    ],
+    "actions_before_quote_range_not_to_apply": []
+  }
+}

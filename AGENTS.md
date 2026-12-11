@@ -67,5 +67,7 @@
 
 | 机器验证策略池只读导入；不相信自报passed，B未评估不合格；无固定执行器不能启用，不改变旧研究订阅 | tests/test_strategy_pool.py 固定六门槛/不可变回读/HTTP与真实stdio MCP；tests/pool_browser.py实际导入、导出、刷新与手机入口 |
 
-固定离线研究任务入口与范围见RESEARCH_WORKFLOW.md。策略池导入是收件，不替代研究执行器；目前工作流只开放研究、适用性和复现，独立确认未接入。
-| 研究矩阵不能删亏损标的，配置/代码/数据变化不能复用旧缓存，既有B不能重标未见，未知缺数不能当停牌 | tests/test_research_workflow.py；真实四持仓160格、全缓存复用及原引擎订单对齐验证 |
+| 研究任务网页/HTTP/MCP共用manager；预检不计算收益，同一冻结任务重复不重算，未知数据真实报错，无自动启用；整池updated才切换新快照，在途任务保留旧版 | tests/test_research_jobs.py实际异步/stdio MCP/HTTP/重复/重启读回/整池更新/在途冻结；tests/jobs_browser.py真实更新状态、提交、进度、摘要、导出、错误与390px |
+
+固定离线研究任务入口与范围见RESEARCH_WORKFLOW.md。策略池导入是收件，不替代研究执行器；工作流支持研究、适用性、复现与一次新时间确认；真实已用历史不能重标未见，合成确认只证明软件机制。
+| 研究矩阵不能删亏损标的，配置/代码/数据变化不能复用旧缓存，既有B不能重标未见，未知缺数不能当停牌 | tests/test_research_workflow.py + test_research_protocol.py + test_research_snapshot.py；29策略及4对照、全缓存复用、原引擎订单对齐、全局暴露与唯一候选封存验证 |

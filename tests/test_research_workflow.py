@@ -8,7 +8,7 @@ from etfmonitor import research_workflow as w
 
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
-        self.m=dict(cutoff='2026-12-10',bond='511010',profiles={'holdings':['513120','518850','515880','159516']},
+        self.m=dict(cutoff='2026-12-10',bond='511010',files={},profiles={'holdings':['513120','518850','515880','159516']},
                     assets={c:dict(type='ETF',exposure={'state':'used','through':'2026-12-10'}) for c in ['513120','518850','515880','159516','511010']})
         self.q=dict(mode='applicability',profile='holdings',strategies=list(w.RULES),start='2024-01-01',end='2026-12-10',capital_per_pair=100000)
 
@@ -19,7 +19,7 @@ class WorkflowTests(unittest.TestCase):
         p=self.plan();self.assertEqual(len(p['cells']),160)
         self.assertEqual({c['code'] for c in p['cells']},set(self.m['profiles']['holdings']))
         self.assertEqual({c['strategy'] for c in p['cells']},set(w.RULES+w.CONTROLS))
-        self.assertFalse(p['supports_execution']);self.assertFalse(p['supports_confirmation'])
+        self.assertFalse(p['supports_execution']);self.assertTrue(p['supports_confirmation'])
 
     def test_same_input_same_id_but_capital_and_source_change_identity(self):
         p=self.plan();self.assertEqual(p,self.plan())
@@ -40,6 +40,7 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'样本使用状态'):self.plan()
 
     def test_future_cutoff_invalid_capital_and_duplicate_assets_rejected(self):
+        with self.assertRaisesRegex(ValueError,'YYYY-MM-DD'):self.plan(dict(self.q,start='20240101'))
         with self.assertRaises(ValueError):self.plan(dict(self.q,end='2026-12-11'))
         for x in (float('nan'),float('inf'),-1,True):
             with self.assertRaises(ValueError):self.plan(dict(self.q,capital_per_pair=x))
@@ -63,11 +64,9 @@ class WorkflowTests(unittest.TestCase):
             root=Path(tmp)/'snapshot';root.mkdir();w.write(root/'manifest.json',self.m)
             store=Path(tmp)/'store';job=store/'jobs'/p['id']
             w.write(job/'cells'/(w.digest(cell)+'.json'),dict(payload={'cell':cell,'result':{}},sha256='0'*64))
-            with patch.object(w,'snapshot',return_value=self.m):
+            with patch.object(w,'snapshot',return_value=self.m),patch.object(w,'quality',return_value={'status':'passed'}),patch.object(w.protocol,'reserve'):
                 with self.assertRaisesRegex(ValueError,'缓存内容不一致'):w.run(root,p,store)
-            db=w.sqlite3.connect(store/'sample_usage.sqlite')
-            self.assertEqual(db.execute('SELECT count(*) FROM uses WHERE job=?',(p['id'],)).fetchone()[0],4)
-            self.assertEqual(db.execute('SELECT count(*) FROM locks').fetchone()[0],0);db.close()
+            lock=w.protocol.JobLock(job/'.run.lock');lock.acquire();lock.release()
             self.assertEqual(w.read(job/'status.json')['status'],'failed')
 
     def test_snapshot_path_cannot_escape_root(self):
@@ -81,7 +80,7 @@ class WorkflowTests(unittest.TestCase):
             root=Path(tmp)/'snapshot';root.mkdir();w.write(root/'manifest.json',self.m)
             store=Path(tmp)/'store';job=store/'jobs'/new['id']
             w.write(job/'cells'/(w.digest(cell)+'.json'),dict(payload=payload,sha256=w.digest(payload)))
-            with patch.object(w,'snapshot',return_value=self.m):
+            with patch.object(w,'snapshot',return_value=self.m),patch.object(w,'quality',return_value={'status':'passed'}),patch.object(w.protocol,'reserve'):
                 with self.assertRaisesRegex(ValueError,'缓存内容不一致'):w.run(root,new,store)
 
     def test_worker_rejects_data_changed_after_plan(self):
@@ -91,5 +90,15 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(w.frozen_json(root,manifest,'data.json'),{'close':1})
             w.write(p,{'close':2})
             with self.assertRaisesRegex(ValueError,'执行期间快照文件变化'):w.frozen_json(root,manifest,'data.json')
+
+    def test_atomic_publish_retries_only_transient_replace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination=Path(tmp)/'status.json';real=Path.replace;calls=[]
+            def flaky(path,target):
+                calls.append(str(path))
+                if len(calls)<3:raise PermissionError('sharing violation')
+                return real(path,target)
+            with patch.object(Path,'replace',flaky):w.write(destination,{'completed':12})
+            self.assertEqual(w.read(destination),{'completed':12});self.assertEqual(len(calls),3)
 
 if __name__=='__main__':unittest.main()

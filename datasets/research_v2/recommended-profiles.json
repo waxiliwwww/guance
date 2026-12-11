@@ -1,0 +1,90 @@
+{
+  "version": "classification-quality-v1",
+  "selection_rule": "Retain prior fixed representatives except unresolved raw-data gaps; add preexisting CSI300/CSI500 broadmarket and existing-held gold by category coverage and reusable raw-history availability only. No return/ranking/strategy metric used. Not a random allmarket sample and not a new OOS reset.",
+  "representative_trade_legs": [
+    "512690",
+    "512480",
+    "512170",
+    "512200",
+    "515030",
+    "512890",
+    "512100",
+    "515210",
+    "159949",
+    "515220",
+    "516160",
+    "512580",
+    "510300",
+    "510500",
+    "518850"
+  ],
+  "bond_reference_only": "511010",
+  "all_classification_assets": [
+    "512690",
+    "512480",
+    "512170",
+    "512200",
+    "515030",
+    "512890",
+    "512100",
+    "515210",
+    "159949",
+    "515220",
+    "516160",
+    "512580",
+    "510300",
+    "510500",
+    "518850",
+    "511010"
+  ],
+  "classes": {
+    "A股宽基": [
+      "510300",
+      "510500",
+      "512100",
+      "159949"
+    ],
+    "A股因子": [
+      "512890"
+    ],
+    "A股行业主题": [
+      "512690",
+      "512480",
+      "512170",
+      "512200",
+      "515030",
+      "515210",
+      "515220",
+      "516160",
+      "512580"
+    ],
+    "黄金商品": [
+      "518850"
+    ],
+    "政府债券基准": [
+      "511010"
+    ]
+  },
+  "excluded": {
+    "159905": {
+      "reason": "2013-12-31 raw daily quote missing; no confirmed exchange suspension evidence",
+      "evidence_sources": [
+        "Tencent shortwindow",
+        "Sohu historical",
+        "Sina decoded original daily"
+      ]
+    },
+    "510900": {
+      "reason": "2014-05-06 raw daily quote missing; HK holiday subscription/redemption suspension does not establish secondary-market suspension",
+      "evidence_sources": [
+        "Tencent shortwindow",
+        "Sohu historical",
+        "Sina decoded original daily",
+        "Issuer2014-04-29 announcement"
+      ]
+    }
+  },
+  "preserve_prior_14_research": true,
+  "exposure_state": "all inputs previously exposed; never label fresh OOS",
+  "bond_self_pair_forbidden": true
+}

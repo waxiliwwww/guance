@@ -1,0 +1,656 @@
+{
+  "version": "etf-snapshot-2",
+  "cutoff": "2026-12-10",
+  "closed_through": "2026-12-10",
+  "bond": "511010",
+  "actions": "actions.json",
+  "assets": {
+    "512690": {
+      "name": "酒ETF",
+      "type": "ETF",
+      "file": "data/512690.json",
+      "source_sha256": "0021389b62054c5ccd6b7ca892e6e56a4d9c2fa6744153672408939d95e69229",
+      "first": "2019-05-06",
+      "last": "2026-12-10",
+      "verified_halts": [
+        "2021-05-14"
+      ],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2019-05-06",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "512480": {
+      "name": "半导体ETF",
+      "type": "ETF",
+      "file": "data/512480.json",
+      "source_sha256": "1afa2d60ea8d9bceea5cf0def3c565728148180f7c95f11f10fd2531d9b34c9d",
+      "first": "2019-06-12",
+      "last": "2026-12-10",
+      "verified_halts": [
+        "2021-03-26"
+      ],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2019-06-12",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "512170": {
+      "name": "医疗ETF",
+      "type": "ETF",
+      "file": "data/512170.json",
+      "source_sha256": "8b59ae6a45a33c564d35b28de801f5e693e1484c75e7c2b205faf221ba35ae66",
+      "first": "2019-06-17",
+      "last": "2026-12-10",
+      "verified_halts": [
+        "2021-02-24"
+      ],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2019-06-17",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "512200": {
+      "name": "房地产ETF",
+      "type": "ETF",
+      "file": "data/512200.json",
+      "source_sha256": "0d0afdc7c99fe528471f8ce7f1a6891854c55badaf4a9762a1137ee7d97b0c13",
+      "first": "2017-09-25",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2017-09-25",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "515030": {
+      "name": "新能源车ETF",
+      "type": "ETF",
+      "file": "data/515030.json",
+      "source_sha256": "0e745e3b3a6a9a4d14d7b446b95970ae8a5e62fd8001d19b4ed6287057f5b33d",
+      "first": "2020-03-04",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2020-03-04",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "512890": {
+      "name": "红利低波ETF",
+      "type": "ETF",
+      "file": "data/512890.json",
+      "source_sha256": "5ce78871af798f2dc5170c64c008dc85f9b25a51f8ced9abff40ad5b799f9658",
+      "first": "2019-01-18",
+      "last": "2026-12-10",
+      "verified_halts": [
+        "2021-10-22"
+      ],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2019-01-18",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "512100": {
+      "name": "中证1000ETF",
+      "type": "ETF",
+      "file": "data/512100.json",
+      "source_sha256": "919f37e9ca3a2d5b9fa19b830891dcc4c5262249b0f18412e8cba1b1d321082a",
+      "first": "2016-11-04",
+      "last": "2026-12-10",
+      "verified_halts": [
+        "2022-09-02"
+      ],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2016-11-04",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "515210": {
+      "name": "钢铁ETF",
+      "type": "ETF",
+      "file": "data/515210.json",
+      "source_sha256": "29549723bdc03b50043fdc1ff2ee18c35db463c9b168d0335a5da90a87280fbb",
+      "first": "2020-03-02",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2020-03-02",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "159949": {
+      "name": "创业板50ETF",
+      "type": "ETF",
+      "file": "data/159949.json",
+      "source_sha256": "3088550baf1097e887cfe67a44f33dfdf29324b4f5e92667bf2cf7ae7dd9e4c9",
+      "first": "2016-07-22",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2016-07-22",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "515220": {
+      "name": "煤炭ETF",
+      "type": "ETF",
+      "file": "data/515220.json",
+      "source_sha256": "332571bf3b5590e6b25534a7f22322ac4626ca06eae84699ec283aee0c76f442",
+      "first": "2020-03-02",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2020-03-02",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "516160": {
+      "name": "新能源ETF",
+      "type": "ETF",
+      "file": "data/516160.json",
+      "source_sha256": "796e55523e221eb8fffe1a51e444bdc04818b3a6abebb449aa628abd913f0cf0",
+      "first": "2021-02-04",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2021-02-04",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "512580": {
+      "name": "环保ETF",
+      "type": "ETF",
+      "file": "data/512580.json",
+      "source_sha256": "21f803d3d0987c59f9cdc18577588f93d307df2dbd0f721ed645eee4f1785fed",
+      "first": "2017-02-28",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2017-02-28",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "510300": {
+      "name": "沪深300",
+      "type": "ETF",
+      "file": "data/510300.json",
+      "first": "2013-01-04",
+      "last": "2026-12-10",
+      "source_sha256": "75317b3cb64f7c814f076003a8868b8c76cdbbec639c519883f70726914df280",
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2013-01-04",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      },
+      "verified_halts": []
+    },
+    "510500": {
+      "name": "中证500",
+      "type": "ETF",
+      "file": "data/510500.json",
+      "first": "2013-03-15",
+      "last": "2026-12-10",
+      "source_sha256": "740d3cfc127ba2847b912b0b2c0485977b5889b911150a264b3e42728713b436",
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2013-03-15",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      },
+      "verified_halts": [
+        "2015-04-13",
+        "2015-04-14"
+      ]
+    },
+    "518850": {
+      "name": "黄金华夏",
+      "type": "ETF",
+      "file": "data/518850.json",
+      "source_sha256": "3cbfca7cc9f7509fd9c1eff830547619166dde118bcc121b45a2b5454c37aaee",
+      "first": "2020-06-05",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2020-06-05",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "513120": {
+      "name": "港股创新药",
+      "type": "ETF",
+      "file": "data/513120.json",
+      "source_sha256": "4871766726437bd37d297bf1a51b8c6cc26aaa42c8edf6cb8992c4f8a0b0d0b8",
+      "first": "2022-07-12",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2022-07-12",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "515880": {
+      "name": "通信",
+      "type": "ETF",
+      "file": "data/515880.json",
+      "source_sha256": "33e0e940a13cd26b59175130fca8906e1554522271fdf4f3a0ef006e4787f925",
+      "first": "2019-09-06",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2019-09-06",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "159516": {
+      "name": "半导体设备",
+      "type": "ETF",
+      "file": "data/159516.json",
+      "source_sha256": "fa8edeaf8dba8ab9e73140c787fa3a75062a7d16fe96bec4902d546280d59cbd",
+      "first": "2023-07-27",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2023-07-27",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    },
+    "511010": {
+      "name": "511010",
+      "type": "ETF",
+      "file": "data/511010.json",
+      "source_sha256": "9e777c69568bef46e570b8106e8fcb4d9c2d23328abba840688dd0c86d6fb7c6",
+      "first": "2013-03-25",
+      "last": "2026-12-10",
+      "verified_halts": [],
+      "exposure": {
+        "state": "previously_exposed",
+        "start": "2013-03-25",
+        "through": "2026-12-10",
+        "basis": "Prior research; not a new independent validation"
+      }
+    }
+  },
+  "files": {
+    ".gitattributes": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da",
+    "actions.json": "4774899f789d405010d6845a9c9fcefc02c2a12d641a2129c077d7249a8ce4ea",
+    "data-quality.json": "11c4662c262d2e261c7bf8cbf39ba85ae5b07062e6462ccd08e34fbc96648231",
+    "evidence-manifest.json": "cb8ba3349a99072829db853219507ea7180baeead738ce91c66e7fed25c69dc9",
+    "merge-notes.md": "d176748ca9134d8f044b9193f46dfa01dca56bc28c7fe8494d3d53c131bcd21b",
+    "recommended-profiles.json": "fbbe602ea12855f493bcd393e2aec57907816a674568f3fb5e8312ce6516ff54",
+    "data/159516.json": "fa8edeaf8dba8ab9e73140c787fa3a75062a7d16fe96bec4902d546280d59cbd",
+    "data/159949.json": "3088550baf1097e887cfe67a44f33dfdf29324b4f5e92667bf2cf7ae7dd9e4c9",
+    "data/510300.json": "0d6ca5c192285c3c701a30af9767a943dbb1e7bf528a6ce9da5b8f06992c9412",
+    "data/510500.json": "12e507dda9d2a9b3681fb23e80393d2ef8e863a2049d2babe3191dfab9321f0c",
+    "data/511010.json": "13a6db2ef4d303c43ad9289281475b536e306accf48883e58ff1ce4c016b0fcd",
+    "data/512100.json": "919f37e9ca3a2d5b9fa19b830891dcc4c5262249b0f18412e8cba1b1d321082a",
+    "data/512170.json": "8b59ae6a45a33c564d35b28de801f5e693e1484c75e7c2b205faf221ba35ae66",
+    "data/512200.json": "0d0afdc7c99fe528471f8ce7f1a6891854c55badaf4a9762a1137ee7d97b0c13",
+    "data/512480.json": "1afa2d60ea8d9bceea5cf0def3c565728148180f7c95f11f10fd2531d9b34c9d",
+    "data/512580.json": "21f803d3d0987c59f9cdc18577588f93d307df2dbd0f721ed645eee4f1785fed",
+    "data/512690.json": "0021389b62054c5ccd6b7ca892e6e56a4d9c2fa6744153672408939d95e69229",
+    "data/512890.json": "5ce78871af798f2dc5170c64c008dc85f9b25a51f8ced9abff40ad5b799f9658",
+    "data/513120.json": "4871766726437bd37d297bf1a51b8c6cc26aaa42c8edf6cb8992c4f8a0b0d0b8",
+    "data/515030.json": "0e745e3b3a6a9a4d14d7b446b95970ae8a5e62fd8001d19b4ed6287057f5b33d",
+    "data/515210.json": "29549723bdc03b50043fdc1ff2ee18c35db463c9b168d0335a5da90a87280fbb",
+    "data/515220.json": "332571bf3b5590e6b25534a7f22322ac4626ca06eae84699ec283aee0c76f442",
+    "data/515880.json": "33e0e940a13cd26b59175130fca8906e1554522271fdf4f3a0ef006e4787f925",
+    "data/516160.json": "796e55523e221eb8fffe1a51e444bdc04818b3a6abebb449aa628abd913f0cf0",
+    "data/518850.json": "7444629e240ebf70943ec1112ae274b57fc5c7a65fe17900cee3c6c0e041e040",
+    "evidence/510300-product.pdf": "75920ec2b7b297efa88962beec1e8f23ded5a9812c73e5a1fbe1d47c55b88bdf",
+    "evidence/510500-2015-fold-result.pdf": "06310b956450a62386b0ecf4b69eba21777ccf37eae8f3a98d0e3a9a53f2f2b5",
+    "evidence/510500-2015-trading-halt.pdf": "bb55a0b0f45bd269aff325b354dd9a64d40c4a582a7eaf0d93fb6b0690810705",
+    "evidence/510500-2022-split-result.pdf": "768c786c25a636008970a5bd95d1c352ddd66a648aca743431d4983fa711ecba",
+    "evidence/510900-20140506-business.pdf": "e6661ea6e2f88675e26779d02e5f935b18bf5b4f0043686ef372aef48877baae",
+    "evidence/511010-product.pdf": "a239534cd25671a4dfd8eda196052ccfeee5bff1d4c8bbb049510199775c6935",
+    "evidence/518850-fold-result.pdf": "98f5ce0858feaa826a415fe92f3444ced82dec3219b4ab8e1306926d1fc59ce8",
+    "runtime/engine.py": "924f800991b087ab5953f10e0fb3368b394ab738471a1c2bc308c6d91b3d1864",
+    "runtime/protocol.json": "cab2f4fd6484a504c01b4e073e96dfab667f86b656f65552693dfbde80eb3157",
+    "runtime/single/backtest.py": "1ee73e9e77acdbc660475e83d322d0fbf53e738c4ad9c62f1e94e2bdf6265301",
+    "runtime/single/extension-protocol.json": "9d6e6e75e49557cd44249fab5ce7d7941948326980988a52bed00d2a9fae893f",
+    "runtime/single/extensions.py": "27e2f6fbc7cfa974f6771c2a3c83ace3ab44f70042815bb334126f80e7d5d825",
+    "runtime/single/protocol.json": "faf76fcadc23345bd09b5c0539309f8428ddebfb855dd0dc178e6e0cd92c80c4",
+    "runtime/single/rules.py": "f32127a7b5fbd80111ae8530c1f39fd5d23ff4a8c8e6582bf470071a4a3c599c",
+    "runtime/single/vendor/etfmonitor/rules.py": "982fd128a671a73d3705ca16c3d427b354d0bc9785c070e152b5dc4dfaad3629",
+    "runtime/single/vendor/etfmonitor/strategy.py": "89f366b609197095dcf22ec45bce3871ec47d1db2cb096d34f84908a464acb7d"
+  },
+  "profiles": {
+    "holdings": [
+      "513120",
+      "518850",
+      "515880",
+      "159516"
+    ],
+    "representative": [
+      "512690",
+      "512480",
+      "512170",
+      "512200",
+      "515030",
+      "512890",
+      "512100",
+      "515210",
+      "159949",
+      "515220",
+      "516160",
+      "512580",
+      "510300",
+      "510500",
+      "518850"
+    ],
+    "combined": [
+      "512690",
+      "512480",
+      "512170",
+      "512200",
+      "515030",
+      "512890",
+      "512100",
+      "515210",
+      "159949",
+      "515220",
+      "516160",
+      "512580",
+      "510300",
+      "510500",
+      "518850",
+      "513120",
+      "515880",
+      "159516"
+    ]
+  },
+  "profile_policy": {
+    "version": "classification-quality-v1",
+    "selection_rule": "Retain prior fixed representatives except unresolved raw-data gaps; add preexisting CSI300/CSI500 broadmarket and existing-held gold by category coverage and reusable raw-history availability only. No return/ranking/strategy metric used. Not a random allmarket sample and not a new OOS reset.",
+    "representative_trade_legs": [
+      "512690",
+      "512480",
+      "512170",
+      "512200",
+      "515030",
+      "512890",
+      "512100",
+      "515210",
+      "159949",
+      "515220",
+      "516160",
+      "512580",
+      "510300",
+      "510500",
+      "518850"
+    ],
+    "bond_reference_only": "511010",
+    "all_classification_assets": [
+      "512690",
+      "512480",
+      "512170",
+      "512200",
+      "515030",
+      "512890",
+      "512100",
+      "515210",
+      "159949",
+      "515220",
+      "516160",
+      "512580",
+      "510300",
+      "510500",
+      "518850",
+      "511010"
+    ],
+    "classes": {
+      "A股宽基": [
+        "510300",
+        "510500",
+        "512100",
+        "159949"
+      ],
+      "A股因子": [
+        "512890"
+      ],
+      "A股行业主题": [
+        "512690",
+        "512480",
+        "512170",
+        "512200",
+        "515030",
+        "515210",
+        "515220",
+        "516160",
+        "512580"
+      ],
+      "黄金商品": [
+        "518850"
+      ],
+      "政府债券基准": [
+        "511010"
+      ]
+    },
+    "excluded": {
+      "159905": {
+        "reason": "2013-12-31 raw daily quote missing; no confirmed exchange suspension evidence",
+        "evidence_sources": [
+          "Tencent shortwindow",
+          "Sohu historical",
+          "Sina decoded original daily"
+        ]
+      },
+      "510900": {
+        "reason": "2014-05-06 raw daily quote missing; HK holiday subscription/redemption suspension does not establish secondary-market suspension",
+        "evidence_sources": [
+          "Tencent shortwindow",
+          "Sohu historical",
+          "Sina decoded original daily",
+          "Issuer2014-04-29 announcement"
+        ]
+      }
+    },
+    "preserve_prior_14_research": true,
+    "exposure_state": "all inputs previously exposed; never label fresh OOS",
+    "bond_self_pair_forbidden": true
+  },
+  "legacy_exposures": [
+    {
+      "code": "159516",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "159883",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "159905",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "159915",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "159928",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "159949",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "510050",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "510300",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "510500",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "510880",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "510900",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "511010",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512000",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512010",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512100",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512170",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512200",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512400",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512480",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512580",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512660",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512690",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512800",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512890",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "512980",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "513100",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "513120",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "515030",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "515210",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "515220",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "515880",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "516160",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    },
+    {
+      "code": "518850",
+      "start": "1900-01-01",
+      "end": "2026-12-10"
+    }
+  ],
+  "dependencies": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.2"
+  }
+}

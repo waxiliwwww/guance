@@ -10,17 +10,20 @@ import hashlib
 import importlib.util
 import json
 import math
+import logging
 import sqlite3
 import sys
+import time
 from datetime import date
 from pathlib import Path
+from . import research_protocol as protocol
 
-VERSION = 'research-workflow-1'
+VERSION = 'research-workflow-2'
 ENGINE = '924f800991b087ab5953f10e0fb3368b394ab738471a1c2bc308c6d91b3d1864'
 PROTOCOL = 'cab2f4fd6484a504c01b4e073e96dfab667f86b656f65552693dfbde80eb3157'
 RULES = ('dual_positive', 'ma200_daily', 'vol_target', 'relative_momentum', 'two_of_three')
 CONTROLS = ('stock_hold', 'bond_hold', 'static20_80')
-MODES = ('research', 'applicability', 'reproduction')
+MODES = ('research', 'applicability', 'reproduction', 'confirmation')
 _PREPARED = {}
 
 def read(path):
@@ -37,7 +40,17 @@ def write(path, value):
     path = Path(path); path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + '.tmp')
     tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
-    tmp.replace(path)
+    first_error=None
+    for attempt in range(6):
+        try:
+            tmp.replace(path)
+            return
+        except PermissionError as exc:
+            if first_error is None:
+                first_error=exc
+                logging.getLogger(__name__).warning('Atomic result publication sharing conflict; retrying only replace: %s',exc)
+            if attempt==5:raise OSError('原子写入在有限重试后仍失败: '+str(path)) from first_error
+            time.sleep(.01*(attempt+1))
 
 def child(root, name):
     path = (root / name).resolve()
@@ -47,6 +60,7 @@ def child(root, name):
 
 def snapshot(root):
     root = Path(root).resolve(); m = read(root / 'manifest.json')
+    if m.get('bond')!='511010':raise ValueError('固定股债执行器的债券腿必须为511010，不能替换封存规则')
     for name, expected in m['files'].items():
         if sha(child(root, name)) != expected:
             raise ValueError('数据或源码哈希变化: ' + name)
@@ -57,22 +71,34 @@ def snapshot(root):
         raise ValueError('快照引用了未冻结的数据文件')
     return m
 
-def make_plan(root, request):
+def registry():
+    from . import research_single_adapter as single
+    return single, tuple(RULES)+tuple(single.SINGLE_RULES), tuple(CONTROLS)+tuple(single.SINGLE_CONTROLS)
+
+def make_plan(root, request, store=None):
+    if not isinstance(request,dict) or not {'mode','profile','start','end'}<=set(request):raise ValueError('研究请求缺少用途、样本池或日期')
     m = snapshot(root)
-    if request.get('mode') == 'confirmation':
-        raise ValueError('当前适配器只开放研究/适用性/复现；新样本确认需独立封存选优结果与新时间留出，不能把旧B重新启封')
+    single,rules,all_controls=registry()
     if request.get('mode') not in MODES:
         raise ValueError('未知研究模式')
-    if set(request) - {'mode', 'profile', 'strategies', 'start', 'end', 'capital_per_pair'}:
+    if set(request) - {'mode', 'profile', 'strategies', 'start', 'end', 'capital_per_pair', 'selection_id'}:
         raise ValueError('未知配置字段；费用、规则参数不能临时覆盖')
     codes = m['profiles'].get(request['profile'])
     if not codes or len(codes) != len(set(codes)):
         raise ValueError('样本池不存在或含重复标的')
-    strategies = request['strategies']
-    if not strategies or len(set(strategies)) != len(strategies) or not set(strategies) <= set(RULES):
+    if m['bond'] in codes:raise ValueError('债券基准不能再与自身配对作为股票腿')
+    selection=None
+    if request['mode']=='confirmation':
+        if not store or 'strategies' in request:raise ValueError('新样本确认只能引用程序封存ID，不能传候选列表')
+        selection=protocol.selected(store,request.get('selection_id'))
+        strategies=[selection['candidate']]
+    else:
+        if 'selection_id' in request:raise ValueError('只有确认任务可引用封存')
+        strategies=list(rules) if request.get('strategies')=='all' else request.get('strategies')
+    if not strategies or not isinstance(strategies,list) or len(set(strategies)) != len(strategies) or not set(strategies) <= set(rules):
         raise ValueError('策略必须来自固定注册表且不重复')
-    start, end = date.fromisoformat(request['start']), date.fromisoformat(request['end'])
-    if start >= end or end.isoformat() > m['cutoff']:
+    start, end = protocol.interval(request['start'],request['end'])
+    if start >= end or end.isoformat() > min(m['cutoff'],m.get('closed_through',m['cutoff'])):
         raise ValueError('无效区间或请求超出数据截止日')
     capital = request.get('capital_per_pair', 100000)
     if type(capital) not in (int, float) or not math.isfinite(capital) or capital <= 0:
@@ -83,19 +109,38 @@ def make_plan(root, request):
             raise ValueError('当前执行器不支持个股规则')
         if not asset.get('exposure'):
             raise ValueError('必须明确既有样本使用状态，不默认视为未看过')
+    needs_single=any(s in single.SINGLE_RULES for s in strategies)
+    controls=list(all_controls if needs_single else CONTROLS)
+    if needs_single:single.validate_runtime(Path(root),m)
+    identity=dict(workflow=sha(__file__),protocol=sha(protocol.__file__),single_adapter=sha(single.__file__),
+                  allocation_engine=ENGINE,allocation_protocol=PROTOCOL,bond=m['bond'],python_version=sys.version,
+                  data_kind='synthetic' if m.get('synthetic') else 'market',
+                  dependencies=single.dependency_versions(),
+                  single_runtime={n:h for n,h in m['files'].items() if n.startswith('runtime/single/')})
+    if selection:
+        if selection['codes']!=codes or selection['capital_per_pair']!=capital or selection['execution_identity']!=identity:
+            raise ValueError('确认的标的、资金、规则或执行版本与封存不一致')
+        if start.isoformat()<=selection['source_end']:raise ValueError('确认必须是探索结束之后的独立时间区间')
     windows = [{'id': 'full', 'start': start.isoformat(), 'end': end.isoformat()}]
     windows += [{'id': str(y), 'start': max(start, date(y, 1, 1)).isoformat(),
                  'end': min(end, date(y, 12, 31)).isoformat()} for y in range(start.year, end.year + 1)]
     cells = [dict(strategy=s, code=c, window=w, stress=t)
-             for s in [*strategies, *CONTROLS] for c in codes for w in windows
+             for s in [*strategies, *controls] for c in codes for w in windows
              for t in ([False, True] if w['id'] == 'full' else [True])]
-    plan = dict(version=VERSION, adapter='stock_bond_v1', request=request,
+    training_reads=[]
+    if 'wf_select' in strategies:
+        if start.year<4:raise ValueError('历史选择规则需要三个完整先行年份')
+        training_reads=[dict(kind='nested_training_outcomes',assets=list(codes),
+                             start=f'{y-3:04d}-01-01',end=f'{y-1:04d}-12-31') for y in range(start.year,end.year+1)]
+    plan = dict(version=VERSION, adapter='registered_etf_engines', request=request,strategies=strategies,
                 workflow_sha256=sha(__file__), python_version=sys.version,
+                execution_identity=identity,selection_id=selection['id'] if selection else None,
                 snapshot_sha256=digest(m), engine_sha256=ENGINE, codes=codes,
                 windows=windows, cells=cells, capital_per_pair=capital,
                 observed_exposure={c:m['assets'][c]['exposure'] for c in codes},
-                claim='historical_research_only', supports_confirmation=False,
-                supports_execution=False, benchmark_ids=list(CONTROLS))
+                claim='synthetic_software_test' if m.get('synthetic') else ('new_time_confirmation' if selection else 'historical_research_only'), supports_confirmation=True,
+                supports_execution=False, benchmark_ids=controls,exposure_assets=sorted(set(codes+[m['bond']])),
+                training_outcome_reads=training_reads)
     plan['id'] = digest(plan)
     return plan
 
@@ -117,10 +162,57 @@ def frozen_json(root, manifest, name):
         raise ValueError('执行期间快照文件变化: '+name)
     return json.loads(content)
 
+def quality(root,plan):
+    """Data only. Does not call strategy functions or mark information consumed."""
+    root=Path(root);m=snapshot(root)
+    if digest(m)!=plan['snapshot_sha256']:raise ValueError('数据快照与计划不一致')
+    master=frozen_json(root,m,m['assets'][m['bond']]['file'])['series']['raw']
+    master_dates={r['date'] for r in master};end=plan['request']['end'];rows=[]
+    if master[-1]['date']<end:raise ValueError('确认/研究区间真实日线尚未齐全，不补未来数据')
+    for window in plan['windows']:
+        if sum(window['start']<=d<=window['end'] for d in master_dates)<2:raise ValueError('窗口内主交易日不足两天: '+window['id'])
+    for code in plan['exposure_assets']:
+        document=frozen_json(root,m,m['assets'][code]['file'])
+        if document.get('code')!=code:raise ValueError('原始行情文件代码错配: '+code)
+        bars=document['series']['raw']
+        dates=[b['date'] for b in bars]
+        if not bars or dates!=sorted(set(dates)):raise ValueError('数据为空、乱序或重复: '+code)
+        for d in dates:protocol.interval(d,d)
+        if any(b.get('price_basis')!='day' for b in bars):raise ValueError('只接受显式day未复权价格: '+code)
+        if any(not math.isfinite(b[k]) or b[k]<=0 for b in bars for k in ('open','close','high','low')):
+            raise ValueError('非有限或非正价格: '+code)
+        if any(b['high']<max(b['open'],b['close']) or b['low']>min(b['open'],b['close']) or not math.isfinite(b['volume']) or b['volume']<0 for b in bars):
+            raise ValueError('无效OHLC/成交量: '+code)
+        gaps={d for d in master_dates if dates[0]<=d<=end}-set(dates)
+        unknown=gaps-set(m['assets'][code].get('verified_halts',[]))
+        if unknown:raise ValueError('未核实的缺失日线: '+code+' '+','.join(sorted(unknown)))
+        if any(d not in master_dates for d in dates if master[0]['date']<=d<=end):raise ValueError('主日历不包含标的交易日: '+code)
+        rows.append(dict(code=code,rows=len(bars),first=dates[0],last=dates[-1],known_halts=sorted(gaps)))
+    actions=frozen_json(root,m,m['actions'])
+    for code in plan['exposure_assets']:
+        a=actions[code]
+        for split in a.get('splits',[]):
+            date.fromisoformat(split['date'])
+            if not math.isfinite(split['ratio']) or split['ratio']<=0 or split.get('rounding','floor') not in ('floor','ceil'):raise ValueError('无效份额行动')
+        for div in a.get('dividends',[]):
+            if date.fromisoformat(div['pay'])<date.fromisoformat(div['ex']) or not math.isfinite(div['cash_per_share']) or div['cash_per_share']<0:raise ValueError('无效分红行动')
+    single,_,_=registry()
+    if any(s in tuple(single.SINGLE_RULES)+tuple(single.SINGLE_CONTROLS) for s in plan['strategies']+plan['benchmark_ids']):
+        for code in plan['codes']:
+            bars=frozen_json(root,m,m['assets'][code]['file'])['series']['raw']
+            single.validate_actions(bars,actions[code],code)
+            for window in plan['windows']:
+                count=sum(i>=200 and window['start']<=b['date']<=window['end'] for i,b in enumerate(bars))
+                if 0<count<30:raise ValueError('固定单标的账本至少需要30根可计算日线: '+code+' '+window['id'])
+    return dict(status='passed',plan_id=plan['id'],strategy_evaluations=0,assets=rows)
+
 def compute(root, plan, cell):
     """A cell includes one full ledger; the parent persists/cache-checks it."""
     root = Path(root); m = read(root/'manifest.json')
     if digest(m)!=plan['snapshot_sha256']:raise ValueError('执行期间快照清单变化')
+    single,_,_=registry()
+    if cell['strategy'] in tuple(single.SINGLE_RULES)+tuple(single.SINGLE_CONTROLS):
+        return single.compute(root,plan,cell)
     e = engine(root)
     actions = frozen_json(root,m,m['actions'])
     def load(code):
@@ -183,31 +275,17 @@ def gates(base, stress, folds):
                 majority_calendar_folds_positive=sum(x['net_return']>0 for x in folds)>len(folds)/2,
                 at_least_30_completed_trades=stress['trades_count']>=30)
 
-def run(root, plan, store, workers=2):
+def run(root, plan, store, workers=2, ledger=None):
     root=Path(root).resolve(); store=Path(store).resolve(); store.mkdir(parents=True,exist_ok=True)
-    check=make_plan(root,plan['request'])
+    check=make_plan(root,plan['request'],store)
     if check != plan: raise ValueError('计划、快照或配置变化；请生成新计划，不能覆盖旧任务')
     job=store/'jobs'/plan['id'];job.mkdir(parents=True,exist_ok=True)
-    db=sqlite3.connect(store/'sample_usage.sqlite',timeout=30)
-    db.execute('CREATE TABLE IF NOT EXISTS uses (job TEXT, code TEXT, start TEXT, end TEXT, status TEXT, PRIMARY KEY(job,code))')
-    db.execute('CREATE TABLE IF NOT EXISTS locks (job TEXT PRIMARY KEY)')
-    manifest=read(root/'manifest.json')
-    with db:
-        for code,a in manifest['assets'].items():
-            exposure=a.get('exposure',{})
-            if exposure.get('through'):
-                db.execute('INSERT OR IGNORE INTO uses VALUES (?,?,?,?,?)',
-                           ('historical:'+digest(exposure),code,exposure.get('start','1900-01-01'),exposure['through'],'previously_exposed'))
-    try:
-        with db: db.execute('INSERT INTO locks VALUES (?)',(plan['id'],))
-    except sqlite3.IntegrityError:
-        db.close(); raise ValueError('同一任务已有运行者；中断遗留锁需先核实原进程再解除') from None
+    lock=protocol.JobLock(job/'.run.lock');lock.acquire()
     try:
         write(job/'plan.json',plan)
-        with db:
-            for code in plan['codes']:
-                db.execute('INSERT OR REPLACE INTO uses VALUES (?,?,?,?,?)',
-                           (plan['id'],code,plan['request']['start'],plan['request']['end'],'started'))
+        write(job/'source.json',dict(snapshot_root=str(root),snapshot_sha256=plan['snapshot_sha256']))
+        write(job/'quality.json',quality(root,plan))
+        protocol.reserve(plan,read(root/'manifest.json'),ledger)
         results=[];todo=[];reused=0
         for cell in plan['cells']:
             key=digest(cell); path=job/'cells'/(key+'.json')
@@ -219,6 +297,7 @@ def run(root, plan, store, workers=2):
                 results.append(saved['payload']); reused+=1
             else:todo.append(cell)
         write(job/'status.json',dict(status='running',total=len(plan['cells']),cached=reused,completed=reused))
+        protocol.started(plan,ledger)
         with concurrent.futures.ProcessPoolExecutor(max_workers=max(1,min(int(workers),4))) as pool:
             futures={pool.submit(compute,str(root),plan,cell):cell for cell in todo}
             for f in concurrent.futures.as_completed(futures):
@@ -226,9 +305,9 @@ def run(root, plan, store, workers=2):
                 write(job/'cells'/(key+'.json'),dict(payload=item,sha256=digest(item)))
                 results.append(item)
                 write(job/'status.json',dict(status='running',total=len(plan['cells']),cached=reused,completed=len(results)))
-        if make_plan(root,plan['request'])!=plan:raise ValueError('发布前快照或执行身份变化')
+        if make_plan(root,plan['request'],store)!=plan:raise ValueError('发布前快照或执行身份变化')
         e=engine(root); reports=[]
-        for strategy in [*plan['request']['strategies'],*CONTROLS]:
+        for strategy in [*plan['strategies'],*plan['benchmark_ids']]:
             metrics={}
             for w in plan['windows']:
                 for stress in ([False,True] if w['id']=='full' else [True]):
@@ -237,47 +316,55 @@ def run(root, plan, store, workers=2):
                     metrics[w['id']+'/'+str(stress)] = aggregate(e,runs,plan['capital_per_pair'])
             checks=gates(metrics['full/False'],metrics['full/True'],[metrics[w['id']+'/True'] for w in plan['windows'] if w['id']!='full'])
             reports.append(dict(strategy=strategy,metrics=metrics,checks=checks,
-                                historical_gates_passed=all(checks.values()),is_control=strategy in CONTROLS))
+                                historical_gates_passed=all(checks.values()),is_control=strategy in plan['benchmark_ids']))
         for row in reports:
             stress=row['metrics']['full/True']
             row['net_minus_bond']=stress['net_return']-next(x for x in reports if x['strategy']=='bond_hold')['metrics']['full/True']['net_return']
         report=dict(version=VERSION,plan_id=plan['id'],mode=plan['request']['mode'],
-                    claim=plan['claim'],execution_allowed=False,confirmation_performed=False,
+                    claim=plan['claim'],execution_allowed=False,confirmation_performed=plan['request']['mode']=='confirmation',
                     reports=reports,per_asset=[dict(cell=x['cell'],metrics={k:v for k,v in x['result'].items() if k not in ('equity','trades','order_log','signal_log','open_episodes')}) for x in sorted(results,key=lambda x:digest(x['cell'])) if x['cell']['window']['id']=='full'])
         write(job/'result.json',report)
+        selection=protocol.seal(plan,report,job/'result.json',store)
+        if selection:write(job/'selection.json',selection)
+        confirmation_status=None
+        if plan['request']['mode']=='confirmation':
+            candidate=next(x for x in reports if not x['is_control'])
+            confirmation_status='confirmed_pass' if candidate['historical_gates_passed'] else 'confirmed_fail'
+            protocol.finish(plan,confirmation_status,ledger)
         summary=dict(plan_id=plan['id'],claim=plan['claim'],execution_allowed=False,
                      rows=[dict(strategy=x['strategy'],control=x['is_control'],
                                 net_return=x['metrics']['full/True']['net_return'],
                                 max_drawdown=x['metrics']['full/True']['max_drawdown'],
                                 win_rate=x['metrics']['full/True']['win_rate'],
+                                trades_count=x['metrics']['full/True']['trades_count'],
                                 payoff=x['metrics']['full/True']['payoff'],
                                 longest_single_pair_loss_streak=x['metrics']['full/True']['max_single_instrument_loss_streak'],
                                 historical_gates_passed=x['historical_gates_passed'],
                                 net_minus_bond=x['net_minus_bond']) for x in reports])
         write(job/'summary.json',summary)
-        with db:db.execute('UPDATE uses SET status=? WHERE job=?',('completed',plan['id']))
-        write(job/'status.json',dict(status='completed',total=len(results),cached=reused,computed=len(todo),result_sha256=sha(job/'result.json')))
+        write(job/'status.json',dict(status=confirmation_status or 'completed',total=len(results),cached=reused,computed=len(todo),result_sha256=sha(job/'result.json'),selection_id=selection['id'] if selection else plan['selection_id']))
         return dict(job=str(job),plan_id=plan['id'],cached=reused,computed=len(todo),
-                    summary=str(job/'summary.json'),result=str(job/'result.json'))
+                    summary=str(job/'summary.json'),result=str(job/'result.json'),
+                    selection_id=selection['id'] if selection else plan['selection_id'],confirmation_status=confirmation_status)
     except Exception as exc:
+        protocol.finish(plan,'interrupted',ledger)
         write(job/'status.json',dict(status='failed',error=str(exc),sample_exposure_retained=True))
         raise
     finally:
-        with db:db.execute('DELETE FROM locks WHERE job=?',(plan['id'],))
-        db.close()
+        lock.release()
 
 def main():
     parser=argparse.ArgumentParser(description='固定ETF研究流程；只读离线行情，不下单')
     sub=parser.add_subparsers(dest='command',required=True)
-    p=sub.add_parser('plan');p.add_argument('--snapshot',required=True);p.add_argument('--request',required=True);p.add_argument('--out',required=True)
+    p=sub.add_parser('plan');p.add_argument('--snapshot',required=True);p.add_argument('--request',required=True);p.add_argument('--out',required=True);p.add_argument('--store',default='runs')
     p=sub.add_parser('run');p.add_argument('--snapshot',required=True);p.add_argument('--plan',required=True);p.add_argument('--store',required=True);p.add_argument('--workers',type=int,default=2)
     p=sub.add_parser('submit');p.add_argument('--snapshot',required=True);p.add_argument('--request',required=True);p.add_argument('--store',required=True);p.add_argument('--workers',type=int,default=2)
     args=parser.parse_args()
     if args.command=='plan':
-        plan=make_plan(args.snapshot,read(args.request));write(args.out,plan)
+        plan=make_plan(args.snapshot,read(args.request),args.store);write(args.out,plan)
         print(json.dumps(dict(plan_id=plan['id'],codes=plan['codes'],cells=len(plan['cells']),claim=plan['claim']),ensure_ascii=False))
     else:
-        plan=make_plan(args.snapshot,read(args.request)) if args.command=='submit' else read(args.plan)
+        plan=make_plan(args.snapshot,read(args.request),args.store) if args.command=='submit' else read(args.plan)
         print(json.dumps(run(args.snapshot,plan,args.store,args.workers),ensure_ascii=False))
 
 if __name__=='__main__':main()

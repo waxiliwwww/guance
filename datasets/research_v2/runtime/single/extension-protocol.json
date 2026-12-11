@@ -1,0 +1,19 @@
+{
+  "version": "4.1-frozen",
+  "base_protocol_sha256": "faf76fcadc23345bd09b5c0539309f8428ddebfb855dd0dc178e6e0cd92c80c4",
+  "stage_A_is_now_development": true,
+  "B_unexamined": true,
+  "prior_A_result_sha256": "5f6415c061e8200249397e212adb42898b22845bf4e1e6a290bb42e9f1b25a49",
+  "new_strategies": {
+    "wf_select": "Every new calendar year, use only prior3calendar years to evaluate the16 frozen base rules on this instrument; require>=8 natural trades, positive stress return and stress PF>1; choose highest stress CAGR/absDD, else cash; changed rule exits next open, then new rule starts flat; no changing midyear",
+    "regime_switch": "While flat choose EMA10/40 trend if ADX14>=25 else RSI14 rebound; retain selected exit logic until flat; no intra-trade strategy switching",
+    "boll_reentry": "previous close below its lower20BB and current close back above current lower20BB; exit close>=SMA20 or10bars or entry-3ATR14",
+    "turtle_soup": "current low<previous20low and close>previous20low and close>open; exit close>=SMA20 or10bars or entry-3ATR14",
+    "connors_reversal": "Connors RSI average(priceRSI3,streakRSI2,percentile of dailyreturn against prior100returns)<10; exit Connors>70 or5bars or entry-3ATR14",
+    "trend_vote": "at least2 of close>EMA40,positive60day return,positive120day return; exit fewer than2; decide every5bars",
+    "vol_target_trend": "every5bars if close>SMA200 target min(1,.10/(60day daily-return SD*sqrt252)), else cash; continuous target allocation, long only",
+    "regression_trend": "OLS last20 logcloses slope tstat>2 and close>SMA60; exit tstat<0 or close<EMA20 or30bars"
+  },
+  "same_six_gates": "Positive total holdout net return at both costs, profit factor >1 at stress, >half holdout funds positive at stress, positive stress return in >half eligible calendar folds; >=30 natural trades; pass is historical qualification only, not forecast certification",
+  "ranking": "same stress CAGR/absDD; select exactly one passing A; sealed B once; no runners-up after B"
+}
