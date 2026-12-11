@@ -4,14 +4,17 @@ Wire fields follow Tencent openclaw-weixin 2.4.10 api.ts/types.ts/send.ts.
 No OAuth copy; no account discovery; durable inbox/cursor and send-unknown state.
 """
 import base64,hashlib,json,os,secrets,shutil,socket,sqlite3,subprocess,time,uuid
+import ssl
 from pathlib import Path
 from urllib.request import Request,urlopen
 from urllib.parse import urlparse
+from urllib.error import HTTPError
 import shared_history
 import model_runtime
 from paths import DATA, WORKSPACE
 ROOT=DATA;STATE=ROOT/'text-state';STATE.mkdir(parents=True,exist_ok=True)
 DB=STATE/'messages.sqlite';STATUS=STATE/'status.json'
+POLL_HEALTH={'last_success_at':None,'consecutive_errors':0,'last_error':None}
 def save(path,value):
  tmp=path.with_suffix('.new');tmp.write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding='utf8');tmp.replace(path)
 def connect():
@@ -19,7 +22,22 @@ def connect():
  db.executescript('CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT); CREATE TABLE IF NOT EXISTS inbox(id TEXT PRIMARY KEY,body TEXT,status TEXT,received REAL,reply TEXT,client_id TEXT,error TEXT); CREATE TABLE IF NOT EXISTS conversation(id INTEGER PRIMARY KEY,role TEXT,text TEXT);')
  return db
 def status(**extra):
- value=dict(pid=os.getpid(),running=True,updated=time.time(),channel='weixin',model='gpt-6.1-sol',role='chat_channel',**extra);save(STATUS,value)
+ value=dict(pid=os.getpid(),running=True,updated=time.time(),channel='weixin',model='gpt-6.1-sol',role='chat_channel',poll_health=dict(POLL_HEALTH),**extra);save(STATUS,value)
+
+def transport_failure(error,a):
+ # urllib wraps connect/TLS/DNS failures in URLError.reason. Keep that cause,
+ # without copying headers, account identifiers or request contents into logs.
+ reason=getattr(error,'reason',error)
+ kind='http' if isinstance(error,HTTPError) else 'tls' if isinstance(reason,ssl.SSLError) else 'dns' if isinstance(reason,socket.gaierror) else 'timeout' if isinstance(reason,TimeoutError) else 'tcp' if isinstance(reason,ConnectionError) else 'unknown'
+ description=str(reason)
+ for value in (a.get('token'),a.get('userId')):
+  if value:description=description.replace(value,'[redacted]')
+ detail=dict(at=time.time(),error_type=type(error).__name__,reason_type=type(reason).__name__,category=kind,reason=description[:500],errno=getattr(reason,'errno',None),winerror=getattr(reason,'winerror',None))
+ if isinstance(error,HTTPError):detail['http_status']=error.code
+ POLL_HEALTH['consecutive_errors']+=1;POLL_HEALTH['last_error']=detail
+ with (STATE/'transport.log').open('a',encoding='utf8') as log:log.write(json.dumps(detail,ensure_ascii=False)+'\n')
+ status(phase='channel_error',error_type=detail['error_type'],error_reason=detail['reason'],error_category=kind)
+ return detail
 def account():
  files=list((ROOT/'state/openclaw-weixin/accounts').glob('*.json'))
  if len(files)!=1:raise ValueError('Exactly one bound account required')
@@ -88,8 +106,10 @@ def run():
    row=db.execute("SELECT value FROM meta WHERE key='cursor'").fetchone()
    try:
     status(phase='listening');r=request(a,'getupdates',dict(get_updates_buf=row['value'] if row else ''));ingest(db,r,a['userId'])
+    POLL_HEALTH['last_success_at']=time.time();POLL_HEALTH['consecutive_errors']=0
+    status(phase='listening')
    except (TimeoutError,socket.timeout):continue
-   except Exception as e:status(phase='channel_error',error_type=type(e).__name__);time.sleep(5)
+   except Exception as e:transport_failure(e,a);time.sleep(5)
  except KeyboardInterrupt:pass
  finally:
   save(STATUS,dict(running=False,pid=os.getpid(),updated=time.time()));db.close();lock.close()

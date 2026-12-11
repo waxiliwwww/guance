@@ -1,9 +1,23 @@
 import importlib.util,unittest,tempfile,json,sys
+import ssl,socket
+from urllib.error import URLError
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
 spec=importlib.util.spec_from_file_location('bridge',Path(__file__).resolve().parents[1]/'assistant/text_bridge.py');b=importlib.util.module_from_spec(spec);spec.loader.exec_module(b)
 class BridgeTests(unittest.TestCase):
+ def test_wrapped_transport_cause_is_recorded_and_redacted(self):
+  with tempfile.TemporaryDirectory() as t,patch.object(b,'STATE',Path(t)),patch.object(b,'STATUS',Path(t)/'status.json'),patch.object(b,'POLL_HEALTH',{'last_success_at':123,'consecutive_errors':0,'last_error':None}):
+   detail=b.transport_failure(URLError(ssl.SSLError('TLS reset secret-token owner-id')),{'token':'secret-token','userId':'owner-id'})
+   saved=json.loads((Path(t)/'status.json').read_text(encoding='utf8'))
+   self.assertEqual(detail['category'],'tls');self.assertEqual(saved['poll_health']['consecutive_errors'],1)
+   self.assertEqual(saved['poll_health']['last_success_at'],123)
+   self.assertIn('TLS reset',saved['error_reason']);self.assertNotIn('secret-token',(Path(t)/'transport.log').read_text())
+   self.assertNotIn('owner-id',(Path(t)/'transport.log').read_text())
+ def test_wrapped_connect_timeout_remains_transport_error(self):
+  with tempfile.TemporaryDirectory() as t,patch.object(b,'STATE',Path(t)),patch.object(b,'STATUS',Path(t)/'status.json'),patch.object(b,'POLL_HEALTH',{'last_success_at':None,'consecutive_errors':0,'last_error':None}):
+   detail=b.transport_failure(URLError(TimeoutError('TLS handshake timed out')),{'token':'secret','userId':'owner'})
+   self.assertEqual(detail['category'],'timeout');self.assertEqual(json.loads((Path(t)/'status.json').read_text())['phase'],'channel_error')
  def test_cursor_inbox_dedup_and_owner_filter(self):
   with tempfile.TemporaryDirectory() as t,patch.object(b,'DB',Path(t)/'db'):
    db=b.connect();m=dict(message_id='1',from_user_id='owner',message_type=1,item_list=[dict(type=1,text_item=dict(text='你好'))],context_token='test-context')
