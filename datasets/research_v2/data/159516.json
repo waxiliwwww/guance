@@ -1,0 +1,8189 @@
+{
+  "code": "159516",
+  "name": "半导体设备",
+  "source": "Eastmoney",
+  "series": {
+    "raw": [
+      {
+        "date": "2023-07-27",
+        "open": 0.997,
+        "close": 0.982,
+        "high": 0.999,
+        "low": 0.98,
+        "volume": 3363979.0,
+        "amount": 334017930.151,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-07-28",
+        "open": 0.982,
+        "close": 0.988,
+        "high": 0.995,
+        "low": 0.98,
+        "volume": 924394.0,
+        "amount": 91288694.236,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-07-31",
+        "open": 0.987,
+        "close": 0.999,
+        "high": 1.004,
+        "low": 0.986,
+        "volume": 2169988.0,
+        "amount": 216643511.586,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-01",
+        "open": 0.999,
+        "close": 0.998,
+        "high": 1.004,
+        "low": 0.993,
+        "volume": 689488.0,
+        "amount": 68868153.557,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-02",
+        "open": 0.998,
+        "close": 1.003,
+        "high": 1.011,
+        "low": 0.996,
+        "volume": 2370511.0,
+        "amount": 238447027.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-03",
+        "open": 0.997,
+        "close": 1.005,
+        "high": 1.01,
+        "low": 0.996,
+        "volume": 568125.0,
+        "amount": 57083838.905,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-04",
+        "open": 1.005,
+        "close": 0.999,
+        "high": 1.009,
+        "low": 0.991,
+        "volume": 506768.0,
+        "amount": 50578550.931,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-07",
+        "open": 0.996,
+        "close": 0.997,
+        "high": 1.001,
+        "low": 0.996,
+        "volume": 351849.0,
+        "amount": 35117840.947,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-08",
+        "open": 0.996,
+        "close": 0.992,
+        "high": 1.0,
+        "low": 0.991,
+        "volume": 426170.0,
+        "amount": 42363777.21,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-09",
+        "open": 0.99,
+        "close": 0.984,
+        "high": 0.991,
+        "low": 0.983,
+        "volume": 369437.0,
+        "amount": 36425490.489,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-10",
+        "open": 0.985,
+        "close": 0.991,
+        "high": 0.998,
+        "low": 0.984,
+        "volume": 366434.0,
+        "amount": 36348202.15,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-11",
+        "open": 0.991,
+        "close": 0.972,
+        "high": 0.993,
+        "low": 0.971,
+        "volume": 509868.0,
+        "amount": 49882728.37,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-14",
+        "open": 0.964,
+        "close": 0.965,
+        "high": 0.966,
+        "low": 0.953,
+        "volume": 343982.0,
+        "amount": 33010890.194,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-15",
+        "open": 0.965,
+        "close": 0.947,
+        "high": 0.968,
+        "low": 0.936,
+        "volume": 843631.0,
+        "amount": 79838863.67,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-16",
+        "open": 0.946,
+        "close": 0.931,
+        "high": 0.95,
+        "low": 0.93,
+        "volume": 644171.0,
+        "amount": 60363582.749,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-17",
+        "open": 0.935,
+        "close": 0.939,
+        "high": 0.94,
+        "low": 0.923,
+        "volume": 862187.0,
+        "amount": 80471950.163,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-18",
+        "open": 0.936,
+        "close": 0.927,
+        "high": 0.945,
+        "low": 0.926,
+        "volume": 883468.0,
+        "amount": 82743995.372,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-21",
+        "open": 0.922,
+        "close": 0.918,
+        "high": 0.932,
+        "low": 0.917,
+        "volume": 480867.0,
+        "amount": 44449531.429,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-22",
+        "open": 0.917,
+        "close": 0.925,
+        "high": 0.925,
+        "low": 0.898,
+        "volume": 560096.0,
+        "amount": 51021702.274,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-23",
+        "open": 0.92,
+        "close": 0.897,
+        "high": 0.922,
+        "low": 0.895,
+        "volume": 406089.0,
+        "amount": 36747148.702,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-24",
+        "open": 0.9,
+        "close": 0.909,
+        "high": 0.922,
+        "low": 0.895,
+        "volume": 450888.0,
+        "amount": 40996507.874,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-25",
+        "open": 0.905,
+        "close": 0.892,
+        "high": 0.905,
+        "low": 0.887,
+        "volume": 471923.0,
+        "amount": 42232852.579,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-28",
+        "open": 0.935,
+        "close": 0.891,
+        "high": 0.942,
+        "low": 0.887,
+        "volume": 558050.0,
+        "amount": 50811157.89,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-29",
+        "open": 0.892,
+        "close": 0.931,
+        "high": 0.933,
+        "low": 0.889,
+        "volume": 774920.0,
+        "amount": 71050155.597,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-30",
+        "open": 0.95,
+        "close": 0.958,
+        "high": 0.971,
+        "low": 0.942,
+        "volume": 694307.0,
+        "amount": 66431415.035,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-08-31",
+        "open": 0.958,
+        "close": 0.978,
+        "high": 0.981,
+        "low": 0.95,
+        "volume": 988074.0,
+        "amount": 96080004.064,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-01",
+        "open": 0.98,
+        "close": 0.973,
+        "high": 0.995,
+        "low": 0.967,
+        "volume": 850381.0,
+        "amount": 83226096.826,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-04",
+        "open": 0.974,
+        "close": 0.98,
+        "high": 0.987,
+        "low": 0.96,
+        "volume": 826149.0,
+        "amount": 79918844.674,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-05",
+        "open": 0.98,
+        "close": 0.978,
+        "high": 0.991,
+        "low": 0.974,
+        "volume": 826951.0,
+        "amount": 81247943.875,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-06",
+        "open": 0.979,
+        "close": 1.012,
+        "high": 1.014,
+        "low": 0.972,
+        "volume": 1914957.0,
+        "amount": 191501011.43,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-07",
+        "open": 1.004,
+        "close": 0.967,
+        "high": 1.004,
+        "low": 0.967,
+        "volume": 1477845.0,
+        "amount": 145306193.164,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-08",
+        "open": 0.963,
+        "close": 0.977,
+        "high": 0.988,
+        "low": 0.961,
+        "volume": 1227290.0,
+        "amount": 120048915.875,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-11",
+        "open": 0.973,
+        "close": 0.977,
+        "high": 0.988,
+        "low": 0.966,
+        "volume": 786448.0,
+        "amount": 76765683.244,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-12",
+        "open": 0.973,
+        "close": 0.968,
+        "high": 0.975,
+        "low": 0.965,
+        "volume": 597561.0,
+        "amount": 57926764.579,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-13",
+        "open": 0.962,
+        "close": 0.96,
+        "high": 0.975,
+        "low": 0.95,
+        "volume": 633879.0,
+        "amount": 60823531.859,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-14",
+        "open": 0.953,
+        "close": 0.942,
+        "high": 0.959,
+        "low": 0.939,
+        "volume": 704433.0,
+        "amount": 66537987.72,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-15",
+        "open": 0.945,
+        "close": 0.946,
+        "high": 0.961,
+        "low": 0.933,
+        "volume": 753585.0,
+        "amount": 71265442.069,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-18",
+        "open": 0.938,
+        "close": 0.932,
+        "high": 0.944,
+        "low": 0.929,
+        "volume": 633971.0,
+        "amount": 59265717.647,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-19",
+        "open": 0.935,
+        "close": 0.92,
+        "high": 0.935,
+        "low": 0.91,
+        "volume": 636463.0,
+        "amount": 58553067.663,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-20",
+        "open": 0.913,
+        "close": 0.906,
+        "high": 0.922,
+        "low": 0.906,
+        "volume": 533514.0,
+        "amount": 48650570.076,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-21",
+        "open": 0.9,
+        "close": 0.9,
+        "high": 0.91,
+        "low": 0.899,
+        "volume": 686029.0,
+        "amount": 61939432.904,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-22",
+        "open": 0.899,
+        "close": 0.919,
+        "high": 0.92,
+        "low": 0.897,
+        "volume": 815195.0,
+        "amount": 74189793.825,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-25",
+        "open": 0.919,
+        "close": 0.92,
+        "high": 0.923,
+        "low": 0.909,
+        "volume": 585509.0,
+        "amount": 53659125.795,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-26",
+        "open": 0.916,
+        "close": 0.912,
+        "high": 0.918,
+        "low": 0.908,
+        "volume": 493863.0,
+        "amount": 45103375.727,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-27",
+        "open": 0.91,
+        "close": 0.912,
+        "high": 0.926,
+        "low": 0.909,
+        "volume": 517228.0,
+        "amount": 47316845.147,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-09-28",
+        "open": 0.915,
+        "close": 0.94,
+        "high": 0.948,
+        "low": 0.908,
+        "volume": 988474.0,
+        "amount": 91811862.007,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-09",
+        "open": 0.935,
+        "close": 0.94,
+        "high": 0.944,
+        "low": 0.927,
+        "volume": 647321.0,
+        "amount": 60606009.392,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-10",
+        "open": 0.941,
+        "close": 0.936,
+        "high": 0.949,
+        "low": 0.936,
+        "volume": 762379.0,
+        "amount": 71822361.529,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-11",
+        "open": 0.936,
+        "close": 0.942,
+        "high": 0.945,
+        "low": 0.931,
+        "volume": 705723.0,
+        "amount": 66224723.355,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-12",
+        "open": 0.943,
+        "close": 0.964,
+        "high": 0.966,
+        "low": 0.939,
+        "volume": 966736.0,
+        "amount": 92052022.013,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-13",
+        "open": 0.954,
+        "close": 0.961,
+        "high": 0.962,
+        "low": 0.95,
+        "volume": 702531.0,
+        "amount": 67190580.025,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-16",
+        "open": 0.956,
+        "close": 0.932,
+        "high": 0.959,
+        "low": 0.929,
+        "volume": 721841.0,
+        "amount": 67598604.168,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-17",
+        "open": 0.932,
+        "close": 0.946,
+        "high": 0.949,
+        "low": 0.926,
+        "volume": 723781.0,
+        "amount": 67941748.148,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-18",
+        "open": 0.943,
+        "close": 0.932,
+        "high": 0.956,
+        "low": 0.93,
+        "volume": 595459.0,
+        "amount": 56122782.53,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-19",
+        "open": 0.927,
+        "close": 0.931,
+        "high": 0.948,
+        "low": 0.921,
+        "volume": 764599.0,
+        "amount": 71737439.433,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-20",
+        "open": 0.923,
+        "close": 0.914,
+        "high": 0.932,
+        "low": 0.913,
+        "volume": 551302.0,
+        "amount": 50831864.222,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-23",
+        "open": 0.912,
+        "close": 0.897,
+        "high": 0.913,
+        "low": 0.893,
+        "volume": 591068.0,
+        "amount": 53278953.813,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-24",
+        "open": 0.904,
+        "close": 0.931,
+        "high": 0.942,
+        "low": 0.896,
+        "volume": 1535310.0,
+        "amount": 141764020.987,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-25",
+        "open": 0.937,
+        "close": 0.926,
+        "high": 0.94,
+        "low": 0.92,
+        "volume": 859082.0,
+        "amount": 79643543.281,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-26",
+        "open": 0.914,
+        "close": 0.928,
+        "high": 0.928,
+        "low": 0.91,
+        "volume": 891528.0,
+        "amount": 81718637.154,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-27",
+        "open": 0.919,
+        "close": 0.945,
+        "high": 0.95,
+        "low": 0.914,
+        "volume": 1012939.0,
+        "amount": 94477611.348,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-30",
+        "open": 0.938,
+        "close": 0.963,
+        "high": 0.969,
+        "low": 0.936,
+        "volume": 1122739.0,
+        "amount": 107132616.733,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-10-31",
+        "open": 0.964,
+        "close": 0.963,
+        "high": 0.98,
+        "low": 0.952,
+        "volume": 960921.0,
+        "amount": 92663717.98,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-01",
+        "open": 0.958,
+        "close": 0.957,
+        "high": 0.966,
+        "low": 0.954,
+        "volume": 571184.0,
+        "amount": 54784487.191,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-02",
+        "open": 0.961,
+        "close": 0.938,
+        "high": 0.964,
+        "low": 0.936,
+        "volume": 847799.0,
+        "amount": 80227524.227,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-03",
+        "open": 0.939,
+        "close": 0.961,
+        "high": 0.965,
+        "low": 0.939,
+        "volume": 880934.0,
+        "amount": 84037530.982,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-06",
+        "open": 0.967,
+        "close": 0.978,
+        "high": 0.982,
+        "low": 0.96,
+        "volume": 843774.0,
+        "amount": 82013802.23,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-07",
+        "open": 0.971,
+        "close": 0.981,
+        "high": 0.985,
+        "low": 0.969,
+        "volume": 695767.0,
+        "amount": 68059862.201,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-08",
+        "open": 0.974,
+        "close": 0.995,
+        "high": 1.007,
+        "low": 0.974,
+        "volume": 1043174.0,
+        "amount": 103499434.949,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-09",
+        "open": 0.997,
+        "close": 0.989,
+        "high": 1.004,
+        "low": 0.985,
+        "volume": 800336.0,
+        "amount": 79452604.096,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-10",
+        "open": 0.986,
+        "close": 0.986,
+        "high": 1.0,
+        "low": 0.981,
+        "volume": 838416.0,
+        "amount": 83105658.193,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-13",
+        "open": 0.99,
+        "close": 0.992,
+        "high": 0.996,
+        "low": 0.984,
+        "volume": 688305.0,
+        "amount": 68130842.623,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-14",
+        "open": 0.992,
+        "close": 0.999,
+        "high": 1.002,
+        "low": 0.988,
+        "volume": 685964.0,
+        "amount": 68389876.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-15",
+        "open": 1.007,
+        "close": 0.99,
+        "high": 1.01,
+        "low": 0.987,
+        "volume": 837642.0,
+        "amount": 83436130.717,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-16",
+        "open": 0.98,
+        "close": 0.972,
+        "high": 0.985,
+        "low": 0.97,
+        "volume": 796974.0,
+        "amount": 77697667.971,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-17",
+        "open": 0.966,
+        "close": 0.981,
+        "high": 0.983,
+        "low": 0.965,
+        "volume": 637456.0,
+        "amount": 62332282.296,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-20",
+        "open": 0.984,
+        "close": 0.986,
+        "high": 0.992,
+        "low": 0.975,
+        "volume": 631221.0,
+        "amount": 62118227.424,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-21",
+        "open": 0.987,
+        "close": 0.969,
+        "high": 0.987,
+        "low": 0.966,
+        "volume": 763812.0,
+        "amount": 74452990.734,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-22",
+        "open": 0.966,
+        "close": 0.951,
+        "high": 0.969,
+        "low": 0.95,
+        "volume": 692651.0,
+        "amount": 66367259.118,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-23",
+        "open": 0.952,
+        "close": 0.962,
+        "high": 0.962,
+        "low": 0.946,
+        "volume": 726183.0,
+        "amount": 69447643.418,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-24",
+        "open": 0.958,
+        "close": 0.945,
+        "high": 0.959,
+        "low": 0.942,
+        "volume": 676433.0,
+        "amount": 64145293.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-27",
+        "open": 0.935,
+        "close": 0.961,
+        "high": 0.961,
+        "low": 0.935,
+        "volume": 851029.0,
+        "amount": 81183462.875,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-28",
+        "open": 0.961,
+        "close": 0.962,
+        "high": 0.968,
+        "low": 0.954,
+        "volume": 643220.0,
+        "amount": 61709845.766,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-29",
+        "open": 0.962,
+        "close": 0.959,
+        "high": 0.974,
+        "low": 0.958,
+        "volume": 653510.0,
+        "amount": 63222758.692,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-11-30",
+        "open": 0.955,
+        "close": 0.954,
+        "high": 0.959,
+        "low": 0.946,
+        "volume": 644559.0,
+        "amount": 61336472.553,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-01",
+        "open": 0.954,
+        "close": 0.955,
+        "high": 0.956,
+        "low": 0.943,
+        "volume": 544518.0,
+        "amount": 51705041.994,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-04",
+        "open": 0.955,
+        "close": 0.945,
+        "high": 0.957,
+        "low": 0.944,
+        "volume": 544356.0,
+        "amount": 51673399.736,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-05",
+        "open": 0.94,
+        "close": 0.926,
+        "high": 0.942,
+        "low": 0.923,
+        "volume": 573548.0,
+        "amount": 53475040.329,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-06",
+        "open": 0.923,
+        "close": 0.925,
+        "high": 0.93,
+        "low": 0.921,
+        "volume": 607116.0,
+        "amount": 56226909.475,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-07",
+        "open": 0.925,
+        "close": 0.911,
+        "high": 0.925,
+        "low": 0.904,
+        "volume": 772890.0,
+        "amount": 70502881.906,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-08",
+        "open": 0.913,
+        "close": 0.916,
+        "high": 0.919,
+        "low": 0.907,
+        "volume": 588554.0,
+        "amount": 53689484.665,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-11",
+        "open": 0.913,
+        "close": 0.931,
+        "high": 0.931,
+        "low": 0.903,
+        "volume": 647652.0,
+        "amount": 59450942.6,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-12",
+        "open": 0.931,
+        "close": 0.925,
+        "high": 0.932,
+        "low": 0.92,
+        "volume": 592649.0,
+        "amount": 54781078.45,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-13",
+        "open": 0.924,
+        "close": 0.913,
+        "high": 0.928,
+        "low": 0.912,
+        "volume": 562895.0,
+        "amount": 51745303.241,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-14",
+        "open": 0.922,
+        "close": 0.906,
+        "high": 0.922,
+        "low": 0.903,
+        "volume": 633772.0,
+        "amount": 57600581.785,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-15",
+        "open": 0.906,
+        "close": 0.898,
+        "high": 0.91,
+        "low": 0.897,
+        "volume": 622324.0,
+        "amount": 56185309.278,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-18",
+        "open": 0.894,
+        "close": 0.882,
+        "high": 0.896,
+        "low": 0.88,
+        "volume": 611461.0,
+        "amount": 54294732.866,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-19",
+        "open": 0.883,
+        "close": 0.896,
+        "high": 0.905,
+        "low": 0.882,
+        "volume": 661967.0,
+        "amount": 59113707.898,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-20",
+        "open": 0.896,
+        "close": 0.888,
+        "high": 0.899,
+        "low": 0.888,
+        "volume": 587338.0,
+        "amount": 52423919.8,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-21",
+        "open": 0.885,
+        "close": 0.9,
+        "high": 0.902,
+        "low": 0.881,
+        "volume": 630441.0,
+        "amount": 56248920.852,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-22",
+        "open": 0.899,
+        "close": 0.896,
+        "high": 0.899,
+        "low": 0.884,
+        "volume": 688550.0,
+        "amount": 61236985.339,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-25",
+        "open": 0.891,
+        "close": 0.883,
+        "high": 0.894,
+        "low": 0.875,
+        "volume": 588597.0,
+        "amount": 51947092.7,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-26",
+        "open": 0.881,
+        "close": 0.864,
+        "high": 0.881,
+        "low": 0.861,
+        "volume": 748202.0,
+        "amount": 64763331.893,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-27",
+        "open": 0.863,
+        "close": 0.889,
+        "high": 0.891,
+        "low": 0.863,
+        "volume": 1197316.0,
+        "amount": 105634123.484,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-28",
+        "open": 0.887,
+        "close": 0.909,
+        "high": 0.913,
+        "low": 0.882,
+        "volume": 1045031.0,
+        "amount": 93998132.612,
+        "price_basis": "day"
+      },
+      {
+        "date": "2023-12-29",
+        "open": 0.906,
+        "close": 0.909,
+        "high": 0.915,
+        "low": 0.904,
+        "volume": 687107.0,
+        "amount": 62358118.33,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-02",
+        "open": 0.905,
+        "close": 0.887,
+        "high": 0.907,
+        "low": 0.886,
+        "volume": 612518.0,
+        "amount": 54705854.464,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-03",
+        "open": 0.884,
+        "close": 0.884,
+        "high": 0.895,
+        "low": 0.877,
+        "volume": 548702.0,
+        "amount": 48488878.375,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-04",
+        "open": 0.879,
+        "close": 0.871,
+        "high": 0.882,
+        "low": 0.866,
+        "volume": 625466.0,
+        "amount": 54555951.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-05",
+        "open": 0.871,
+        "close": 0.856,
+        "high": 0.877,
+        "low": 0.851,
+        "volume": 633868.0,
+        "amount": 54750361.964,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-08",
+        "open": 0.857,
+        "close": 0.828,
+        "high": 0.857,
+        "low": 0.828,
+        "volume": 656302.0,
+        "amount": 54863307.931,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-09",
+        "open": 0.834,
+        "close": 0.827,
+        "high": 0.839,
+        "low": 0.82,
+        "volume": 669215.0,
+        "amount": 55531054.7,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-10",
+        "open": 0.827,
+        "close": 0.825,
+        "high": 0.838,
+        "low": 0.814,
+        "volume": 720763.0,
+        "amount": 59587713.735,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-11",
+        "open": 0.823,
+        "close": 0.837,
+        "high": 0.84,
+        "low": 0.821,
+        "volume": 648792.0,
+        "amount": 54105188.398,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-12",
+        "open": 0.833,
+        "close": 0.83,
+        "high": 0.842,
+        "low": 0.829,
+        "volume": 632092.0,
+        "amount": 52813091.715,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-15",
+        "open": 0.826,
+        "close": 0.827,
+        "high": 0.842,
+        "low": 0.82,
+        "volume": 567774.0,
+        "amount": 47144884.801,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-16",
+        "open": 0.83,
+        "close": 0.84,
+        "high": 0.843,
+        "low": 0.825,
+        "volume": 887169.0,
+        "amount": 73963066.338,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-17",
+        "open": 0.83,
+        "close": 0.815,
+        "high": 0.838,
+        "low": 0.813,
+        "volume": 648361.0,
+        "amount": 53492738.775,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-18",
+        "open": 0.809,
+        "close": 0.831,
+        "high": 0.831,
+        "low": 0.8,
+        "volume": 847689.0,
+        "amount": 68781025.741,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-19",
+        "open": 0.831,
+        "close": 0.824,
+        "high": 0.839,
+        "low": 0.823,
+        "volume": 914803.0,
+        "amount": 75972088.226,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-22",
+        "open": 0.821,
+        "close": 0.79,
+        "high": 0.824,
+        "low": 0.783,
+        "volume": 766533.0,
+        "amount": 61763761.396,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-23",
+        "open": 0.788,
+        "close": 0.796,
+        "high": 0.801,
+        "low": 0.779,
+        "volume": 771728.0,
+        "amount": 61184098.531,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-24",
+        "open": 0.8,
+        "close": 0.788,
+        "high": 0.804,
+        "low": 0.761,
+        "volume": 1254905.0,
+        "amount": 97644327.81,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-25",
+        "open": 0.781,
+        "close": 0.807,
+        "high": 0.808,
+        "low": 0.778,
+        "volume": 1146208.0,
+        "amount": 91101232.855,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-26",
+        "open": 0.801,
+        "close": 0.782,
+        "high": 0.801,
+        "low": 0.779,
+        "volume": 828405.0,
+        "amount": 65340264.681,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-29",
+        "open": 0.782,
+        "close": 0.752,
+        "high": 0.789,
+        "low": 0.75,
+        "volume": 1105084.0,
+        "amount": 84202776.379,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-30",
+        "open": 0.743,
+        "close": 0.72,
+        "high": 0.751,
+        "low": 0.718,
+        "volume": 870615.0,
+        "amount": 63976626.381,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-01-31",
+        "open": 0.718,
+        "close": 0.702,
+        "high": 0.724,
+        "low": 0.701,
+        "volume": 1190234.0,
+        "amount": 84680253.106,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-01",
+        "open": 0.701,
+        "close": 0.712,
+        "high": 0.726,
+        "low": 0.694,
+        "volume": 925025.0,
+        "amount": 65917219.286,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-02",
+        "open": 0.71,
+        "close": 0.681,
+        "high": 0.714,
+        "low": 0.662,
+        "volume": 1075141.0,
+        "amount": 74461876.288,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-05",
+        "open": 0.678,
+        "close": 0.668,
+        "high": 0.688,
+        "low": 0.635,
+        "volume": 950607.0,
+        "amount": 62947088.095,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-06",
+        "open": 0.661,
+        "close": 0.713,
+        "high": 0.713,
+        "low": 0.657,
+        "volume": 867433.0,
+        "amount": 59357761.953,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-07",
+        "open": 0.712,
+        "close": 0.738,
+        "high": 0.742,
+        "low": 0.709,
+        "volume": 1877849.0,
+        "amount": 137746754.067,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-08",
+        "open": 0.744,
+        "close": 0.758,
+        "high": 0.776,
+        "low": 0.744,
+        "volume": 978689.0,
+        "amount": 74608269.999,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-19",
+        "open": 0.78,
+        "close": 0.766,
+        "high": 0.785,
+        "low": 0.754,
+        "volume": 1049592.0,
+        "amount": 80006549.409,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-20",
+        "open": 0.766,
+        "close": 0.76,
+        "high": 0.766,
+        "low": 0.749,
+        "volume": 1398783.0,
+        "amount": 105453533.123,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-21",
+        "open": 0.756,
+        "close": 0.768,
+        "high": 0.785,
+        "low": 0.749,
+        "volume": 1550416.0,
+        "amount": 118579787.748,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-22",
+        "open": 0.77,
+        "close": 0.78,
+        "high": 0.78,
+        "low": 0.766,
+        "volume": 653412.0,
+        "amount": 50666371.154,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-23",
+        "open": 0.785,
+        "close": 0.787,
+        "high": 0.788,
+        "low": 0.772,
+        "volume": 703673.0,
+        "amount": 55003270.142,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-26",
+        "open": 0.788,
+        "close": 0.79,
+        "high": 0.801,
+        "low": 0.782,
+        "volume": 600394.0,
+        "amount": 47521859.857,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-27",
+        "open": 0.788,
+        "close": 0.822,
+        "high": 0.823,
+        "low": 0.783,
+        "volume": 799273.0,
+        "amount": 64130602.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-28",
+        "open": 0.823,
+        "close": 0.784,
+        "high": 0.834,
+        "low": 0.783,
+        "volume": 1446395.0,
+        "amount": 117279341.475,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-02-29",
+        "open": 0.78,
+        "close": 0.847,
+        "high": 0.847,
+        "low": 0.78,
+        "volume": 1953867.0,
+        "amount": 162077581.801,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-01",
+        "open": 0.849,
+        "close": 0.857,
+        "high": 0.859,
+        "low": 0.841,
+        "volume": 2010488.0,
+        "amount": 171320888.707,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-04",
+        "open": 0.852,
+        "close": 0.861,
+        "high": 0.863,
+        "low": 0.842,
+        "volume": 1447275.0,
+        "amount": 123799692.612,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-05",
+        "open": 0.852,
+        "close": 0.85,
+        "high": 0.86,
+        "low": 0.841,
+        "volume": 1058033.0,
+        "amount": 89878446.722,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-06",
+        "open": 0.842,
+        "close": 0.844,
+        "high": 0.855,
+        "low": 0.832,
+        "volume": 885748.0,
+        "amount": 74690236.494,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-07",
+        "open": 0.849,
+        "close": 0.836,
+        "high": 0.864,
+        "low": 0.835,
+        "volume": 977267.0,
+        "amount": 82890558.827,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-08",
+        "open": 0.836,
+        "close": 0.856,
+        "high": 0.858,
+        "low": 0.836,
+        "volume": 903098.0,
+        "amount": 76636207.893,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-11",
+        "open": 0.844,
+        "close": 0.863,
+        "high": 0.864,
+        "low": 0.844,
+        "volume": 890901.0,
+        "amount": 76131407.175,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-12",
+        "open": 0.864,
+        "close": 0.87,
+        "high": 0.885,
+        "low": 0.861,
+        "volume": 894957.0,
+        "amount": 77936278.647,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-13",
+        "open": 0.877,
+        "close": 0.861,
+        "high": 0.878,
+        "low": 0.861,
+        "volume": 712107.0,
+        "amount": 61864304.167,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-14",
+        "open": 0.861,
+        "close": 0.851,
+        "high": 0.863,
+        "low": 0.843,
+        "volume": 841173.0,
+        "amount": 71947242.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-15",
+        "open": 0.844,
+        "close": 0.853,
+        "high": 0.853,
+        "low": 0.838,
+        "volume": 591501.0,
+        "amount": 49995896.849,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-18",
+        "open": 0.854,
+        "close": 0.871,
+        "high": 0.871,
+        "low": 0.85,
+        "volume": 795808.0,
+        "amount": 68417840.587,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-19",
+        "open": 0.871,
+        "close": 0.864,
+        "high": 0.874,
+        "low": 0.862,
+        "volume": 628942.0,
+        "amount": 54649243.28,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-20",
+        "open": 0.86,
+        "close": 0.87,
+        "high": 0.872,
+        "low": 0.858,
+        "volume": 603440.0,
+        "amount": 52274426.733,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-21",
+        "open": 0.88,
+        "close": 0.875,
+        "high": 0.891,
+        "low": 0.869,
+        "volume": 1010228.0,
+        "amount": 89075068.802,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-22",
+        "open": 0.878,
+        "close": 0.883,
+        "high": 0.894,
+        "low": 0.874,
+        "volume": 1185080.0,
+        "amount": 104943640.78,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-25",
+        "open": 0.881,
+        "close": 0.866,
+        "high": 0.895,
+        "low": 0.864,
+        "volume": 1230055.0,
+        "amount": 108131102.878,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-26",
+        "open": 0.864,
+        "close": 0.854,
+        "high": 0.88,
+        "low": 0.849,
+        "volume": 977957.0,
+        "amount": 84341399.797,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-27",
+        "open": 0.853,
+        "close": 0.827,
+        "high": 0.856,
+        "low": 0.825,
+        "volume": 815232.0,
+        "amount": 68376636.657,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-28",
+        "open": 0.827,
+        "close": 0.833,
+        "high": 0.845,
+        "low": 0.824,
+        "volume": 895458.0,
+        "amount": 74656618.041,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-03-29",
+        "open": 0.827,
+        "close": 0.837,
+        "high": 0.838,
+        "low": 0.817,
+        "volume": 689644.0,
+        "amount": 57190617.574,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-01",
+        "open": 0.845,
+        "close": 0.851,
+        "high": 0.855,
+        "low": 0.842,
+        "volume": 1364281.0,
+        "amount": 115899150.54,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-02",
+        "open": 0.853,
+        "close": 0.835,
+        "high": 0.853,
+        "low": 0.832,
+        "volume": 726718.0,
+        "amount": 60953882.2,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-03",
+        "open": 0.84,
+        "close": 0.837,
+        "high": 0.845,
+        "low": 0.824,
+        "volume": 1035038.0,
+        "amount": 86346939.111,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-08",
+        "open": 0.835,
+        "close": 0.82,
+        "high": 0.842,
+        "low": 0.82,
+        "volume": 762624.0,
+        "amount": 63247429.407,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-09",
+        "open": 0.82,
+        "close": 0.828,
+        "high": 0.829,
+        "low": 0.814,
+        "volume": 536691.0,
+        "amount": 44118627.106,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-10",
+        "open": 0.826,
+        "close": 0.805,
+        "high": 0.827,
+        "low": 0.801,
+        "volume": 600975.0,
+        "amount": 48579421.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-11",
+        "open": 0.8,
+        "close": 0.797,
+        "high": 0.811,
+        "low": 0.796,
+        "volume": 718356.0,
+        "amount": 57721501.017,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-12",
+        "open": 0.801,
+        "close": 0.788,
+        "high": 0.803,
+        "low": 0.786,
+        "volume": 724885.0,
+        "amount": 57514348.45,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-15",
+        "open": 0.793,
+        "close": 0.812,
+        "high": 0.821,
+        "low": 0.793,
+        "volume": 930920.0,
+        "amount": 75305651.522,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-16",
+        "open": 0.808,
+        "close": 0.784,
+        "high": 0.808,
+        "low": 0.782,
+        "volume": 730930.0,
+        "amount": 58122185.323,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-17",
+        "open": 0.789,
+        "close": 0.806,
+        "high": 0.806,
+        "low": 0.788,
+        "volume": 686001.0,
+        "amount": 54865936.637,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-18",
+        "open": 0.797,
+        "close": 0.799,
+        "high": 0.811,
+        "low": 0.794,
+        "volume": 591457.0,
+        "amount": 47568224.706,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-19",
+        "open": 0.79,
+        "close": 0.775,
+        "high": 0.793,
+        "low": 0.773,
+        "volume": 640205.0,
+        "amount": 49946478.009,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-22",
+        "open": 0.759,
+        "close": 0.778,
+        "high": 0.783,
+        "low": 0.759,
+        "volume": 613061.0,
+        "amount": 47445975.445,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-23",
+        "open": 0.782,
+        "close": 0.782,
+        "high": 0.783,
+        "low": 0.772,
+        "volume": 550135.0,
+        "amount": 42833649.165,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-24",
+        "open": 0.782,
+        "close": 0.79,
+        "high": 0.792,
+        "low": 0.782,
+        "volume": 594824.0,
+        "amount": 46848671.898,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-25",
+        "open": 0.785,
+        "close": 0.795,
+        "high": 0.802,
+        "low": 0.783,
+        "volume": 670454.0,
+        "amount": 53321632.678,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-26",
+        "open": 0.794,
+        "close": 0.812,
+        "high": 0.814,
+        "low": 0.791,
+        "volume": 717859.0,
+        "amount": 57842324.212,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-29",
+        "open": 0.82,
+        "close": 0.848,
+        "high": 0.85,
+        "low": 0.813,
+        "volume": 1141189.0,
+        "amount": 95740040.769,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-04-30",
+        "open": 0.849,
+        "close": 0.832,
+        "high": 0.849,
+        "low": 0.829,
+        "volume": 796437.0,
+        "amount": 66382788.44,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-06",
+        "open": 0.841,
+        "close": 0.836,
+        "high": 0.845,
+        "low": 0.832,
+        "volume": 772434.0,
+        "amount": 64762004.222,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-07",
+        "open": 0.835,
+        "close": 0.827,
+        "high": 0.836,
+        "low": 0.824,
+        "volume": 609319.0,
+        "amount": 50499030.579,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-08",
+        "open": 0.824,
+        "close": 0.816,
+        "high": 0.83,
+        "low": 0.812,
+        "volume": 555244.0,
+        "amount": 45433420.496,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-09",
+        "open": 0.819,
+        "close": 0.835,
+        "high": 0.837,
+        "low": 0.816,
+        "volume": 693465.0,
+        "amount": 57615033.75,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-10",
+        "open": 0.832,
+        "close": 0.811,
+        "high": 0.836,
+        "low": 0.8,
+        "volume": 1113454.0,
+        "amount": 90370755.76,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-13",
+        "open": 0.8,
+        "close": 0.794,
+        "high": 0.811,
+        "low": 0.792,
+        "volume": 743572.0,
+        "amount": 59445917.6,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-14",
+        "open": 0.797,
+        "close": 0.792,
+        "high": 0.804,
+        "low": 0.786,
+        "volume": 760526.0,
+        "amount": 60248888.74,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-15",
+        "open": 0.79,
+        "close": 0.787,
+        "high": 0.799,
+        "low": 0.783,
+        "volume": 575260.0,
+        "amount": 45465459.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-16",
+        "open": 0.79,
+        "close": 0.787,
+        "high": 0.792,
+        "low": 0.783,
+        "volume": 726534.0,
+        "amount": 57176413.303,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-17",
+        "open": 0.787,
+        "close": 0.798,
+        "high": 0.798,
+        "low": 0.78,
+        "volume": 622704.0,
+        "amount": 49124176.8,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-20",
+        "open": 0.8,
+        "close": 0.799,
+        "high": 0.806,
+        "low": 0.795,
+        "volume": 681971.0,
+        "amount": 54606566.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-21",
+        "open": 0.799,
+        "close": 0.8,
+        "high": 0.803,
+        "low": 0.794,
+        "volume": 651418.0,
+        "amount": 52089296.5,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-22",
+        "open": 0.8,
+        "close": 0.802,
+        "high": 0.804,
+        "low": 0.79,
+        "volume": 692922.0,
+        "amount": 55154552.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-23",
+        "open": 0.8,
+        "close": 0.791,
+        "high": 0.803,
+        "low": 0.79,
+        "volume": 595105.0,
+        "amount": 47288197.9,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-24",
+        "open": 0.789,
+        "close": 0.773,
+        "high": 0.794,
+        "low": 0.772,
+        "volume": 690221.0,
+        "amount": 53992198.154,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-27",
+        "open": 0.77,
+        "close": 0.803,
+        "high": 0.803,
+        "low": 0.759,
+        "volume": 1359498.0,
+        "amount": 106399972.172,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-28",
+        "open": 0.803,
+        "close": 0.801,
+        "high": 0.824,
+        "low": 0.799,
+        "volume": 1615673.0,
+        "amount": 131044155.766,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-29",
+        "open": 0.795,
+        "close": 0.796,
+        "high": 0.807,
+        "low": 0.79,
+        "volume": 782438.0,
+        "amount": 62462149.88,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-30",
+        "open": 0.793,
+        "close": 0.807,
+        "high": 0.812,
+        "low": 0.791,
+        "volume": 832660.0,
+        "amount": 67001638.625,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-05-31",
+        "open": 0.806,
+        "close": 0.797,
+        "high": 0.81,
+        "low": 0.795,
+        "volume": 659158.0,
+        "amount": 52789640.5,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-03",
+        "open": 0.799,
+        "close": 0.817,
+        "high": 0.82,
+        "low": 0.797,
+        "volume": 1558532.0,
+        "amount": 126730561.398,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-04",
+        "open": 0.816,
+        "close": 0.82,
+        "high": 0.822,
+        "low": 0.807,
+        "volume": 1769383.0,
+        "amount": 144162042.3,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-05",
+        "open": 0.818,
+        "close": 0.822,
+        "high": 0.835,
+        "low": 0.817,
+        "volume": 934624.0,
+        "amount": 77407170.518,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-06",
+        "open": 0.827,
+        "close": 0.828,
+        "high": 0.843,
+        "low": 0.825,
+        "volume": 1163703.0,
+        "amount": 97305085.513,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-07",
+        "open": 0.834,
+        "close": 0.832,
+        "high": 0.844,
+        "low": 0.82,
+        "volume": 1059553.0,
+        "amount": 88013220.9,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-11",
+        "open": 0.835,
+        "close": 0.864,
+        "high": 0.866,
+        "low": 0.831,
+        "volume": 1499077.0,
+        "amount": 127538967.639,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-12",
+        "open": 0.866,
+        "close": 0.862,
+        "high": 0.87,
+        "low": 0.856,
+        "volume": 1066223.0,
+        "amount": 91950130.055,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-13",
+        "open": 0.867,
+        "close": 0.863,
+        "high": 0.876,
+        "low": 0.86,
+        "volume": 1326417.0,
+        "amount": 114896224.9,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-14",
+        "open": 0.856,
+        "close": 0.849,
+        "high": 0.86,
+        "low": 0.845,
+        "volume": 1435897.0,
+        "amount": 122360106.736,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-17",
+        "open": 0.85,
+        "close": 0.862,
+        "high": 0.865,
+        "low": 0.842,
+        "volume": 1024332.0,
+        "amount": 88005001.526,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-18",
+        "open": 0.865,
+        "close": 0.859,
+        "high": 0.869,
+        "low": 0.855,
+        "volume": 924218.0,
+        "amount": 79549534.6,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-19",
+        "open": 0.86,
+        "close": 0.86,
+        "high": 0.867,
+        "low": 0.849,
+        "volume": 796527.0,
+        "amount": 68334193.788,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-20",
+        "open": 0.855,
+        "close": 0.861,
+        "high": 0.885,
+        "low": 0.853,
+        "volume": 1286063.0,
+        "amount": 111977330.077,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-21",
+        "open": 0.85,
+        "close": 0.862,
+        "high": 0.863,
+        "low": 0.841,
+        "volume": 766718.0,
+        "amount": 65523856.662,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-24",
+        "open": 0.856,
+        "close": 0.836,
+        "high": 0.868,
+        "low": 0.834,
+        "volume": 834832.0,
+        "amount": 71191672.046,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-25",
+        "open": 0.831,
+        "close": 0.803,
+        "high": 0.84,
+        "low": 0.797,
+        "volume": 863614.0,
+        "amount": 70385518.556,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-26",
+        "open": 0.805,
+        "close": 0.821,
+        "high": 0.823,
+        "low": 0.797,
+        "volume": 887680.0,
+        "amount": 71772002.126,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-27",
+        "open": 0.816,
+        "close": 0.806,
+        "high": 0.821,
+        "low": 0.804,
+        "volume": 522838.0,
+        "amount": 42453244.8,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-06-28",
+        "open": 0.801,
+        "close": 0.806,
+        "high": 0.814,
+        "low": 0.799,
+        "volume": 689546.0,
+        "amount": 55666819.648,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-01",
+        "open": 0.798,
+        "close": 0.807,
+        "high": 0.811,
+        "low": 0.789,
+        "volume": 672182.0,
+        "amount": 53795121.864,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-02",
+        "open": 0.807,
+        "close": 0.795,
+        "high": 0.809,
+        "low": 0.79,
+        "volume": 724490.0,
+        "amount": 57708159.086,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-03",
+        "open": 0.791,
+        "close": 0.806,
+        "high": 0.813,
+        "low": 0.783,
+        "volume": 816994.0,
+        "amount": 65237131.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-04",
+        "open": 0.806,
+        "close": 0.793,
+        "high": 0.808,
+        "low": 0.79,
+        "volume": 597466.0,
+        "amount": 47750687.26,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-05",
+        "open": 0.791,
+        "close": 0.788,
+        "high": 0.791,
+        "low": 0.773,
+        "volume": 720403.0,
+        "amount": 56247264.24,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-08",
+        "open": 0.785,
+        "close": 0.783,
+        "high": 0.8,
+        "low": 0.78,
+        "volume": 673284.0,
+        "amount": 53270510.292,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-09",
+        "open": 0.779,
+        "close": 0.811,
+        "high": 0.811,
+        "low": 0.777,
+        "volume": 1060672.0,
+        "amount": 84521938.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-10",
+        "open": 0.808,
+        "close": 0.802,
+        "high": 0.815,
+        "low": 0.8,
+        "volume": 788047.0,
+        "amount": 63597215.815,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-11",
+        "open": 0.814,
+        "close": 0.807,
+        "high": 0.816,
+        "low": 0.79,
+        "volume": 1034195.0,
+        "amount": 83153007.51,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-12",
+        "open": 0.8,
+        "close": 0.82,
+        "high": 0.823,
+        "low": 0.796,
+        "volume": 948534.0,
+        "amount": 76850997.624,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-15",
+        "open": 0.82,
+        "close": 0.824,
+        "high": 0.831,
+        "low": 0.82,
+        "volume": 752793.0,
+        "amount": 62120214.7,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-16",
+        "open": 0.82,
+        "close": 0.838,
+        "high": 0.84,
+        "low": 0.813,
+        "volume": 938693.0,
+        "amount": 77660135.64,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-17",
+        "open": 0.834,
+        "close": 0.841,
+        "high": 0.855,
+        "low": 0.833,
+        "volume": 1461864.0,
+        "amount": 123483887.674,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-18",
+        "open": 0.831,
+        "close": 0.857,
+        "high": 0.863,
+        "low": 0.827,
+        "volume": 1229021.0,
+        "amount": 103780844.2,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-19",
+        "open": 0.851,
+        "close": 0.867,
+        "high": 0.871,
+        "low": 0.85,
+        "volume": 1297068.0,
+        "amount": 111852933.176,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-22",
+        "open": 0.864,
+        "close": 0.862,
+        "high": 0.874,
+        "low": 0.858,
+        "volume": 783967.0,
+        "amount": 67813517.67,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-23",
+        "open": 0.861,
+        "close": 0.819,
+        "high": 0.861,
+        "low": 0.819,
+        "volume": 1008363.0,
+        "amount": 84364133.592,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-24",
+        "open": 0.819,
+        "close": 0.807,
+        "high": 0.826,
+        "low": 0.802,
+        "volume": 707563.0,
+        "amount": 57594193.292,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-25",
+        "open": 0.8,
+        "close": 0.798,
+        "high": 0.808,
+        "low": 0.785,
+        "volume": 811149.0,
+        "amount": 64876729.33,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-26",
+        "open": 0.796,
+        "close": 0.813,
+        "high": 0.816,
+        "low": 0.795,
+        "volume": 893303.0,
+        "amount": 72078504.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-29",
+        "open": 0.809,
+        "close": 0.803,
+        "high": 0.822,
+        "low": 0.803,
+        "volume": 685811.0,
+        "amount": 55706910.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-30",
+        "open": 0.804,
+        "close": 0.816,
+        "high": 0.817,
+        "low": 0.792,
+        "volume": 829441.0,
+        "amount": 66670325.639,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-07-31",
+        "open": 0.812,
+        "close": 0.849,
+        "high": 0.849,
+        "low": 0.808,
+        "volume": 1084321.0,
+        "amount": 90170131.728,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-01",
+        "open": 0.849,
+        "close": 0.857,
+        "high": 0.869,
+        "low": 0.844,
+        "volume": 1024216.0,
+        "amount": 87667395.578,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-02",
+        "open": 0.848,
+        "close": 0.839,
+        "high": 0.864,
+        "low": 0.836,
+        "volume": 829170.0,
+        "amount": 70503887.921,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-05",
+        "open": 0.828,
+        "close": 0.806,
+        "high": 0.842,
+        "low": 0.805,
+        "volume": 1033795.0,
+        "amount": 84930547.228,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-06",
+        "open": 0.814,
+        "close": 0.815,
+        "high": 0.821,
+        "low": 0.802,
+        "volume": 833996.0,
+        "amount": 67464746.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-07",
+        "open": 0.814,
+        "close": 0.808,
+        "high": 0.82,
+        "low": 0.807,
+        "volume": 608078.0,
+        "amount": 49416883.198,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-08",
+        "open": 0.8,
+        "close": 0.819,
+        "high": 0.828,
+        "low": 0.796,
+        "volume": 927663.0,
+        "amount": 75461598.761,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-09",
+        "open": 0.828,
+        "close": 0.812,
+        "high": 0.833,
+        "low": 0.81,
+        "volume": 721269.0,
+        "amount": 59168043.6,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-12",
+        "open": 0.805,
+        "close": 0.803,
+        "high": 0.81,
+        "low": 0.799,
+        "volume": 505637.0,
+        "amount": 40607324.252,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-13",
+        "open": 0.805,
+        "close": 0.81,
+        "high": 0.81,
+        "low": 0.798,
+        "volume": 447064.0,
+        "amount": 35954239.757,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-14",
+        "open": 0.814,
+        "close": 0.79,
+        "high": 0.814,
+        "low": 0.789,
+        "volume": 770562.0,
+        "amount": 61477448.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-15",
+        "open": 0.785,
+        "close": 0.795,
+        "high": 0.804,
+        "low": 0.785,
+        "volume": 745940.0,
+        "amount": 59247070.2,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-16",
+        "open": 0.795,
+        "close": 0.792,
+        "high": 0.8,
+        "low": 0.789,
+        "volume": 517884.0,
+        "amount": 41116026.73,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-19",
+        "open": 0.791,
+        "close": 0.786,
+        "high": 0.798,
+        "low": 0.785,
+        "volume": 518626.0,
+        "amount": 41017052.468,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-20",
+        "open": 0.788,
+        "close": 0.775,
+        "high": 0.79,
+        "low": 0.772,
+        "volume": 590354.0,
+        "amount": 45956505.88,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-21",
+        "open": 0.773,
+        "close": 0.771,
+        "high": 0.781,
+        "low": 0.77,
+        "volume": 492132.0,
+        "amount": 38112506.571,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-22",
+        "open": 0.769,
+        "close": 0.758,
+        "high": 0.773,
+        "low": 0.756,
+        "volume": 569135.0,
+        "amount": 43303544.844,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-23",
+        "open": 0.755,
+        "close": 0.749,
+        "high": 0.755,
+        "low": 0.737,
+        "volume": 858055.0,
+        "amount": 63853516.178,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-26",
+        "open": 0.745,
+        "close": 0.751,
+        "high": 0.76,
+        "low": 0.745,
+        "volume": 518204.0,
+        "amount": 39024147.04,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-27",
+        "open": 0.747,
+        "close": 0.743,
+        "high": 0.751,
+        "low": 0.741,
+        "volume": 510448.0,
+        "amount": 38039389.8,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-28",
+        "open": 0.74,
+        "close": 0.749,
+        "high": 0.751,
+        "low": 0.74,
+        "volume": 495828.0,
+        "amount": 37056933.483,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-29",
+        "open": 0.746,
+        "close": 0.761,
+        "high": 0.767,
+        "low": 0.743,
+        "volume": 692917.0,
+        "amount": 52600721.328,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-08-30",
+        "open": 0.761,
+        "close": 0.783,
+        "high": 0.791,
+        "low": 0.759,
+        "volume": 959525.0,
+        "amount": 74936618.5,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-02",
+        "open": 0.78,
+        "close": 0.751,
+        "high": 0.784,
+        "low": 0.75,
+        "volume": 758816.0,
+        "amount": 58018846.6,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-03",
+        "open": 0.748,
+        "close": 0.755,
+        "high": 0.764,
+        "low": 0.748,
+        "volume": 562450.0,
+        "amount": 42600483.356,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-04",
+        "open": 0.748,
+        "close": 0.754,
+        "high": 0.763,
+        "low": 0.746,
+        "volume": 414831.0,
+        "amount": 31316728.798,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-05",
+        "open": 0.758,
+        "close": 0.757,
+        "high": 0.762,
+        "low": 0.752,
+        "volume": 423537.0,
+        "amount": 32014067.224,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-06",
+        "open": 0.756,
+        "close": 0.74,
+        "high": 0.76,
+        "low": 0.739,
+        "volume": 481163.0,
+        "amount": 35915539.169,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-09",
+        "open": 0.739,
+        "close": 0.735,
+        "high": 0.747,
+        "low": 0.733,
+        "volume": 520716.0,
+        "amount": 38473979.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-10",
+        "open": 0.738,
+        "close": 0.746,
+        "high": 0.749,
+        "low": 0.73,
+        "volume": 657634.0,
+        "amount": 48636405.605,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-11",
+        "open": 0.74,
+        "close": 0.745,
+        "high": 0.747,
+        "low": 0.739,
+        "volume": 391861.0,
+        "amount": 29115980.076,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-12",
+        "open": 0.75,
+        "close": 0.739,
+        "high": 0.752,
+        "low": 0.737,
+        "volume": 451648.0,
+        "amount": 33607463.506,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-13",
+        "open": 0.739,
+        "close": 0.722,
+        "high": 0.741,
+        "low": 0.721,
+        "volume": 621980.0,
+        "amount": 45435857.788,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-18",
+        "open": 0.729,
+        "close": 0.726,
+        "high": 0.733,
+        "low": 0.718,
+        "volume": 568975.0,
+        "amount": 41170017.8,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-19",
+        "open": 0.726,
+        "close": 0.725,
+        "high": 0.736,
+        "low": 0.714,
+        "volume": 866055.0,
+        "amount": 62834699.253,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-20",
+        "open": 0.724,
+        "close": 0.716,
+        "high": 0.727,
+        "low": 0.711,
+        "volume": 865058.0,
+        "amount": 61978201.8,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-23",
+        "open": 0.715,
+        "close": 0.705,
+        "high": 0.719,
+        "low": 0.704,
+        "volume": 737031.0,
+        "amount": 52249389.822,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-24",
+        "open": 0.708,
+        "close": 0.732,
+        "high": 0.733,
+        "low": 0.7,
+        "volume": 1240184.0,
+        "amount": 88896703.491,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-25",
+        "open": 0.74,
+        "close": 0.731,
+        "high": 0.754,
+        "low": 0.73,
+        "volume": 1279434.0,
+        "amount": 94932869.598,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-26",
+        "open": 0.728,
+        "close": 0.765,
+        "high": 0.765,
+        "low": 0.725,
+        "volume": 1423131.0,
+        "amount": 105956471.157,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-27",
+        "open": 0.78,
+        "close": 0.829,
+        "high": 0.829,
+        "low": 0.776,
+        "volume": 1571376.0,
+        "amount": 125410210.783,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-09-30",
+        "open": 0.863,
+        "close": 0.912,
+        "high": 0.912,
+        "low": 0.85,
+        "volume": 1794142.0,
+        "amount": 159470499.903,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-08",
+        "open": 1.003,
+        "close": 1.003,
+        "high": 1.003,
+        "low": 1.003,
+        "volume": 355739.0,
+        "amount": 35680597.628,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-09",
+        "open": 1.103,
+        "close": 1.094,
+        "high": 1.103,
+        "low": 1.011,
+        "volume": 4065475.0,
+        "amount": 442094264.205,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-10",
+        "open": 1.095,
+        "close": 1.014,
+        "high": 1.095,
+        "low": 1.004,
+        "volume": 2315279.0,
+        "amount": 240602358.14,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-11",
+        "open": 0.988,
+        "close": 0.948,
+        "high": 1.01,
+        "low": 0.934,
+        "volume": 1515984.0,
+        "amount": 145986873.023,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-14",
+        "open": 0.941,
+        "close": 0.974,
+        "high": 0.979,
+        "low": 0.919,
+        "volume": 1339960.0,
+        "amount": 127242308.585,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-15",
+        "open": 0.974,
+        "close": 0.961,
+        "high": 1.001,
+        "low": 0.958,
+        "volume": 1335863.0,
+        "amount": 130758540.727,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-16",
+        "open": 0.932,
+        "close": 0.944,
+        "high": 0.963,
+        "low": 0.927,
+        "volume": 790231.0,
+        "amount": 74779407.681,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-17",
+        "open": 0.953,
+        "close": 0.942,
+        "high": 0.961,
+        "low": 0.938,
+        "volume": 799888.0,
+        "amount": 75933620.439,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-18",
+        "open": 0.942,
+        "close": 1.036,
+        "high": 1.036,
+        "low": 0.939,
+        "volume": 2801905.0,
+        "amount": 278423674.418,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-21",
+        "open": 1.06,
+        "close": 1.05,
+        "high": 1.112,
+        "low": 1.037,
+        "volume": 2444091.0,
+        "amount": 261126510.971,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-22",
+        "open": 1.043,
+        "close": 1.038,
+        "high": 1.065,
+        "low": 1.024,
+        "volume": 1112844.0,
+        "amount": 115608647.538,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-23",
+        "open": 1.037,
+        "close": 1.029,
+        "high": 1.049,
+        "low": 1.024,
+        "volume": 885895.0,
+        "amount": 91631005.204,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-24",
+        "open": 1.024,
+        "close": 1.034,
+        "high": 1.047,
+        "low": 1.02,
+        "volume": 897206.0,
+        "amount": 92783736.073,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-25",
+        "open": 1.036,
+        "close": 1.049,
+        "high": 1.065,
+        "low": 1.028,
+        "volume": 977123.0,
+        "amount": 101921472.579,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-28",
+        "open": 1.053,
+        "close": 1.042,
+        "high": 1.053,
+        "low": 1.032,
+        "volume": 697672.0,
+        "amount": 72477387.019,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-29",
+        "open": 1.043,
+        "close": 1.032,
+        "high": 1.062,
+        "low": 1.029,
+        "volume": 872669.0,
+        "amount": 91090401.761,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-30",
+        "open": 1.032,
+        "close": 1.031,
+        "high": 1.041,
+        "low": 1.016,
+        "volume": 827963.0,
+        "amount": 85235032.492,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-10-31",
+        "open": 1.031,
+        "close": 1.072,
+        "high": 1.083,
+        "low": 1.015,
+        "volume": 1562848.0,
+        "amount": 164170504.916,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-01",
+        "open": 1.07,
+        "close": 1.038,
+        "high": 1.077,
+        "low": 1.034,
+        "volume": 1130602.0,
+        "amount": 118946916.043,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-04",
+        "open": 1.03,
+        "close": 1.07,
+        "high": 1.08,
+        "low": 1.025,
+        "volume": 925323.0,
+        "amount": 98185700.453,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-05",
+        "open": 1.064,
+        "close": 1.1,
+        "high": 1.109,
+        "low": 1.061,
+        "volume": 1360006.0,
+        "amount": 148096299.682,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-06",
+        "open": 1.102,
+        "close": 1.103,
+        "high": 1.133,
+        "low": 1.085,
+        "volume": 1517226.0,
+        "amount": 167751421.358,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-07",
+        "open": 1.093,
+        "close": 1.13,
+        "high": 1.132,
+        "low": 1.093,
+        "volume": 1029778.0,
+        "amount": 115005047.705,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-08",
+        "open": 1.148,
+        "close": 1.181,
+        "high": 1.214,
+        "low": 1.141,
+        "volume": 2061201.0,
+        "amount": 243540053.089,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-11",
+        "open": 1.208,
+        "close": 1.27,
+        "high": 1.299,
+        "low": 1.195,
+        "volume": 4920391.0,
+        "amount": 617206056.163,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-12",
+        "open": 1.272,
+        "close": 1.239,
+        "high": 1.287,
+        "low": 1.222,
+        "volume": 3667354.0,
+        "amount": 459950044.321,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-13",
+        "open": 1.221,
+        "close": 1.239,
+        "high": 1.261,
+        "low": 1.215,
+        "volume": 3375777.0,
+        "amount": 418344765.966,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-14",
+        "open": 1.23,
+        "close": 1.189,
+        "high": 1.236,
+        "low": 1.181,
+        "volume": 2344886.0,
+        "amount": 284049734.71,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-15",
+        "open": 1.18,
+        "close": 1.125,
+        "high": 1.191,
+        "low": 1.12,
+        "volume": 3065943.0,
+        "amount": 352626160.673,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-18",
+        "open": 1.119,
+        "close": 1.106,
+        "high": 1.143,
+        "low": 1.097,
+        "volume": 2241528.0,
+        "amount": 250616629.051,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-19",
+        "open": 1.11,
+        "close": 1.147,
+        "high": 1.147,
+        "low": 1.095,
+        "volume": 2817679.0,
+        "amount": 316799838.12,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-20",
+        "open": 1.14,
+        "close": 1.143,
+        "high": 1.151,
+        "low": 1.127,
+        "volume": 1995747.0,
+        "amount": 227438852.194,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-21",
+        "open": 1.139,
+        "close": 1.145,
+        "high": 1.157,
+        "low": 1.131,
+        "volume": 1833389.0,
+        "amount": 210143612.95,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-22",
+        "open": 1.144,
+        "close": 1.103,
+        "high": 1.165,
+        "low": 1.1,
+        "volume": 2150956.0,
+        "amount": 244242929.856,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-25",
+        "open": 1.105,
+        "close": 1.11,
+        "high": 1.126,
+        "low": 1.083,
+        "volume": 1981950.0,
+        "amount": 218933442.381,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-26",
+        "open": 1.105,
+        "close": 1.089,
+        "high": 1.11,
+        "low": 1.087,
+        "volume": 1792350.0,
+        "amount": 196507002.5,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-27",
+        "open": 1.087,
+        "close": 1.117,
+        "high": 1.118,
+        "low": 1.057,
+        "volume": 2134610.0,
+        "amount": 232241479.058,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-28",
+        "open": 1.115,
+        "close": 1.107,
+        "high": 1.131,
+        "low": 1.105,
+        "volume": 1696144.0,
+        "amount": 189337242.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-11-29",
+        "open": 1.1,
+        "close": 1.133,
+        "high": 1.146,
+        "low": 1.092,
+        "volume": 2207434.0,
+        "amount": 247775789.633,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-02",
+        "open": 1.132,
+        "close": 1.139,
+        "high": 1.141,
+        "low": 1.117,
+        "volume": 1687054.0,
+        "amount": 190789638.515,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-03",
+        "open": 1.145,
+        "close": 1.121,
+        "high": 1.153,
+        "low": 1.111,
+        "volume": 2014696.0,
+        "amount": 227527804.19,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-04",
+        "open": 1.143,
+        "close": 1.105,
+        "high": 1.147,
+        "low": 1.102,
+        "volume": 1945944.0,
+        "amount": 219033827.77,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-05",
+        "open": 1.097,
+        "close": 1.099,
+        "high": 1.106,
+        "low": 1.092,
+        "volume": 1129998.0,
+        "amount": 124086834.558,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-06",
+        "open": 1.1,
+        "close": 1.113,
+        "high": 1.123,
+        "low": 1.088,
+        "volume": 1543583.0,
+        "amount": 171074134.5,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-09",
+        "open": 1.114,
+        "close": 1.094,
+        "high": 1.114,
+        "low": 1.085,
+        "volume": 1250386.0,
+        "amount": 137404094.532,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-10",
+        "open": 1.135,
+        "close": 1.105,
+        "high": 1.145,
+        "low": 1.101,
+        "volume": 2174727.0,
+        "amount": 244620141.549,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-11",
+        "open": 1.105,
+        "close": 1.095,
+        "high": 1.118,
+        "low": 1.092,
+        "volume": 1426622.0,
+        "amount": 157081992.872,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-12",
+        "open": 1.091,
+        "close": 1.098,
+        "high": 1.102,
+        "low": 1.084,
+        "volume": 1093754.0,
+        "amount": 119568089.086,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-13",
+        "open": 1.09,
+        "close": 1.07,
+        "high": 1.091,
+        "low": 1.07,
+        "volume": 1300221.0,
+        "amount": 140196052.353,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-16",
+        "open": 1.071,
+        "close": 1.04,
+        "high": 1.072,
+        "low": 1.035,
+        "volume": 1468330.0,
+        "amount": 153798283.851,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-17",
+        "open": 1.04,
+        "close": 1.035,
+        "high": 1.047,
+        "low": 1.031,
+        "volume": 1071423.0,
+        "amount": 111215970.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-18",
+        "open": 1.04,
+        "close": 1.049,
+        "high": 1.058,
+        "low": 1.034,
+        "volume": 1689016.0,
+        "amount": 177042831.229,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-19",
+        "open": 1.032,
+        "close": 1.051,
+        "high": 1.059,
+        "low": 1.03,
+        "volume": 1439370.0,
+        "amount": 150471653.702,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-20",
+        "open": 1.049,
+        "close": 1.075,
+        "high": 1.092,
+        "low": 1.046,
+        "volume": 2042233.0,
+        "amount": 218893623.895,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-23",
+        "open": 1.073,
+        "close": 1.053,
+        "high": 1.079,
+        "low": 1.051,
+        "volume": 1580608.0,
+        "amount": 167955200.586,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-24",
+        "open": 1.058,
+        "close": 1.066,
+        "high": 1.067,
+        "low": 1.038,
+        "volume": 1052519.0,
+        "amount": 110965763.258,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-25",
+        "open": 1.064,
+        "close": 1.048,
+        "high": 1.067,
+        "low": 1.043,
+        "volume": 1038611.0,
+        "amount": 109360165.6,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-26",
+        "open": 1.051,
+        "close": 1.053,
+        "high": 1.06,
+        "low": 1.042,
+        "volume": 914393.0,
+        "amount": 96229365.2,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-27",
+        "open": 1.05,
+        "close": 1.054,
+        "high": 1.08,
+        "low": 1.045,
+        "volume": 1907386.0,
+        "amount": 203484321.975,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-30",
+        "open": 1.051,
+        "close": 1.044,
+        "high": 1.061,
+        "low": 1.04,
+        "volume": 1055439.0,
+        "amount": 110638102.292,
+        "price_basis": "day"
+      },
+      {
+        "date": "2024-12-31",
+        "open": 1.044,
+        "close": 1.002,
+        "high": 1.048,
+        "low": 1.002,
+        "volume": 1560970.0,
+        "amount": 159354163.31,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-02",
+        "open": 1.001,
+        "close": 0.964,
+        "high": 1.001,
+        "low": 0.952,
+        "volume": 1347647.0,
+        "amount": 131382631.8,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-03",
+        "open": 0.966,
+        "close": 0.953,
+        "high": 0.977,
+        "low": 0.951,
+        "volume": 1219327.0,
+        "amount": 117678323.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-06",
+        "open": 0.954,
+        "close": 0.956,
+        "high": 0.963,
+        "low": 0.95,
+        "volume": 782410.0,
+        "amount": 74781313.716,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-07",
+        "open": 0.963,
+        "close": 0.977,
+        "high": 0.977,
+        "low": 0.957,
+        "volume": 1173395.0,
+        "amount": 113606800.99,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-08",
+        "open": 0.969,
+        "close": 0.969,
+        "high": 0.98,
+        "low": 0.938,
+        "volume": 1361988.0,
+        "amount": 130750884.7,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-09",
+        "open": 0.963,
+        "close": 0.966,
+        "high": 0.98,
+        "low": 0.963,
+        "volume": 747901.0,
+        "amount": 72800009.857,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-10",
+        "open": 0.965,
+        "close": 0.959,
+        "high": 0.99,
+        "low": 0.959,
+        "volume": 1171863.0,
+        "amount": 114461208.142,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-13",
+        "open": 0.946,
+        "close": 0.964,
+        "high": 0.968,
+        "low": 0.943,
+        "volume": 1060566.0,
+        "amount": 101743564.985,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-14",
+        "open": 0.973,
+        "close": 1.007,
+        "high": 1.007,
+        "low": 0.961,
+        "volume": 1375899.0,
+        "amount": 136426272.875,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-15",
+        "open": 1.004,
+        "close": 0.996,
+        "high": 1.007,
+        "low": 0.993,
+        "volume": 1585321.0,
+        "amount": 158385550.7,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-16",
+        "open": 1.005,
+        "close": 1.004,
+        "high": 1.028,
+        "low": 0.993,
+        "volume": 1263642.0,
+        "amount": 127556179.963,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-17",
+        "open": 0.995,
+        "close": 1.014,
+        "high": 1.031,
+        "low": 0.994,
+        "volume": 1493250.0,
+        "amount": 151562535.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-20",
+        "open": 1.02,
+        "close": 1.008,
+        "high": 1.021,
+        "low": 1.002,
+        "volume": 1559276.0,
+        "amount": 157603802.799,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-21",
+        "open": 1.013,
+        "close": 1.011,
+        "high": 1.018,
+        "low": 0.998,
+        "volume": 1054178.0,
+        "amount": 106243168.105,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-22",
+        "open": 1.01,
+        "close": 1.0,
+        "high": 1.01,
+        "low": 0.995,
+        "volume": 818944.0,
+        "amount": 82088636.762,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-23",
+        "open": 1.01,
+        "close": 0.995,
+        "high": 1.022,
+        "low": 0.995,
+        "volume": 1195548.0,
+        "amount": 120609658.459,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-24",
+        "open": 0.997,
+        "close": 1.001,
+        "high": 1.005,
+        "low": 0.993,
+        "volume": 942401.0,
+        "amount": 94196663.9,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-01-27",
+        "open": 1.005,
+        "close": 0.98,
+        "high": 1.005,
+        "low": 0.979,
+        "volume": 853225.0,
+        "amount": 84466892.2,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-05",
+        "open": 0.991,
+        "close": 0.984,
+        "high": 0.997,
+        "low": 0.981,
+        "volume": 942266.0,
+        "amount": 93002531.984,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-06",
+        "open": 0.984,
+        "close": 1.041,
+        "high": 1.041,
+        "low": 0.98,
+        "volume": 3244900.0,
+        "amount": 331983200.592,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-07",
+        "open": 1.042,
+        "close": 1.043,
+        "high": 1.059,
+        "low": 1.024,
+        "volume": 3123109.0,
+        "amount": 325285824.881,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-10",
+        "open": 1.043,
+        "close": 1.043,
+        "high": 1.045,
+        "low": 1.025,
+        "volume": 2077484.0,
+        "amount": 215187576.823,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-11",
+        "open": 1.038,
+        "close": 1.028,
+        "high": 1.041,
+        "low": 1.019,
+        "volume": 1693651.0,
+        "amount": 173856495.519,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-12",
+        "open": 1.028,
+        "close": 1.059,
+        "high": 1.059,
+        "low": 1.028,
+        "volume": 2609660.0,
+        "amount": 271876640.041,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-13",
+        "open": 1.055,
+        "close": 1.037,
+        "high": 1.056,
+        "low": 1.033,
+        "volume": 1720467.0,
+        "amount": 179635629.107,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-14",
+        "open": 1.029,
+        "close": 1.032,
+        "high": 1.034,
+        "low": 1.013,
+        "volume": 2374131.0,
+        "amount": 242826225.799,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-17",
+        "open": 1.03,
+        "close": 1.041,
+        "high": 1.045,
+        "low": 1.024,
+        "volume": 1989512.0,
+        "amount": 205740330.434,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-18",
+        "open": 1.041,
+        "close": 1.038,
+        "high": 1.072,
+        "low": 1.034,
+        "volume": 3074581.0,
+        "amount": 324067752.047,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-19",
+        "open": 1.036,
+        "close": 1.09,
+        "high": 1.092,
+        "low": 1.036,
+        "volume": 3230842.0,
+        "amount": 345796186.566,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-20",
+        "open": 1.096,
+        "close": 1.092,
+        "high": 1.098,
+        "low": 1.082,
+        "volume": 2285443.0,
+        "amount": 249159062.683,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-21",
+        "open": 1.096,
+        "close": 1.118,
+        "high": 1.124,
+        "low": 1.089,
+        "volume": 3901179.0,
+        "amount": 433770780.145,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-24",
+        "open": 1.118,
+        "close": 1.129,
+        "high": 1.138,
+        "low": 1.114,
+        "volume": 2322208.0,
+        "amount": 261384973.256,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-25",
+        "open": 1.111,
+        "close": 1.124,
+        "high": 1.147,
+        "low": 1.105,
+        "volume": 2626175.0,
+        "amount": 294727577.888,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-26",
+        "open": 1.128,
+        "close": 1.13,
+        "high": 1.132,
+        "low": 1.107,
+        "volume": 1598322.0,
+        "amount": 179604204.606,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-27",
+        "open": 1.131,
+        "close": 1.117,
+        "high": 1.131,
+        "low": 1.096,
+        "volume": 1876401.0,
+        "amount": 208862367.906,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-02-28",
+        "open": 1.112,
+        "close": 1.078,
+        "high": 1.121,
+        "low": 1.078,
+        "volume": 1629530.0,
+        "amount": 179665852.502,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-03",
+        "open": 1.083,
+        "close": 1.076,
+        "high": 1.092,
+        "low": 1.069,
+        "volume": 1351875.0,
+        "amount": 146178952.895,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-04",
+        "open": 1.064,
+        "close": 1.087,
+        "high": 1.093,
+        "low": 1.056,
+        "volume": 1275228.0,
+        "amount": 137131701.69,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-05",
+        "open": 1.084,
+        "close": 1.089,
+        "high": 1.098,
+        "low": 1.081,
+        "volume": 637831.0,
+        "amount": 69413217.48,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-06",
+        "open": 1.106,
+        "close": 1.13,
+        "high": 1.146,
+        "low": 1.106,
+        "volume": 3288923.0,
+        "amount": 372300293.503,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-07",
+        "open": 1.123,
+        "close": 1.12,
+        "high": 1.135,
+        "low": 1.114,
+        "volume": 1656155.0,
+        "amount": 185991605.656,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-10",
+        "open": 1.12,
+        "close": 1.108,
+        "high": 1.125,
+        "low": 1.101,
+        "volume": 1165274.0,
+        "amount": 129335327.536,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-11",
+        "open": 1.098,
+        "close": 1.102,
+        "high": 1.115,
+        "low": 1.078,
+        "volume": 1494181.0,
+        "amount": 164753213.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-12",
+        "open": 1.103,
+        "close": 1.087,
+        "high": 1.106,
+        "low": 1.085,
+        "volume": 1536765.0,
+        "amount": 167867206.935,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-13",
+        "open": 1.086,
+        "close": 1.063,
+        "high": 1.086,
+        "low": 1.055,
+        "volume": 1397228.0,
+        "amount": 149143457.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-14",
+        "open": 1.064,
+        "close": 1.084,
+        "high": 1.084,
+        "low": 1.06,
+        "volume": 1512807.0,
+        "amount": 162527805.5,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-17",
+        "open": 1.085,
+        "close": 1.082,
+        "high": 1.092,
+        "low": 1.076,
+        "volume": 1109835.0,
+        "amount": 120309793.881,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-18",
+        "open": 1.089,
+        "close": 1.087,
+        "high": 1.1,
+        "low": 1.084,
+        "volume": 807256.0,
+        "amount": 88025781.448,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-19",
+        "open": 1.085,
+        "close": 1.071,
+        "high": 1.085,
+        "low": 1.067,
+        "volume": 800307.0,
+        "amount": 86000658.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-20",
+        "open": 1.071,
+        "close": 1.057,
+        "high": 1.071,
+        "low": 1.056,
+        "volume": 782159.0,
+        "amount": 83122135.952,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-21",
+        "open": 1.055,
+        "close": 1.038,
+        "high": 1.061,
+        "low": 1.037,
+        "volume": 1524883.0,
+        "amount": 159237171.7,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-24",
+        "open": 1.039,
+        "close": 1.053,
+        "high": 1.062,
+        "low": 1.033,
+        "volume": 1308374.0,
+        "amount": 137062483.422,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-25",
+        "open": 1.053,
+        "close": 1.044,
+        "high": 1.053,
+        "low": 1.04,
+        "volume": 658942.0,
+        "amount": 68902657.992,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-26",
+        "open": 1.042,
+        "close": 1.039,
+        "high": 1.053,
+        "low": 1.037,
+        "volume": 655369.0,
+        "amount": 68525634.52,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-27",
+        "open": 1.041,
+        "close": 1.053,
+        "high": 1.068,
+        "low": 1.029,
+        "volume": 1452879.0,
+        "amount": 152234815.447,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-28",
+        "open": 1.06,
+        "close": 1.032,
+        "high": 1.065,
+        "low": 1.03,
+        "volume": 1055744.0,
+        "amount": 110324726.028,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-03-31",
+        "open": 1.025,
+        "close": 1.032,
+        "high": 1.043,
+        "low": 1.02,
+        "volume": 1773880.0,
+        "amount": 182614489.677,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-01",
+        "open": 1.035,
+        "close": 1.051,
+        "high": 1.057,
+        "low": 1.031,
+        "volume": 1271130.0,
+        "amount": 132994507.368,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-02",
+        "open": 1.045,
+        "close": 1.044,
+        "high": 1.051,
+        "low": 1.035,
+        "volume": 807566.0,
+        "amount": 84130242.3,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-03",
+        "open": 1.035,
+        "close": 1.044,
+        "high": 1.058,
+        "low": 1.031,
+        "volume": 1061203.0,
+        "amount": 111088437.2,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-07",
+        "open": 1.007,
+        "close": 0.967,
+        "high": 1.035,
+        "low": 0.94,
+        "volume": 2425716.0,
+        "amount": 240475699.372,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-08",
+        "open": 0.97,
+        "close": 0.969,
+        "high": 0.991,
+        "low": 0.95,
+        "volume": 1292863.0,
+        "amount": 125072190.9,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-09",
+        "open": 0.943,
+        "close": 1.012,
+        "high": 1.027,
+        "low": 0.939,
+        "volume": 2662185.0,
+        "amount": 265679222.499,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-10",
+        "open": 1.027,
+        "close": 1.021,
+        "high": 1.039,
+        "low": 1.015,
+        "volume": 1351167.0,
+        "amount": 138730334.378,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-11",
+        "open": 1.01,
+        "close": 1.05,
+        "high": 1.075,
+        "low": 1.009,
+        "volume": 2127297.0,
+        "amount": 222879961.163,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-14",
+        "open": 1.061,
+        "close": 1.047,
+        "high": 1.063,
+        "low": 1.04,
+        "volume": 1516130.0,
+        "amount": 158994763.165,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-15",
+        "open": 1.046,
+        "close": 1.037,
+        "high": 1.046,
+        "low": 1.029,
+        "volume": 674165.0,
+        "amount": 69743621.19,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-16",
+        "open": 1.041,
+        "close": 1.045,
+        "high": 1.049,
+        "low": 1.028,
+        "volume": 802259.0,
+        "amount": 83454480.599,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-17",
+        "open": 1.04,
+        "close": 1.043,
+        "high": 1.057,
+        "low": 1.038,
+        "volume": 839867.0,
+        "amount": 88066930.232,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-18",
+        "open": 1.043,
+        "close": 1.032,
+        "high": 1.043,
+        "low": 1.023,
+        "volume": 764646.0,
+        "amount": 78742103.136,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-21",
+        "open": 1.031,
+        "close": 1.04,
+        "high": 1.041,
+        "low": 1.028,
+        "volume": 468166.0,
+        "amount": 48532282.88,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-22",
+        "open": 1.038,
+        "close": 1.051,
+        "high": 1.06,
+        "low": 1.032,
+        "volume": 1484703.0,
+        "amount": 156034423.878,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-23",
+        "open": 1.05,
+        "close": 1.044,
+        "high": 1.052,
+        "low": 1.034,
+        "volume": 1214353.0,
+        "amount": 126419708.314,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-24",
+        "open": 1.044,
+        "close": 1.034,
+        "high": 1.044,
+        "low": 1.028,
+        "volume": 792710.0,
+        "amount": 82018131.504,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-25",
+        "open": 1.033,
+        "close": 1.038,
+        "high": 1.04,
+        "low": 1.015,
+        "volume": 974801.0,
+        "amount": 100232446.257,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-28",
+        "open": 1.035,
+        "close": 1.034,
+        "high": 1.042,
+        "low": 1.03,
+        "volume": 826792.0,
+        "amount": 85691101.122,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-29",
+        "open": 1.033,
+        "close": 1.036,
+        "high": 1.037,
+        "low": 1.028,
+        "volume": 657560.0,
+        "amount": 67949977.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-04-30",
+        "open": 1.036,
+        "close": 1.04,
+        "high": 1.041,
+        "low": 1.03,
+        "volume": 1130924.0,
+        "amount": 117448327.92,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-06",
+        "open": 1.047,
+        "close": 1.066,
+        "high": 1.066,
+        "low": 1.043,
+        "volume": 1424891.0,
+        "amount": 150561286.753,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-07",
+        "open": 1.075,
+        "close": 1.057,
+        "high": 1.079,
+        "low": 1.049,
+        "volume": 1626681.0,
+        "amount": 173442628.012,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-08",
+        "open": 1.057,
+        "close": 1.059,
+        "high": 1.063,
+        "low": 1.049,
+        "volume": 681771.0,
+        "amount": 72037967.651,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-09",
+        "open": 1.054,
+        "close": 1.031,
+        "high": 1.055,
+        "low": 1.031,
+        "volume": 1813694.0,
+        "amount": 187922297.827,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-12",
+        "open": 1.033,
+        "close": 1.035,
+        "high": 1.04,
+        "low": 1.029,
+        "volume": 856474.0,
+        "amount": 88495964.232,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-13",
+        "open": 1.042,
+        "close": 1.028,
+        "high": 1.043,
+        "low": 1.028,
+        "volume": 668138.0,
+        "amount": 69086634.179,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-14",
+        "open": 1.032,
+        "close": 1.035,
+        "high": 1.041,
+        "low": 1.026,
+        "volume": 998814.0,
+        "amount": 103061129.331,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-15",
+        "open": 1.035,
+        "close": 1.014,
+        "high": 1.035,
+        "low": 1.014,
+        "volume": 943222.0,
+        "amount": 96301122.858,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-16",
+        "open": 1.013,
+        "close": 1.012,
+        "high": 1.021,
+        "low": 1.011,
+        "volume": 755208.0,
+        "amount": 76554939.9,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-19",
+        "open": 1.012,
+        "close": 1.019,
+        "high": 1.022,
+        "low": 1.007,
+        "volume": 598506.0,
+        "amount": 60803096.604,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-20",
+        "open": 1.02,
+        "close": 1.021,
+        "high": 1.023,
+        "low": 1.014,
+        "volume": 491677.0,
+        "amount": 50153980.7,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-21",
+        "open": 1.021,
+        "close": 1.015,
+        "high": 1.024,
+        "low": 1.012,
+        "volume": 731071.0,
+        "amount": 74193672.2,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-22",
+        "open": 1.013,
+        "close": 1.007,
+        "high": 1.024,
+        "low": 1.005,
+        "volume": 795475.0,
+        "amount": 80574397.9,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-23",
+        "open": 1.006,
+        "close": 0.997,
+        "high": 1.01,
+        "low": 0.997,
+        "volume": 842941.0,
+        "amount": 84586219.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-26",
+        "open": 1.004,
+        "close": 1.008,
+        "high": 1.014,
+        "low": 1.0,
+        "volume": 828364.0,
+        "amount": 83586252.389,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-27",
+        "open": 1.005,
+        "close": 1.003,
+        "high": 1.007,
+        "low": 0.999,
+        "volume": 380646.0,
+        "amount": 38174000.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-28",
+        "open": 1.001,
+        "close": 0.987,
+        "high": 1.004,
+        "low": 0.986,
+        "volume": 964477.0,
+        "amount": 95705515.612,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-29",
+        "open": 0.99,
+        "close": 1.011,
+        "high": 1.011,
+        "low": 0.989,
+        "volume": 1060713.0,
+        "amount": 106317443.5,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-05-30",
+        "open": 1.006,
+        "close": 0.997,
+        "high": 1.006,
+        "low": 0.995,
+        "volume": 666021.0,
+        "amount": 66551016.775,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-03",
+        "open": 0.994,
+        "close": 1.009,
+        "high": 1.018,
+        "low": 0.992,
+        "volume": 935208.0,
+        "amount": 94306010.905,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-04",
+        "open": 1.011,
+        "close": 1.008,
+        "high": 1.011,
+        "low": 1.004,
+        "volume": 788092.0,
+        "amount": 79441760.222,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-05",
+        "open": 1.01,
+        "close": 1.017,
+        "high": 1.019,
+        "low": 1.005,
+        "volume": 675665.0,
+        "amount": 68367413.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-06",
+        "open": 1.017,
+        "close": 1.018,
+        "high": 1.021,
+        "low": 1.012,
+        "volume": 570307.0,
+        "amount": 57974657.5,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-09",
+        "open": 1.017,
+        "close": 1.02,
+        "high": 1.021,
+        "low": 1.013,
+        "volume": 639545.0,
+        "amount": 65057809.118,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-10",
+        "open": 1.02,
+        "close": 0.995,
+        "high": 1.02,
+        "low": 0.991,
+        "volume": 1290080.0,
+        "amount": 129158373.962,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-11",
+        "open": 0.997,
+        "close": 0.997,
+        "high": 1.008,
+        "low": 0.996,
+        "volume": 808143.0,
+        "amount": 80872027.8,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-12",
+        "open": 0.995,
+        "close": 0.982,
+        "high": 0.995,
+        "low": 0.981,
+        "volume": 1410961.0,
+        "amount": 139061449.44,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-13",
+        "open": 0.977,
+        "close": 0.988,
+        "high": 0.993,
+        "low": 0.976,
+        "volume": 1548418.0,
+        "amount": 152594106.31,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-16",
+        "open": 0.985,
+        "close": 0.988,
+        "high": 0.993,
+        "low": 0.982,
+        "volume": 536916.0,
+        "amount": 53090737.9,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-17",
+        "open": 0.99,
+        "close": 0.985,
+        "high": 0.992,
+        "low": 0.981,
+        "volume": 590187.0,
+        "amount": 58198021.405,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-18",
+        "open": 0.984,
+        "close": 0.993,
+        "high": 1.0,
+        "low": 0.981,
+        "volume": 1025766.0,
+        "amount": 101785179.194,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-19",
+        "open": 0.993,
+        "close": 0.999,
+        "high": 1.012,
+        "low": 0.99,
+        "volume": 1325876.0,
+        "amount": 133011202.285,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-20",
+        "open": 0.995,
+        "close": 1.004,
+        "high": 1.014,
+        "low": 0.995,
+        "volume": 1584580.0,
+        "amount": 159818776.678,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-23",
+        "open": 1.0,
+        "close": 1.03,
+        "high": 1.036,
+        "low": 0.998,
+        "volume": 2111781.0,
+        "amount": 216781318.32,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-24",
+        "open": 1.03,
+        "close": 1.038,
+        "high": 1.038,
+        "low": 1.023,
+        "volume": 1342611.0,
+        "amount": 138401793.833,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-25",
+        "open": 1.036,
+        "close": 1.047,
+        "high": 1.047,
+        "low": 1.027,
+        "volume": 1610076.0,
+        "amount": 167172606.482,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-26",
+        "open": 1.048,
+        "close": 1.035,
+        "high": 1.05,
+        "low": 1.034,
+        "volume": 926515.0,
+        "amount": 96620117.268,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-27",
+        "open": 1.039,
+        "close": 1.037,
+        "high": 1.047,
+        "low": 1.034,
+        "volume": 819711.0,
+        "amount": 85272116.825,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-06-30",
+        "open": 1.047,
+        "close": 1.058,
+        "high": 1.063,
+        "low": 1.043,
+        "volume": 1437900.0,
+        "amount": 151698337.352,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-01",
+        "open": 1.058,
+        "close": 1.064,
+        "high": 1.071,
+        "low": 1.055,
+        "volume": 1203656.0,
+        "amount": 128062822.856,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-02",
+        "open": 1.059,
+        "close": 1.044,
+        "high": 1.061,
+        "low": 1.039,
+        "volume": 858493.0,
+        "amount": 89941640.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-03",
+        "open": 1.045,
+        "close": 1.042,
+        "high": 1.046,
+        "low": 1.035,
+        "volume": 1045915.0,
+        "amount": 108745587.474,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-04",
+        "open": 1.042,
+        "close": 1.048,
+        "high": 1.069,
+        "low": 1.03,
+        "volume": 1390916.0,
+        "amount": 145942270.186,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-07",
+        "open": 1.044,
+        "close": 1.049,
+        "high": 1.058,
+        "low": 1.044,
+        "volume": 768401.0,
+        "amount": 80906017.754,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-08",
+        "open": 1.05,
+        "close": 1.061,
+        "high": 1.064,
+        "low": 1.05,
+        "volume": 2488310.0,
+        "amount": 263649701.673,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-09",
+        "open": 1.061,
+        "close": 1.053,
+        "high": 1.066,
+        "low": 1.049,
+        "volume": 1182072.0,
+        "amount": 124962564.66,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-10",
+        "open": 1.054,
+        "close": 1.048,
+        "high": 1.054,
+        "low": 1.042,
+        "volume": 801297.0,
+        "amount": 83875612.2,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-11",
+        "open": 1.048,
+        "close": 1.056,
+        "high": 1.058,
+        "low": 1.041,
+        "volume": 1266192.0,
+        "amount": 133201861.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-14",
+        "open": 1.056,
+        "close": 1.044,
+        "high": 1.056,
+        "low": 1.041,
+        "volume": 807147.0,
+        "amount": 84438847.244,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-15",
+        "open": 1.042,
+        "close": 1.041,
+        "high": 1.05,
+        "low": 1.033,
+        "volume": 1004406.0,
+        "amount": 104508187.6,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-16",
+        "open": 1.042,
+        "close": 1.039,
+        "high": 1.05,
+        "low": 1.034,
+        "volume": 1183700.0,
+        "amount": 123326088.275,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-17",
+        "open": 1.038,
+        "close": 1.042,
+        "high": 1.042,
+        "low": 1.027,
+        "volume": 1537213.0,
+        "amount": 158813845.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-18",
+        "open": 1.045,
+        "close": 1.051,
+        "high": 1.058,
+        "low": 1.043,
+        "volume": 1560902.0,
+        "amount": 163917441.674,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-21",
+        "open": 1.054,
+        "close": 1.051,
+        "high": 1.054,
+        "low": 1.044,
+        "volume": 1179683.0,
+        "amount": 123651559.5,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-22",
+        "open": 1.053,
+        "close": 1.057,
+        "high": 1.061,
+        "low": 1.043,
+        "volume": 1905861.0,
+        "amount": 200685163.195,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-23",
+        "open": 1.056,
+        "close": 1.083,
+        "high": 1.088,
+        "low": 1.055,
+        "volume": 2833667.0,
+        "amount": 305405825.944,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-24",
+        "open": 1.081,
+        "close": 1.098,
+        "high": 1.1,
+        "low": 1.079,
+        "volume": 1772727.0,
+        "amount": 193746152.798,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-25",
+        "open": 1.102,
+        "close": 1.108,
+        "high": 1.11,
+        "low": 1.09,
+        "volume": 1999694.0,
+        "amount": 219815601.217,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-28",
+        "open": 1.11,
+        "close": 1.105,
+        "high": 1.113,
+        "low": 1.1,
+        "volume": 2083324.0,
+        "amount": 230751384.286,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-29",
+        "open": 1.105,
+        "close": 1.12,
+        "high": 1.121,
+        "low": 1.097,
+        "volume": 1493231.0,
+        "amount": 166358274.452,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-30",
+        "open": 1.114,
+        "close": 1.11,
+        "high": 1.128,
+        "low": 1.103,
+        "volume": 1589235.0,
+        "amount": 177405354.13,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-07-31",
+        "open": 1.105,
+        "close": 1.085,
+        "high": 1.116,
+        "low": 1.082,
+        "volume": 2314181.0,
+        "amount": 253797332.552,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-01",
+        "open": 1.085,
+        "close": 1.075,
+        "high": 1.093,
+        "low": 1.069,
+        "volume": 1685437.0,
+        "amount": 181711694.158,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-04",
+        "open": 1.069,
+        "close": 1.084,
+        "high": 1.084,
+        "low": 1.068,
+        "volume": 1904919.0,
+        "amount": 205241442.693,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-05",
+        "open": 1.085,
+        "close": 1.088,
+        "high": 1.088,
+        "low": 1.078,
+        "volume": 1589105.0,
+        "amount": 172286401.92,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-06",
+        "open": 1.088,
+        "close": 1.094,
+        "high": 1.096,
+        "low": 1.082,
+        "volume": 1174549.0,
+        "amount": 127868676.2,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-07",
+        "open": 1.097,
+        "close": 1.097,
+        "high": 1.11,
+        "low": 1.088,
+        "volume": 1780006.0,
+        "amount": 195622964.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-08",
+        "open": 1.099,
+        "close": 1.082,
+        "high": 1.099,
+        "low": 1.082,
+        "volume": 1062745.0,
+        "amount": 115619993.1,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-11",
+        "open": 1.079,
+        "close": 1.085,
+        "high": 1.093,
+        "low": 1.078,
+        "volume": 1067674.0,
+        "amount": 115866342.622,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-12",
+        "open": 1.085,
+        "close": 1.098,
+        "high": 1.103,
+        "low": 1.08,
+        "volume": 1954818.0,
+        "amount": 213379934.226,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-13",
+        "open": 1.098,
+        "close": 1.112,
+        "high": 1.119,
+        "low": 1.096,
+        "volume": 1239446.0,
+        "amount": 137584492.678,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-14",
+        "open": 1.111,
+        "close": 1.102,
+        "high": 1.136,
+        "low": 1.1,
+        "volume": 2249587.0,
+        "amount": 250971442.217,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-15",
+        "open": 1.098,
+        "close": 1.126,
+        "high": 1.127,
+        "low": 1.095,
+        "volume": 1834047.0,
+        "amount": 203863509.619,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-18",
+        "open": 1.136,
+        "close": 1.154,
+        "high": 1.163,
+        "low": 1.123,
+        "volume": 2175045.0,
+        "amount": 249221256.669,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-19",
+        "open": 1.154,
+        "close": 1.134,
+        "high": 1.154,
+        "low": 1.132,
+        "volume": 1820288.0,
+        "amount": 207736064.2,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-20",
+        "open": 1.131,
+        "close": 1.171,
+        "high": 1.171,
+        "low": 1.118,
+        "volume": 2131154.0,
+        "amount": 243311632.297,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-21",
+        "open": 1.168,
+        "close": 1.168,
+        "high": 1.186,
+        "low": 1.161,
+        "volume": 2743877.0,
+        "amount": 321227307.272,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-22",
+        "open": 1.169,
+        "close": 1.24,
+        "high": 1.248,
+        "low": 1.168,
+        "volume": 3541457.0,
+        "amount": 430404699.893,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-25",
+        "open": 1.259,
+        "close": 1.23,
+        "high": 1.285,
+        "low": 1.212,
+        "volume": 3327339.0,
+        "amount": 411144802.718,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-26",
+        "open": 1.222,
+        "close": 1.234,
+        "high": 1.255,
+        "low": 1.211,
+        "volume": 2479375.0,
+        "amount": 306253197.841,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-27",
+        "open": 1.229,
+        "close": 1.222,
+        "high": 1.28,
+        "low": 1.221,
+        "volume": 3132497.0,
+        "amount": 390523324.27,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-28",
+        "open": 1.216,
+        "close": 1.288,
+        "high": 1.288,
+        "low": 1.216,
+        "volume": 3288305.0,
+        "amount": 412339088.488,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-08-29",
+        "open": 1.276,
+        "close": 1.247,
+        "high": 1.276,
+        "low": 1.231,
+        "volume": 3559425.0,
+        "amount": 442140526.7,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-01",
+        "open": 1.263,
+        "close": 1.28,
+        "high": 1.283,
+        "low": 1.241,
+        "volume": 3132023.0,
+        "amount": 396660279.245,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-02",
+        "open": 1.276,
+        "close": 1.237,
+        "high": 1.287,
+        "low": 1.223,
+        "volume": 2693475.0,
+        "amount": 335787911.176,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-03",
+        "open": 1.238,
+        "close": 1.23,
+        "high": 1.264,
+        "low": 1.221,
+        "volume": 2992934.0,
+        "amount": 370646698.96,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-04",
+        "open": 1.215,
+        "close": 1.152,
+        "high": 1.226,
+        "low": 1.13,
+        "volume": 3403633.0,
+        "amount": 400550192.261,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-05",
+        "open": 1.154,
+        "close": 1.188,
+        "high": 1.192,
+        "low": 1.15,
+        "volume": 2347777.0,
+        "amount": 274777518.378,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-08",
+        "open": 1.18,
+        "close": 1.216,
+        "high": 1.218,
+        "low": 1.175,
+        "volume": 1898293.0,
+        "amount": 226945946.252,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-09",
+        "open": 1.204,
+        "close": 1.18,
+        "high": 1.209,
+        "low": 1.174,
+        "volume": 1536938.0,
+        "amount": 182674668.967,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-10",
+        "open": 1.18,
+        "close": 1.18,
+        "high": 1.195,
+        "low": 1.173,
+        "volume": 1730227.0,
+        "amount": 205233305.183,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-11",
+        "open": 1.178,
+        "close": 1.224,
+        "high": 1.226,
+        "low": 1.168,
+        "volume": 3117157.0,
+        "amount": 377367303.536,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-12",
+        "open": 1.225,
+        "close": 1.232,
+        "high": 1.249,
+        "low": 1.221,
+        "volume": 2163479.0,
+        "amount": 267952102.75,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-15",
+        "open": 1.254,
+        "close": 1.231,
+        "high": 1.262,
+        "low": 1.224,
+        "volume": 1614473.0,
+        "amount": 199750026.762,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-16",
+        "open": 1.231,
+        "close": 1.233,
+        "high": 1.243,
+        "low": 1.221,
+        "volume": 1488990.0,
+        "amount": 183294422.575,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-17",
+        "open": 1.231,
+        "close": 1.276,
+        "high": 1.285,
+        "low": 1.221,
+        "volume": 3470796.0,
+        "amount": 439354106.225,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-18",
+        "open": 1.277,
+        "close": 1.327,
+        "high": 1.374,
+        "low": 1.277,
+        "volume": 7710383.0,
+        "amount": 1025796651.962,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-19",
+        "open": 1.334,
+        "close": 1.318,
+        "high": 1.355,
+        "low": 1.31,
+        "volume": 5710088.0,
+        "amount": 762213519.396,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-22",
+        "open": 1.317,
+        "close": 1.342,
+        "high": 1.347,
+        "low": 1.306,
+        "volume": 4286492.0,
+        "amount": 569111740.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-23",
+        "open": 1.364,
+        "close": 1.414,
+        "high": 1.414,
+        "low": 1.334,
+        "volume": 5992115.0,
+        "amount": 820359850.274,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-24",
+        "open": 1.413,
+        "close": 1.549,
+        "high": 1.555,
+        "low": 1.4,
+        "volume": 13174494.0,
+        "amount": 1986976026.107,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-25",
+        "open": 1.521,
+        "close": 1.527,
+        "high": 1.544,
+        "low": 1.499,
+        "volume": 11124902.0,
+        "amount": 1694958271.912,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-26",
+        "open": 1.515,
+        "close": 1.528,
+        "high": 1.566,
+        "low": 1.51,
+        "volume": 11544158.0,
+        "amount": 1777541243.123,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-29",
+        "open": 1.528,
+        "close": 1.566,
+        "high": 1.566,
+        "low": 1.509,
+        "volume": 9800474.0,
+        "amount": 1505609477.919,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-09-30",
+        "open": 1.576,
+        "close": 1.563,
+        "high": 1.593,
+        "low": 1.545,
+        "volume": 9230487.0,
+        "amount": 1450956190.244,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-09",
+        "open": 1.578,
+        "close": 1.604,
+        "high": 1.669,
+        "low": 1.57,
+        "volume": 11874819.0,
+        "amount": 1918695373.32,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-10",
+        "open": 1.567,
+        "close": 1.547,
+        "high": 1.593,
+        "low": 1.531,
+        "volume": 8929346.0,
+        "amount": 1389237873.329,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-13",
+        "open": 1.481,
+        "close": 1.6,
+        "high": 1.6,
+        "low": 1.47,
+        "volume": 10753114.0,
+        "amount": 1683338785.236,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-14",
+        "open": 1.616,
+        "close": 1.491,
+        "high": 1.62,
+        "low": 1.481,
+        "volume": 14494248.0,
+        "amount": 2223712047.763,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-15",
+        "open": 1.482,
+        "close": 1.486,
+        "high": 1.492,
+        "low": 1.453,
+        "volume": 8281068.0,
+        "amount": 1220084075.933,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-16",
+        "open": 1.477,
+        "close": 1.47,
+        "high": 1.504,
+        "low": 1.463,
+        "volume": 5267399.0,
+        "amount": 779338897.785,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-17",
+        "open": 1.459,
+        "close": 1.407,
+        "high": 1.469,
+        "low": 1.405,
+        "volume": 6025822.0,
+        "amount": 862091260.778,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-20",
+        "open": 1.431,
+        "close": 1.409,
+        "high": 1.449,
+        "low": 1.4,
+        "volume": 5215343.0,
+        "amount": 743434876.93,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-21",
+        "open": 1.419,
+        "close": 1.438,
+        "high": 1.442,
+        "low": 1.41,
+        "volume": 4171379.0,
+        "amount": 597040645.082,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-22",
+        "open": 1.427,
+        "close": 1.425,
+        "high": 1.446,
+        "low": 1.407,
+        "volume": 3338472.0,
+        "amount": 475471314.904,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-23",
+        "open": 1.419,
+        "close": 1.418,
+        "high": 1.423,
+        "low": 1.395,
+        "volume": 2765038.0,
+        "amount": 388898833.157,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-24",
+        "open": 1.433,
+        "close": 1.48,
+        "high": 1.484,
+        "low": 1.43,
+        "volume": 5366234.0,
+        "amount": 785697648.924,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-27",
+        "open": 1.52,
+        "close": 1.539,
+        "high": 1.557,
+        "low": 1.503,
+        "volume": 6316310.0,
+        "amount": 967445923.59,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-28",
+        "open": 1.521,
+        "close": 1.536,
+        "high": 1.56,
+        "low": 1.515,
+        "volume": 5665999.0,
+        "amount": 873223851.446,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-29",
+        "open": 1.53,
+        "close": 1.543,
+        "high": 1.546,
+        "low": 1.508,
+        "volume": 5519221.0,
+        "amount": 844079396.185,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-30",
+        "open": 1.543,
+        "close": 1.518,
+        "high": 1.557,
+        "low": 1.516,
+        "volume": 4491086.0,
+        "amount": 689651911.823,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-10-31",
+        "open": 1.513,
+        "close": 1.453,
+        "high": 1.513,
+        "low": 1.45,
+        "volume": 5867804.0,
+        "amount": 862524230.768,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-03",
+        "open": 1.43,
+        "close": 1.436,
+        "high": 1.439,
+        "low": 1.388,
+        "volume": 6653660.0,
+        "amount": 937868828.549,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-04",
+        "open": 1.437,
+        "close": 1.45,
+        "high": 1.473,
+        "low": 1.434,
+        "volume": 6065432.0,
+        "amount": 881823136.727,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-05",
+        "open": 1.412,
+        "close": 1.437,
+        "high": 1.447,
+        "low": 1.406,
+        "volume": 3302769.0,
+        "amount": 470578094.584,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-06",
+        "open": 1.449,
+        "close": 1.487,
+        "high": 1.496,
+        "low": 1.445,
+        "volume": 4756413.0,
+        "amount": 700607798.99,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-07",
+        "open": 1.47,
+        "close": 1.49,
+        "high": 1.507,
+        "low": 1.466,
+        "volume": 3381305.0,
+        "amount": 504010033.932,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-10",
+        "open": 1.497,
+        "close": 1.513,
+        "high": 1.548,
+        "low": 1.493,
+        "volume": 4760467.0,
+        "amount": 725040991.167,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-11",
+        "open": 1.526,
+        "close": 1.495,
+        "high": 1.546,
+        "low": 1.492,
+        "volume": 3012942.0,
+        "amount": 456070252.534,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-12",
+        "open": 1.476,
+        "close": 1.478,
+        "high": 1.507,
+        "low": 1.451,
+        "volume": 3161077.0,
+        "amount": 466549415.93,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-13",
+        "open": 1.478,
+        "close": 1.486,
+        "high": 1.501,
+        "low": 1.469,
+        "volume": 3287408.0,
+        "amount": 487918949.01,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-14",
+        "open": 1.46,
+        "close": 1.446,
+        "high": 1.485,
+        "low": 1.44,
+        "volume": 3420675.0,
+        "amount": 498347369.37,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-17",
+        "open": 1.455,
+        "close": 1.43,
+        "high": 1.481,
+        "low": 1.424,
+        "volume": 2903073.0,
+        "amount": 420467006.821,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-18",
+        "open": 1.421,
+        "close": 1.46,
+        "high": 1.494,
+        "low": 1.421,
+        "volume": 4926379.0,
+        "amount": 721454906.37,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-19",
+        "open": 1.452,
+        "close": 1.455,
+        "high": 1.48,
+        "low": 1.445,
+        "volume": 2747315.0,
+        "amount": 400824151.65,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-20",
+        "open": 1.474,
+        "close": 1.418,
+        "high": 1.475,
+        "low": 1.415,
+        "volume": 3789518.0,
+        "amount": 542152660.598,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-21",
+        "open": 1.386,
+        "close": 1.356,
+        "high": 1.403,
+        "low": 1.355,
+        "volume": 3110257.0,
+        "amount": 428250153.024,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-24",
+        "open": 1.362,
+        "close": 1.387,
+        "high": 1.4,
+        "low": 1.356,
+        "volume": 3455006.0,
+        "amount": 475624988.858,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-25",
+        "open": 1.399,
+        "close": 1.388,
+        "high": 1.412,
+        "low": 1.383,
+        "volume": 2555780.0,
+        "amount": 356541318.754,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-26",
+        "open": 1.382,
+        "close": 1.391,
+        "high": 1.407,
+        "low": 1.373,
+        "volume": 2317242.0,
+        "amount": 322887015.402,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-27",
+        "open": 1.395,
+        "close": 1.38,
+        "high": 1.423,
+        "low": 1.376,
+        "volume": 4424203.0,
+        "amount": 617141809.148,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-11-28",
+        "open": 1.374,
+        "close": 1.413,
+        "high": 1.423,
+        "low": 1.37,
+        "volume": 3861676.0,
+        "amount": 542951599.627,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-01",
+        "open": 1.412,
+        "close": 1.435,
+        "high": 1.435,
+        "low": 1.393,
+        "volume": 2678627.0,
+        "amount": 378794509.728,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-02",
+        "open": 1.425,
+        "close": 1.416,
+        "high": 1.436,
+        "low": 1.408,
+        "volume": 1552812.0,
+        "amount": 220564725.959,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-03",
+        "open": 1.414,
+        "close": 1.415,
+        "high": 1.433,
+        "low": 1.407,
+        "volume": 1504911.0,
+        "amount": 213541310.735,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-04",
+        "open": 1.409,
+        "close": 1.449,
+        "high": 1.468,
+        "low": 1.397,
+        "volume": 4188173.0,
+        "amount": 602629191.27,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-05",
+        "open": 1.441,
+        "close": 1.451,
+        "high": 1.453,
+        "low": 1.428,
+        "volume": 2414055.0,
+        "amount": 348471682.337,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-08",
+        "open": 1.451,
+        "close": 1.476,
+        "high": 1.483,
+        "low": 1.436,
+        "volume": 3457329.0,
+        "amount": 504557520.773,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-09",
+        "open": 1.465,
+        "close": 1.469,
+        "high": 1.486,
+        "low": 1.459,
+        "volume": 2550611.0,
+        "amount": 375218616.175,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-10",
+        "open": 1.459,
+        "close": 1.478,
+        "high": 1.482,
+        "low": 1.44,
+        "volume": 2289315.0,
+        "amount": 334892964.036,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-11",
+        "open": 1.483,
+        "close": 1.47,
+        "high": 1.495,
+        "low": 1.47,
+        "volume": 2890694.0,
+        "amount": 428417324.81,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-12",
+        "open": 1.466,
+        "close": 1.527,
+        "high": 1.528,
+        "low": 1.45,
+        "volume": 4674198.0,
+        "amount": 699927522.776,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-15",
+        "open": 1.516,
+        "close": 1.51,
+        "high": 1.539,
+        "low": 1.508,
+        "volume": 5647855.0,
+        "amount": 860583107.824,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-16",
+        "open": 1.496,
+        "close": 1.497,
+        "high": 1.516,
+        "low": 1.475,
+        "volume": 5364703.0,
+        "amount": 801949747.051,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-17",
+        "open": 1.488,
+        "close": 1.515,
+        "high": 1.519,
+        "low": 1.467,
+        "volume": 3863310.0,
+        "amount": 577282353.169,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-18",
+        "open": 1.502,
+        "close": 1.49,
+        "high": 1.517,
+        "low": 1.489,
+        "volume": 3488188.0,
+        "amount": 523748979.967,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-19",
+        "open": 1.501,
+        "close": 1.482,
+        "high": 1.503,
+        "low": 1.48,
+        "volume": 3783948.0,
+        "amount": 563458532.8,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-22",
+        "open": 1.484,
+        "close": 1.555,
+        "high": 1.555,
+        "low": 1.484,
+        "volume": 5060554.0,
+        "amount": 776997253.954,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-23",
+        "open": 1.554,
+        "close": 1.578,
+        "high": 1.591,
+        "low": 1.548,
+        "volume": 5038425.0,
+        "amount": 794824903.342,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-24",
+        "open": 1.58,
+        "close": 1.584,
+        "high": 1.589,
+        "low": 1.564,
+        "volume": 3951860.0,
+        "amount": 624212682.361,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-25",
+        "open": 1.584,
+        "close": 1.586,
+        "high": 1.598,
+        "low": 1.564,
+        "volume": 4072959.0,
+        "amount": 644402590.473,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-26",
+        "open": 1.581,
+        "close": 1.563,
+        "high": 1.587,
+        "low": 1.555,
+        "volume": 4527507.0,
+        "amount": 710321692.383,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-29",
+        "open": 1.56,
+        "close": 1.545,
+        "high": 1.569,
+        "low": 1.536,
+        "volume": 4078603.0,
+        "amount": 631461127.428,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-30",
+        "open": 1.548,
+        "close": 1.545,
+        "high": 1.575,
+        "low": 1.538,
+        "volume": 4420858.0,
+        "amount": 686494334.128,
+        "price_basis": "day"
+      },
+      {
+        "date": "2025-12-31",
+        "open": 1.569,
+        "close": 1.543,
+        "high": 1.575,
+        "low": 1.535,
+        "volume": 5175240.0,
+        "amount": 803397407.124,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-05",
+        "open": 1.56,
+        "close": 1.635,
+        "high": 1.635,
+        "low": 1.555,
+        "volume": 9005341.0,
+        "amount": 1449659802.113,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-06",
+        "open": 1.632,
+        "close": 1.693,
+        "high": 1.729,
+        "low": 1.621,
+        "volume": 8407619.0,
+        "amount": 1421969774.984,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-07",
+        "open": 1.742,
+        "close": 1.82,
+        "high": 1.828,
+        "low": 1.741,
+        "volume": 13325191.0,
+        "amount": 2378993895.017,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-08",
+        "open": 1.807,
+        "close": 1.805,
+        "high": 1.847,
+        "low": 1.795,
+        "volume": 9968373.0,
+        "amount": 1809499333.766,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-09",
+        "open": 1.773,
+        "close": 1.8,
+        "high": 1.808,
+        "low": 1.766,
+        "volume": 12236541.0,
+        "amount": 2186414221.532,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-12",
+        "open": 1.805,
+        "close": 1.823,
+        "high": 1.849,
+        "low": 1.801,
+        "volume": 11966032.0,
+        "amount": 2180363142.006,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-13",
+        "open": 1.81,
+        "close": 1.765,
+        "high": 1.844,
+        "low": 1.756,
+        "volume": 8424431.0,
+        "amount": 1510386206.038,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-14",
+        "open": 1.765,
+        "close": 1.805,
+        "high": 1.85,
+        "low": 1.764,
+        "volume": 10018188.0,
+        "amount": 1808947222.352,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-15",
+        "open": 1.783,
+        "close": 1.901,
+        "high": 1.901,
+        "low": 1.778,
+        "volume": 15281412.0,
+        "amount": 2820901319.714,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-16",
+        "open": 1.928,
+        "close": 1.964,
+        "high": 1.98,
+        "low": 1.911,
+        "volume": 18885836.0,
+        "amount": 3688779645.815,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-19",
+        "open": 1.984,
+        "close": 1.954,
+        "high": 1.992,
+        "low": 1.933,
+        "volume": 14601091.0,
+        "amount": 2861559857.609,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-20",
+        "open": 1.933,
+        "close": 1.942,
+        "high": 1.965,
+        "low": 1.914,
+        "volume": 10590525.0,
+        "amount": 2052541053.455,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-21",
+        "open": 1.925,
+        "close": 1.945,
+        "high": 1.979,
+        "low": 1.92,
+        "volume": 12006966.0,
+        "amount": 2335352270.156,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-22",
+        "open": 1.968,
+        "close": 1.899,
+        "high": 1.974,
+        "low": 1.883,
+        "volume": 12953834.0,
+        "amount": 2467639680.648,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-23",
+        "open": 1.889,
+        "close": 1.946,
+        "high": 1.946,
+        "low": 1.869,
+        "volume": 11866371.0,
+        "amount": 2259758441.945,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-26",
+        "open": 1.925,
+        "close": 1.865,
+        "high": 1.929,
+        "low": 1.851,
+        "volume": 13669061.0,
+        "amount": 2560922339.824,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-27",
+        "open": 1.852,
+        "close": 1.904,
+        "high": 1.92,
+        "low": 1.846,
+        "volume": 10449892.0,
+        "amount": 1980628639.363,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-28",
+        "open": 1.918,
+        "close": 1.931,
+        "high": 1.941,
+        "low": 1.89,
+        "volume": 9930006.0,
+        "amount": 1904992711.711,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-29",
+        "open": 1.918,
+        "close": 1.844,
+        "high": 1.918,
+        "low": 1.841,
+        "volume": 15133692.0,
+        "amount": 2832246863.706,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-01-30",
+        "open": 1.828,
+        "close": 1.841,
+        "high": 1.859,
+        "low": 1.789,
+        "volume": 9843552.0,
+        "amount": 1807068751.236,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-02",
+        "open": 1.818,
+        "close": 1.747,
+        "high": 1.823,
+        "low": 1.745,
+        "volume": 12413429.0,
+        "amount": 2205836489.197,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-03",
+        "open": 1.781,
+        "close": 1.805,
+        "high": 1.811,
+        "low": 1.765,
+        "volume": 9887192.0,
+        "amount": 1770133414.183,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-04",
+        "open": 1.783,
+        "close": 1.799,
+        "high": 1.815,
+        "low": 1.771,
+        "volume": 6056748.0,
+        "amount": 1085817333.316,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-05",
+        "open": 1.761,
+        "close": 1.796,
+        "high": 1.815,
+        "low": 1.734,
+        "volume": 8481409.0,
+        "amount": 1501241424.983,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-06",
+        "open": 1.769,
+        "close": 1.786,
+        "high": 1.815,
+        "low": 1.769,
+        "volume": 6380435.0,
+        "amount": 1146520620.154,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-09",
+        "open": 1.822,
+        "close": 1.825,
+        "high": 1.837,
+        "low": 1.804,
+        "volume": 6183196.0,
+        "amount": 1125860141.986,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-10",
+        "open": 1.827,
+        "close": 1.822,
+        "high": 1.843,
+        "low": 1.81,
+        "volume": 5497491.0,
+        "amount": 1001830182.901,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-11",
+        "open": 1.811,
+        "close": 1.803,
+        "high": 1.825,
+        "low": 1.798,
+        "volume": 3656594.0,
+        "amount": 661651142.104,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-12",
+        "open": 1.813,
+        "close": 1.814,
+        "high": 1.825,
+        "low": 1.792,
+        "volume": 5846398.0,
+        "amount": 1058264339.927,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-13",
+        "open": 1.802,
+        "close": 1.832,
+        "high": 1.861,
+        "low": 1.802,
+        "volume": 7136052.0,
+        "amount": 1315255277.597,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-24",
+        "open": 1.854,
+        "close": 1.843,
+        "high": 1.855,
+        "low": 1.795,
+        "volume": 5275790.0,
+        "amount": 965574628.168,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-25",
+        "open": 1.844,
+        "close": 1.927,
+        "high": 1.944,
+        "low": 1.823,
+        "volume": 11865957.0,
+        "amount": 2252690251.294,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-26",
+        "open": 1.918,
+        "close": 1.947,
+        "high": 1.965,
+        "low": 1.885,
+        "volume": 7811900.0,
+        "amount": 1503041317.271,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-02-27",
+        "open": 1.91,
+        "close": 1.905,
+        "high": 1.918,
+        "low": 1.886,
+        "volume": 8201792.0,
+        "amount": 1558029736.232,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-02",
+        "open": 1.855,
+        "close": 1.869,
+        "high": 1.915,
+        "low": 1.855,
+        "volume": 6926593.0,
+        "amount": 1303443027.562,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-03",
+        "open": 1.869,
+        "close": 1.767,
+        "high": 1.894,
+        "low": 1.762,
+        "volume": 10779916.0,
+        "amount": 1950815802.816,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-04",
+        "open": 1.74,
+        "close": 1.762,
+        "high": 1.796,
+        "low": 1.74,
+        "volume": 7601621.0,
+        "amount": 1342499154.307,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-05",
+        "open": 1.798,
+        "close": 1.791,
+        "high": 1.831,
+        "low": 1.772,
+        "volume": 7932053.0,
+        "amount": 1430006975.156,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-06",
+        "open": 1.771,
+        "close": 1.769,
+        "high": 1.8,
+        "low": 1.766,
+        "volume": 5331832.0,
+        "amount": 948444108.056,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-09",
+        "open": 1.707,
+        "close": 1.72,
+        "high": 1.728,
+        "low": 1.665,
+        "volume": 11012473.0,
+        "amount": 1871206091.846,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-10",
+        "open": 1.759,
+        "close": 1.763,
+        "high": 1.773,
+        "low": 1.735,
+        "volume": 6841917.0,
+        "amount": 1203381879.87,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-11",
+        "open": 1.763,
+        "close": 1.741,
+        "high": 1.77,
+        "low": 1.729,
+        "volume": 8760984.0,
+        "amount": 1526001498.872,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-12",
+        "open": 1.732,
+        "close": 1.713,
+        "high": 1.753,
+        "low": 1.695,
+        "volume": 5217179.0,
+        "amount": 896211644.105,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-13",
+        "open": 1.694,
+        "close": 1.697,
+        "high": 1.73,
+        "low": 1.685,
+        "volume": 4763935.0,
+        "amount": 811555992.6,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-16",
+        "open": 1.691,
+        "close": 1.721,
+        "high": 1.722,
+        "low": 1.652,
+        "volume": 9565795.0,
+        "amount": 1614735173.045,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-17",
+        "open": 1.721,
+        "close": 1.672,
+        "high": 1.728,
+        "low": 1.669,
+        "volume": 6311577.0,
+        "amount": 1071310380.109,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-18",
+        "open": 1.68,
+        "close": 1.709,
+        "high": 1.712,
+        "low": 1.675,
+        "volume": 7420618.0,
+        "amount": 1258646278.962,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-19",
+        "open": 1.678,
+        "close": 1.67,
+        "high": 1.693,
+        "low": 1.662,
+        "volume": 5147699.0,
+        "amount": 862648794.977,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-20",
+        "open": 1.679,
+        "close": 1.66,
+        "high": 1.704,
+        "low": 1.659,
+        "volume": 7258425.0,
+        "amount": 1222155962.632,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-23",
+        "open": 1.631,
+        "close": 1.584,
+        "high": 1.646,
+        "low": 1.572,
+        "volume": 8589806.0,
+        "amount": 1378600611.185,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-24",
+        "open": 1.608,
+        "close": 1.609,
+        "high": 1.613,
+        "low": 1.57,
+        "volume": 6133396.0,
+        "amount": 977984695.4,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-25",
+        "open": 1.628,
+        "close": 1.658,
+        "high": 1.68,
+        "low": 1.628,
+        "volume": 9445716.0,
+        "amount": 1570610150.382,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-26",
+        "open": 1.642,
+        "close": 1.621,
+        "high": 1.65,
+        "low": 1.616,
+        "volume": 4234505.0,
+        "amount": 691675788.178,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-27",
+        "open": 1.59,
+        "close": 1.66,
+        "high": 1.67,
+        "low": 1.59,
+        "volume": 5373586.0,
+        "amount": 881764838.984,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-30",
+        "open": 0.812,
+        "close": 0.852,
+        "high": 0.855,
+        "low": 0.812,
+        "volume": 11943466.0,
+        "amount": 999087433.194,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-03-31",
+        "open": 0.845,
+        "close": 0.819,
+        "high": 0.848,
+        "low": 0.816,
+        "volume": 18005799.0,
+        "amount": 1492017769.112,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-01",
+        "open": 0.838,
+        "close": 0.833,
+        "high": 0.846,
+        "low": 0.828,
+        "volume": 11471166.0,
+        "amount": 958330094.768,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-02",
+        "open": 0.832,
+        "close": 0.804,
+        "high": 0.832,
+        "low": 0.796,
+        "volume": 12534234.0,
+        "amount": 1013912560.744,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-03",
+        "open": 0.806,
+        "close": 0.802,
+        "high": 0.813,
+        "low": 0.8,
+        "volume": 7690270.0,
+        "amount": 620105463.755,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-07",
+        "open": 0.806,
+        "close": 0.806,
+        "high": 0.816,
+        "low": 0.803,
+        "volume": 7678497.0,
+        "amount": 621464778.051,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-08",
+        "open": 0.835,
+        "close": 0.867,
+        "high": 0.867,
+        "low": 0.831,
+        "volume": 22697906.0,
+        "amount": 1931014772.059,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-09",
+        "open": 0.857,
+        "close": 0.875,
+        "high": 0.888,
+        "low": 0.852,
+        "volume": 21206463.0,
+        "amount": 1855967027.818,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-10",
+        "open": 0.888,
+        "close": 0.885,
+        "high": 0.899,
+        "low": 0.883,
+        "volume": 17747932.0,
+        "amount": 1580976763.354,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-13",
+        "open": 0.875,
+        "close": 0.875,
+        "high": 0.886,
+        "low": 0.871,
+        "volume": 11537802.0,
+        "amount": 1012174688.49,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-14",
+        "open": 0.889,
+        "close": 0.902,
+        "high": 0.911,
+        "low": 0.884,
+        "volume": 19701668.0,
+        "amount": 1767381895.333,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-15",
+        "open": 0.911,
+        "close": 0.886,
+        "high": 0.912,
+        "low": 0.881,
+        "volume": 17265831.0,
+        "amount": 1547570080.153,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-16",
+        "open": 0.888,
+        "close": 0.899,
+        "high": 0.9,
+        "low": 0.88,
+        "volume": 10438521.0,
+        "amount": 932045882.972,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-17",
+        "open": 0.892,
+        "close": 0.899,
+        "high": 0.906,
+        "low": 0.882,
+        "volume": 11292285.0,
+        "amount": 1011514355.331,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-20",
+        "open": 0.889,
+        "close": 0.908,
+        "high": 0.912,
+        "low": 0.882,
+        "volume": 12192106.0,
+        "amount": 1097238714.376,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-21",
+        "open": 0.908,
+        "close": 0.896,
+        "high": 0.908,
+        "low": 0.886,
+        "volume": 16540869.0,
+        "amount": 1475750502.314,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-22",
+        "open": 0.891,
+        "close": 0.922,
+        "high": 0.924,
+        "low": 0.891,
+        "volume": 21696222.0,
+        "amount": 1985838094.823,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-23",
+        "open": 0.927,
+        "close": 0.911,
+        "high": 0.93,
+        "low": 0.901,
+        "volume": 14984635.0,
+        "amount": 1369879662.747,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-24",
+        "open": 0.911,
+        "close": 0.919,
+        "high": 0.928,
+        "low": 0.906,
+        "volume": 15695331.0,
+        "amount": 1442078447.255,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-27",
+        "open": 0.93,
+        "close": 0.975,
+        "high": 0.988,
+        "low": 0.925,
+        "volume": 24401512.0,
+        "amount": 2353180709.713,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-28",
+        "open": 0.968,
+        "close": 0.974,
+        "high": 1.002,
+        "low": 0.955,
+        "volume": 22873117.0,
+        "amount": 2242436049.796,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-29",
+        "open": 0.96,
+        "close": 0.974,
+        "high": 0.974,
+        "low": 0.942,
+        "volume": 16953587.0,
+        "amount": 1631162087.721,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-04-30",
+        "open": 0.974,
+        "close": 1.005,
+        "high": 1.015,
+        "low": 0.964,
+        "volume": 18680304.0,
+        "amount": 1854982265.194,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-06",
+        "open": 1.037,
+        "close": 1.026,
+        "high": 1.073,
+        "low": 1.026,
+        "volume": 22000198.0,
+        "amount": 2295582249.714,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-07",
+        "open": 1.028,
+        "close": 1.05,
+        "high": 1.053,
+        "low": 1.017,
+        "volume": 13192965.0,
+        "amount": 1368432198.053,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-08",
+        "open": 1.033,
+        "close": 1.029,
+        "high": 1.05,
+        "low": 1.018,
+        "volume": 15269879.0,
+        "amount": 1572815470.504,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-11",
+        "open": 1.047,
+        "close": 1.1,
+        "high": 1.113,
+        "low": 1.045,
+        "volume": 24280831.0,
+        "amount": 2637122830.083,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-12",
+        "open": 1.1,
+        "close": 1.123,
+        "high": 1.133,
+        "low": 1.078,
+        "volume": 17735410.0,
+        "amount": 1968858092.13,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-13",
+        "open": 1.097,
+        "close": 1.169,
+        "high": 1.173,
+        "low": 1.096,
+        "volume": 20465765.0,
+        "amount": 2327766138.888,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-14",
+        "open": 1.175,
+        "close": 1.142,
+        "high": 1.177,
+        "low": 1.135,
+        "volume": 19987642.0,
+        "amount": 2313908924.384,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-15",
+        "open": 1.144,
+        "close": 1.194,
+        "high": 1.25,
+        "low": 1.11,
+        "volume": 34291795.0,
+        "amount": 4056905863.338,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-18",
+        "open": 1.208,
+        "close": 1.208,
+        "high": 1.242,
+        "low": 1.187,
+        "volume": 22626552.0,
+        "amount": 2742706539.298,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-19",
+        "open": 1.184,
+        "close": 1.269,
+        "high": 1.269,
+        "low": 1.171,
+        "volume": 30628924.0,
+        "amount": 3748023998.626,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-20",
+        "open": 1.263,
+        "close": 1.336,
+        "high": 1.345,
+        "low": 1.261,
+        "volume": 33208795.0,
+        "amount": 4342043692.55,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-21",
+        "open": 1.355,
+        "close": 1.27,
+        "high": 1.4,
+        "low": 1.263,
+        "volume": 50380488.0,
+        "amount": 6692188520.859,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-22",
+        "open": 1.268,
+        "close": 1.282,
+        "high": 1.288,
+        "low": 1.23,
+        "volume": 36322303.0,
+        "amount": 4572130402.915,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-25",
+        "open": 1.267,
+        "close": 1.35,
+        "high": 1.373,
+        "low": 1.231,
+        "volume": 31651351.0,
+        "amount": 4133895027.002,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-26",
+        "open": 1.345,
+        "close": 1.312,
+        "high": 1.345,
+        "low": 1.273,
+        "volume": 30904446.0,
+        "amount": 4031694766.657,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-27",
+        "open": 1.313,
+        "close": 1.263,
+        "high": 1.337,
+        "low": 1.258,
+        "volume": 30309260.0,
+        "amount": 3926852527.804,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-28",
+        "open": 1.242,
+        "close": 1.279,
+        "high": 1.288,
+        "low": 1.238,
+        "volume": 25810803.0,
+        "amount": 3278367644.621,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-05-29",
+        "open": 1.287,
+        "close": 1.208,
+        "high": 1.289,
+        "low": 1.19,
+        "volume": 25271914.0,
+        "amount": 3098796562.003,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-01",
+        "open": 1.195,
+        "close": 1.143,
+        "high": 1.208,
+        "low": 1.142,
+        "volume": 25432821.0,
+        "amount": 2971743265.009,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-02",
+        "open": 1.148,
+        "close": 1.164,
+        "high": 1.186,
+        "low": 1.133,
+        "volume": 28173004.0,
+        "amount": 3278925981.94,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-03",
+        "open": 1.168,
+        "close": 1.198,
+        "high": 1.232,
+        "low": 1.167,
+        "volume": 21133127.0,
+        "amount": 2532842392.794,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-04",
+        "open": 1.175,
+        "close": 1.243,
+        "high": 1.251,
+        "low": 1.175,
+        "volume": 18594090.0,
+        "amount": 2292925336.557,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-05",
+        "open": 1.219,
+        "close": 1.205,
+        "high": 1.248,
+        "low": 1.195,
+        "volume": 16877635.0,
+        "amount": 2054194320.351,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-08",
+        "open": 1.145,
+        "close": 1.166,
+        "high": 1.198,
+        "low": 1.144,
+        "volume": 18655487.0,
+        "amount": 2191968658.465,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-09",
+        "open": 1.195,
+        "close": 1.262,
+        "high": 1.265,
+        "low": 1.189,
+        "volume": 24295758.0,
+        "amount": 2997204645.242,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-10",
+        "open": 1.243,
+        "close": 1.291,
+        "high": 1.312,
+        "low": 1.243,
+        "volume": 24104934.0,
+        "amount": 3098371972.76,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-11",
+        "open": 1.29,
+        "close": 1.359,
+        "high": 1.359,
+        "low": 1.29,
+        "volume": 22615617.0,
+        "amount": 3023815587.416,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-12",
+        "open": 1.428,
+        "close": 1.323,
+        "high": 1.437,
+        "low": 1.317,
+        "volume": 27929630.0,
+        "amount": 3833639260.593,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-15",
+        "open": 1.341,
+        "close": 1.386,
+        "high": 1.386,
+        "low": 1.293,
+        "volume": 21161642.0,
+        "amount": 2864985652.201,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-16",
+        "open": 1.389,
+        "close": 1.394,
+        "high": 1.409,
+        "low": 1.372,
+        "volume": 16655499.0,
+        "amount": 2315613430.607,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-17",
+        "open": 1.365,
+        "close": 1.497,
+        "high": 1.499,
+        "low": 1.36,
+        "volume": 22678661.0,
+        "amount": 3255412536.801,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-18",
+        "open": 1.49,
+        "close": 1.521,
+        "high": 1.534,
+        "low": 1.483,
+        "volume": 24863164.0,
+        "amount": 3751990618.923,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-22",
+        "open": 1.548,
+        "close": 1.572,
+        "high": 1.583,
+        "low": 1.51,
+        "volume": 23620063.0,
+        "amount": 3665467102.439,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-23",
+        "open": 1.562,
+        "close": 1.568,
+        "high": 1.61,
+        "low": 1.52,
+        "volume": 25869686.0,
+        "amount": 4037859712.363,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-24",
+        "open": 1.54,
+        "close": 1.653,
+        "high": 1.668,
+        "low": 1.532,
+        "volume": 26335178.0,
+        "amount": 4240934673.891,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-25",
+        "open": 1.677,
+        "close": 1.702,
+        "high": 1.722,
+        "low": 1.653,
+        "volume": 28310379.0,
+        "amount": 4795088621.613,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-26",
+        "open": 1.688,
+        "close": 1.762,
+        "high": 1.788,
+        "low": 1.682,
+        "volume": 34169010.0,
+        "amount": 5949413466.645,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-29",
+        "open": 1.79,
+        "close": 1.921,
+        "high": 1.927,
+        "low": 1.76,
+        "volume": 36972831.0,
+        "amount": 6771108674.106,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-06-30",
+        "open": 1.914,
+        "close": 1.975,
+        "high": 1.981,
+        "low": 1.873,
+        "volume": 39161833.0,
+        "amount": 7569689848.691,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-01",
+        "open": 1.975,
+        "close": 1.993,
+        "high": 2.106,
+        "low": 1.947,
+        "volume": 48403443.0,
+        "amount": 9753096632.39,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-02",
+        "open": 1.865,
+        "close": 1.794,
+        "high": 1.929,
+        "low": 1.794,
+        "volume": 50715581.0,
+        "amount": 9424217788.314,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-03",
+        "open": 1.734,
+        "close": 1.73,
+        "high": 1.792,
+        "low": 1.683,
+        "volume": 48372517.0,
+        "amount": 8397479583.232,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-06",
+        "open": 1.755,
+        "close": 1.714,
+        "high": 1.77,
+        "low": 1.65,
+        "volume": 40931086.0,
+        "amount": 7026982509.308,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-07",
+        "open": 1.672,
+        "close": 1.747,
+        "high": 1.776,
+        "low": 1.672,
+        "volume": 32099612.0,
+        "amount": 5555582954.002,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-08",
+        "open": 1.74,
+        "close": 1.768,
+        "high": 1.828,
+        "low": 1.67,
+        "volume": 39815435.0,
+        "amount": 6993592574.429,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-09",
+        "open": 1.805,
+        "close": 1.945,
+        "high": 1.945,
+        "low": 1.777,
+        "volume": 51677053.0,
+        "amount": 9570656447.678,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-10",
+        "open": 0.973,
+        "close": 0.905,
+        "high": 1.004,
+        "low": 0.903,
+        "volume": 128053264.0,
+        "amount": 12338560697.448,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-13",
+        "open": 0.873,
+        "close": 0.865,
+        "high": 0.927,
+        "low": 0.854,
+        "volume": 93309690.0,
+        "amount": 8284913306.512,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-14",
+        "open": 0.853,
+        "close": 0.862,
+        "high": 0.88,
+        "low": 0.809,
+        "volume": 88458894.0,
+        "amount": 7507327480.368,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-15",
+        "open": 0.879,
+        "close": 0.803,
+        "high": 0.879,
+        "low": 0.797,
+        "volume": 85014998.0,
+        "amount": 7015651017.796,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-16",
+        "open": 0.773,
+        "close": 0.742,
+        "high": 0.803,
+        "low": 0.738,
+        "volume": 82409611.0,
+        "amount": 6324003993.156,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-17",
+        "open": 0.74,
+        "close": 0.701,
+        "high": 0.751,
+        "low": 0.694,
+        "volume": 89591695.0,
+        "amount": 6486137351.187,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-20",
+        "open": 0.719,
+        "close": 0.661,
+        "high": 0.729,
+        "low": 0.64,
+        "volume": 89219161.0,
+        "amount": 6114871817.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-21",
+        "open": 0.674,
+        "close": 0.727,
+        "high": 0.727,
+        "low": 0.63,
+        "volume": 110352682.0,
+        "amount": 7628075433.379,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-22",
+        "open": 0.746,
+        "close": 0.747,
+        "high": 0.788,
+        "low": 0.737,
+        "volume": 106108671.0,
+        "amount": 8064742301.858,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-23",
+        "open": 0.752,
+        "close": 0.72,
+        "high": 0.759,
+        "low": 0.708,
+        "volume": 63647997.0,
+        "amount": 4630990594.753,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-24",
+        "open": 0.707,
+        "close": 0.742,
+        "high": 0.76,
+        "low": 0.7,
+        "volume": 69889818.0,
+        "amount": 5145202782.428,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-27",
+        "open": 0.731,
+        "close": 0.768,
+        "high": 0.774,
+        "low": 0.713,
+        "volume": 68746513.0,
+        "amount": 5152999174.403,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-28",
+        "open": 0.749,
+        "close": 0.72,
+        "high": 0.775,
+        "low": 0.711,
+        "volume": 82353873.0,
+        "amount": 6120041026.291,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-29",
+        "open": 0.71,
+        "close": 0.706,
+        "high": 0.728,
+        "low": 0.66,
+        "volume": 97596269.0,
+        "amount": 6738435113.374,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-30",
+        "open": 0.692,
+        "close": 0.65,
+        "high": 0.7,
+        "low": 0.64,
+        "volume": 89528753.0,
+        "amount": 6004121229.441,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-07-31",
+        "open": 0.715,
+        "close": 0.67,
+        "high": 0.715,
+        "low": 0.668,
+        "volume": 106750170.0,
+        "amount": 7498784036.685,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-03",
+        "open": 0.65,
+        "close": 0.605,
+        "high": 0.66,
+        "low": 0.605,
+        "volume": 93012540.0,
+        "amount": 5795886935.154,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-04",
+        "open": 0.61,
+        "close": 0.64,
+        "high": 0.65,
+        "low": 0.604,
+        "volume": 90309591.0,
+        "amount": 5677939641.125,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-05",
+        "open": 0.642,
+        "close": 0.701,
+        "high": 0.704,
+        "low": 0.642,
+        "volume": 92116590.0,
+        "amount": 6297176032.646,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-06",
+        "open": 0.68,
+        "close": 0.718,
+        "high": 0.734,
+        "low": 0.677,
+        "volume": 84702702.0,
+        "amount": 6008759782.406,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-07",
+        "open": 0.714,
+        "close": 0.738,
+        "high": 0.742,
+        "low": 0.708,
+        "volume": 67018335.0,
+        "amount": 4889804248.947,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-10",
+        "open": 0.744,
+        "close": 0.762,
+        "high": 0.766,
+        "low": 0.735,
+        "volume": 66839750.0,
+        "amount": 5018551106.207,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-11",
+        "open": 0.749,
+        "close": 0.739,
+        "high": 0.763,
+        "low": 0.735,
+        "volume": 62042843.0,
+        "amount": 4641740925.245,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-12",
+        "open": 0.746,
+        "close": 0.757,
+        "high": 0.763,
+        "low": 0.743,
+        "volume": 51390532.0,
+        "amount": 3883875374.015,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-13",
+        "open": 0.77,
+        "close": 0.735,
+        "high": 0.772,
+        "low": 0.734,
+        "volume": 62855558.0,
+        "amount": 4756221619.123,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-14",
+        "open": 0.745,
+        "close": 0.742,
+        "high": 0.749,
+        "low": 0.726,
+        "volume": 43767584.0,
+        "amount": 3234568554.688,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-17",
+        "open": 0.741,
+        "close": 0.781,
+        "high": 0.781,
+        "low": 0.739,
+        "volume": 57682581.0,
+        "amount": 4416514603.01,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-18",
+        "open": 0.781,
+        "close": 0.795,
+        "high": 0.799,
+        "low": 0.771,
+        "volume": 62491258.0,
+        "amount": 4907458499.825,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-19",
+        "open": 0.77,
+        "close": 0.736,
+        "high": 0.779,
+        "low": 0.729,
+        "volume": 78302905.0,
+        "amount": 5887047914.904,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-20",
+        "open": 0.745,
+        "close": 0.733,
+        "high": 0.753,
+        "low": 0.723,
+        "volume": 51611934.0,
+        "amount": 3805907079.732,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-21",
+        "open": 0.727,
+        "close": 0.729,
+        "high": 0.743,
+        "low": 0.721,
+        "volume": 42026326.0,
+        "amount": 3072436079.235,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-24",
+        "open": 0.73,
+        "close": 0.723,
+        "high": 0.738,
+        "low": 0.705,
+        "volume": 52363611.0,
+        "amount": 3781233979.754,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-25",
+        "open": 0.708,
+        "close": 0.705,
+        "high": 0.716,
+        "low": 0.682,
+        "volume": 51308549.0,
+        "amount": 3591667768.818,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-26",
+        "open": 0.705,
+        "close": 0.717,
+        "high": 0.726,
+        "low": 0.696,
+        "volume": 42947640.0,
+        "amount": 3064440577.792,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-27",
+        "open": 0.721,
+        "close": 0.743,
+        "high": 0.744,
+        "low": 0.713,
+        "volume": 46675366.0,
+        "amount": 3417587305.232,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-28",
+        "open": 0.739,
+        "close": 0.721,
+        "high": 0.747,
+        "low": 0.721,
+        "volume": 46646383.0,
+        "amount": 3415026039.912,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-08-31",
+        "open": 0.704,
+        "close": 0.723,
+        "high": 0.724,
+        "low": 0.695,
+        "volume": 42015820.0,
+        "amount": 2974074178.676,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-01",
+        "open": 0.723,
+        "close": 0.696,
+        "high": 0.725,
+        "low": 0.696,
+        "volume": 37205113.0,
+        "amount": 2615535510.825,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-02",
+        "open": 0.683,
+        "close": 0.684,
+        "high": 0.696,
+        "low": 0.678,
+        "volume": 33807813.0,
+        "amount": 2317739314.828,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-03",
+        "open": 0.693,
+        "close": 0.678,
+        "high": 0.695,
+        "low": 0.671,
+        "volume": 29816281.0,
+        "amount": 2028416378.721,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-04",
+        "open": 0.684,
+        "close": 0.657,
+        "high": 0.69,
+        "low": 0.65,
+        "volume": 52059373.0,
+        "amount": 3463984950.348,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-07",
+        "open": 0.666,
+        "close": 0.682,
+        "high": 0.686,
+        "low": 0.662,
+        "volume": 47332808.0,
+        "amount": 3195759157.055,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-08",
+        "open": 0.681,
+        "close": 0.67,
+        "high": 0.687,
+        "low": 0.666,
+        "volume": 33744433.0,
+        "amount": 2278705407.867,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-09",
+        "open": 0.674,
+        "close": 0.666,
+        "high": 0.68,
+        "low": 0.663,
+        "volume": 24630790.0,
+        "amount": 1650958408.184,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-10",
+        "open": 0.661,
+        "close": 0.666,
+        "high": 0.675,
+        "low": 0.657,
+        "volume": 22587014.0,
+        "amount": 1505313410.235,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-11",
+        "open": 0.656,
+        "close": 0.653,
+        "high": 0.657,
+        "low": 0.632,
+        "volume": 42769003.0,
+        "amount": 2766618953.943,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-14",
+        "open": 0.642,
+        "close": 0.648,
+        "high": 0.655,
+        "low": 0.636,
+        "volume": 29739102.0,
+        "amount": 1920595777.701,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-15",
+        "open": 0.644,
+        "close": 0.669,
+        "high": 0.681,
+        "low": 0.643,
+        "volume": 44349230.0,
+        "amount": 2955417689.991,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-16",
+        "open": 0.668,
+        "close": 0.706,
+        "high": 0.711,
+        "low": 0.667,
+        "volume": 57036413.0,
+        "amount": 3959441648.277,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-17",
+        "open": 0.701,
+        "close": 0.703,
+        "high": 0.715,
+        "low": 0.695,
+        "volume": 46627819.0,
+        "amount": 3289678649.153,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-18",
+        "open": 0.719,
+        "close": 0.729,
+        "high": 0.737,
+        "low": 0.708,
+        "volume": 53279407.0,
+        "amount": 3850970616.638,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-21",
+        "open": 0.735,
+        "close": 0.724,
+        "high": 0.737,
+        "low": 0.719,
+        "volume": 40108023.0,
+        "amount": 2912222867.657,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-22",
+        "open": 0.737,
+        "close": 0.714,
+        "high": 0.738,
+        "low": 0.71,
+        "volume": 49513890.0,
+        "amount": 3585087895.56,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-23",
+        "open": 0.715,
+        "close": 0.718,
+        "high": 0.722,
+        "low": 0.711,
+        "volume": 28633970.0,
+        "amount": 2053230288.74,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-24",
+        "open": 0.714,
+        "close": 0.701,
+        "high": 0.717,
+        "low": 0.7,
+        "volume": 32076217.0,
+        "amount": 2271708918.745,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-28",
+        "open": 0.695,
+        "close": 0.67,
+        "high": 0.704,
+        "low": 0.667,
+        "volume": 39405354.0,
+        "amount": 2682129872.459,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-29",
+        "open": 0.668,
+        "close": 0.671,
+        "high": 0.68,
+        "low": 0.661,
+        "volume": 31136770.0,
+        "amount": 2083046364.415,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-09-30",
+        "open": 0.674,
+        "close": 0.651,
+        "high": 0.679,
+        "low": 0.649,
+        "volume": 40580177.0,
+        "amount": 2677879866.467,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-08",
+        "open": 0.652,
+        "close": 0.627,
+        "high": 0.659,
+        "low": 0.621,
+        "volume": 38754231.0,
+        "amount": 2479142410.932,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-09",
+        "open": 0.62,
+        "close": 0.622,
+        "high": 0.626,
+        "low": 0.588,
+        "volume": 49229297.0,
+        "amount": 2988212563.303,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-12",
+        "open": 0.614,
+        "close": 0.617,
+        "high": 0.64,
+        "low": 0.608,
+        "volume": 39633945.0,
+        "amount": 2469008425.013,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-13",
+        "open": 0.595,
+        "close": 0.62,
+        "high": 0.631,
+        "low": 0.588,
+        "volume": 44925066.0,
+        "amount": 2734008762.9,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-14",
+        "open": 0.615,
+        "close": 0.599,
+        "high": 0.627,
+        "low": 0.598,
+        "volume": 29208542.0,
+        "amount": 1787261469.926,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-15",
+        "open": 0.58,
+        "close": 0.601,
+        "high": 0.606,
+        "low": 0.575,
+        "volume": 51958959.0,
+        "amount": 3059731801.84,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-16",
+        "open": 0.609,
+        "close": 0.596,
+        "high": 0.613,
+        "low": 0.589,
+        "volume": 42636465.0,
+        "amount": 2565611509.654,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-19",
+        "open": 0.592,
+        "close": 0.566,
+        "high": 0.595,
+        "low": 0.566,
+        "volume": 50310897.0,
+        "amount": 2899952157.125,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-20",
+        "open": 0.558,
+        "close": 0.562,
+        "high": 0.577,
+        "low": 0.554,
+        "volume": 45008142.0,
+        "amount": 2542171348.133,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-21",
+        "open": 0.569,
+        "close": 0.556,
+        "high": 0.573,
+        "low": 0.553,
+        "volume": 36998096.0,
+        "amount": 2079391148.812,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-22",
+        "open": 0.558,
+        "close": 0.532,
+        "high": 0.562,
+        "low": 0.532,
+        "volume": 46567330.0,
+        "amount": 2533434485.327,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-23",
+        "open": 0.518,
+        "close": 0.54,
+        "high": 0.544,
+        "low": 0.506,
+        "volume": 77423913.0,
+        "amount": 4064404368.378,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-26",
+        "open": 0.533,
+        "close": 0.509,
+        "high": 0.534,
+        "low": 0.508,
+        "volume": 39514534.0,
+        "amount": 2043783118.068,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-27",
+        "open": 0.518,
+        "close": 0.478,
+        "high": 0.52,
+        "low": 0.478,
+        "volume": 51040055.0,
+        "amount": 2544729119.097,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-28",
+        "open": 0.487,
+        "close": 0.499,
+        "high": 0.504,
+        "low": 0.481,
+        "volume": 53272136.0,
+        "amount": 2624716301.878,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-29",
+        "open": 0.494,
+        "close": 0.47,
+        "high": 0.497,
+        "low": 0.47,
+        "volume": 42787813.0,
+        "amount": 2052334578.41,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-10-30",
+        "open": 0.452,
+        "close": 0.443,
+        "high": 0.474,
+        "low": 0.442,
+        "volume": 49565896.0,
+        "amount": 2259799767.603,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-02",
+        "open": 0.449,
+        "close": 0.463,
+        "high": 0.472,
+        "low": 0.443,
+        "volume": 59784434.0,
+        "amount": 2726843171.589,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-03",
+        "open": 0.456,
+        "close": 0.437,
+        "high": 0.459,
+        "low": 0.431,
+        "volume": 48916704.0,
+        "amount": 2176407689.358,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-04",
+        "open": 0.439,
+        "close": 0.481,
+        "high": 0.481,
+        "low": 0.436,
+        "volume": 63299155.0,
+        "amount": 2894390711.075,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-05",
+        "open": 0.49,
+        "close": 0.525,
+        "high": 0.529,
+        "low": 0.49,
+        "volume": 104577707.0,
+        "amount": 5436753914.716,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-06",
+        "open": 0.5,
+        "close": 0.522,
+        "high": 0.54,
+        "low": 0.5,
+        "volume": 71501389.0,
+        "amount": 3716763262.192,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-09",
+        "open": 0.529,
+        "close": 0.514,
+        "high": 0.532,
+        "low": 0.512,
+        "volume": 44945676.0,
+        "amount": 2329232468.0,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-10",
+        "open": 0.53,
+        "close": 0.518,
+        "high": 0.532,
+        "low": 0.516,
+        "volume": 47052274.0,
+        "amount": 2455990710.967,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-11",
+        "open": 0.512,
+        "close": 0.53,
+        "high": 0.533,
+        "low": 0.511,
+        "volume": 50958743.0,
+        "amount": 2662890656.122,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-12",
+        "open": 0.531,
+        "close": 0.533,
+        "high": 0.565,
+        "low": 0.527,
+        "volume": 79522812.0,
+        "amount": 4341186392.819,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-13",
+        "open": 0.543,
+        "close": 0.522,
+        "high": 0.552,
+        "low": 0.515,
+        "volume": 66519499.0,
+        "amount": 3546019924.187,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-16",
+        "open": 0.511,
+        "close": 0.493,
+        "high": 0.524,
+        "low": 0.49,
+        "volume": 56929006.0,
+        "amount": 2870709591.121,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-17",
+        "open": 0.489,
+        "close": 0.515,
+        "high": 0.528,
+        "low": 0.489,
+        "volume": 79746412.0,
+        "amount": 4062557212.598,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-18",
+        "open": 0.519,
+        "close": 0.524,
+        "high": 0.533,
+        "low": 0.502,
+        "volume": 62595918.0,
+        "amount": 3243069002.929,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-19",
+        "open": 0.519,
+        "close": 0.536,
+        "high": 0.547,
+        "low": 0.516,
+        "volume": 65380097.0,
+        "amount": 3473807268.646,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-20",
+        "open": 0.521,
+        "close": 0.513,
+        "high": 0.536,
+        "low": 0.513,
+        "volume": 53738257.0,
+        "amount": 2809027471.765,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-23",
+        "open": 0.506,
+        "close": 0.509,
+        "high": 0.519,
+        "low": 0.481,
+        "volume": 77451872.0,
+        "amount": 3868308598.276,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-24",
+        "open": 0.528,
+        "close": 0.515,
+        "high": 0.535,
+        "low": 0.514,
+        "volume": 73167077.0,
+        "amount": 3848526073.657,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-25",
+        "open": 0.503,
+        "close": 0.47,
+        "high": 0.505,
+        "low": 0.47,
+        "volume": 67407084.0,
+        "amount": 3283483127.641,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-26",
+        "open": 0.477,
+        "close": 0.459,
+        "high": 0.479,
+        "low": 0.451,
+        "volume": 51198513.0,
+        "amount": 2372711789.592,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-27",
+        "open": 0.463,
+        "close": 0.505,
+        "high": 0.505,
+        "low": 0.462,
+        "volume": 76491472.0,
+        "amount": 3710644861.697,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-11-30",
+        "open": 0.556,
+        "close": 0.556,
+        "high": 0.556,
+        "low": 0.546,
+        "volume": 55381102.0,
+        "amount": 3073059671.701,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-12-01",
+        "open": 0.58,
+        "close": 0.572,
+        "high": 0.589,
+        "low": 0.567,
+        "volume": 71162712.0,
+        "amount": 4119670158.555,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-12-02",
+        "open": 0.58,
+        "close": 0.586,
+        "high": 0.596,
+        "low": 0.572,
+        "volume": 58997858.0,
+        "amount": 3455530586.934,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-12-03",
+        "open": 0.581,
+        "close": 0.585,
+        "high": 0.598,
+        "low": 0.576,
+        "volume": 35744786.0,
+        "amount": 2098403502.287,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-12-04",
+        "open": 0.593,
+        "close": 0.573,
+        "high": 0.602,
+        "low": 0.572,
+        "volume": 57571036.0,
+        "amount": 3369789756.524,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-12-07",
+        "open": 0.565,
+        "close": 0.56,
+        "high": 0.584,
+        "low": 0.555,
+        "volume": 47123369.0,
+        "amount": 2684181233.373,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-12-08",
+        "open": 0.56,
+        "close": 0.58,
+        "high": 0.592,
+        "low": 0.545,
+        "volume": 58738348.0,
+        "amount": 3350106898.745,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-12-09",
+        "open": 0.571,
+        "close": 0.579,
+        "high": 0.586,
+        "low": 0.568,
+        "volume": 37374437.0,
+        "amount": 2159079782.393,
+        "price_basis": "day"
+      },
+      {
+        "date": "2026-12-10",
+        "open": 0.588,
+        "close": 0.595,
+        "high": 0.637,
+        "low": 0.579,
+        "volume": 106509657.0,
+        "amount": 6522128119.383,
+        "price_basis": "day"
+      }
+    ]
+  }
+}
