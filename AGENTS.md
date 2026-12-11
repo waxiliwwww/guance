@@ -95,3 +95,6 @@
 | 运行中补充接收/拒绝/未知分开，跨渠道补充可收到最终回复；旧图不串新话题、停止覆盖待下载输入 | tests/test_agent_steering.py、test_codex_appserver.py、test_channel_dispatch.py |
 | 附件按本人收发，未知发送不重试，下载崩溃可恢复，内容更换不能复用旧回执 | tests/test_attachments.py含真实子进程硬退出与四种手机实收记录 |
 | 监督器退出恢复有退避，外来端口不动，暂停与当前用户登录入口可撤销 | tests/test_supervisor.py真实进程终止恢复与隔离Shortcut读回 |
+
+2026-12-11 助手人设与用户主业分开：实际ASSISTANT_PROFILE.md、PROFILE.md及skills.json仅在data私有区，prepare不覆盖人设；协作规约复用已安装SKILL.md，通过原生skill input启用。个人资料通过stdin/RPC传入，不能放到进程命令行。普通回复取消固定ACK，只可透传显式公开commentary，分析/推理/原始工具输出不可转发。
+| 私有资料可独立更新且不被准备脚本覆盖；原生技能/人设走RPC；公开进展不混入内部内容 | tests/test_assistant_identity.py、test_assistant_storage.py、test_codex_appserver.py、test_channel_dispatch.py |

@@ -151,13 +151,21 @@ class DispatchTests(unittest.TestCase):
             msg=self.add('weixin','/result '+job['id']+' '+str(index));self.pump();self.assertTrue(self.sent('weixin',msg))
             text=self.row('weixin',msg)['reply'];parts.append(text.rsplit('\n下一段：',1)[0].removesuffix('\n已到末尾。'))
         self.assertEqual(''.join(parts),full);self.assertEqual(len(self.seen),1)
-    def test_lost_acceptance_ack_is_not_resent_while_task_runs(self):
+    def public_progress(self,identity,text='已经核对了来源，正在比较两份结果。',phase='commentary',item_type='agentMessage',native_type='item/completed'):
+        job_id=self.row('weixin',identity)['agent_job_id']
+        self.store.append_event(job_id,dict(type='progress',native_type=native_type,
+            data={'item':{'type':item_type,'phase':phase,'text':text}}))
+    def test_lost_public_progress_receipt_is_not_resent_while_task_runs(self):
         identity=self.add('weixin','BLOCK',age=10)
+        self.until(lambda:self.row('weixin',identity)['status']=='agent_running')
+        self.public_progress(identity)
         def failed_ack(row,text):self.acks.append((row['id'],text));raise TimeoutError('unknown delivery')
         for _ in range(3):self.pump(ack=failed_ack)
         self.assertEqual(self.row('weixin',identity)['ack_status'],'send_unknown')
+        self.inboxes['weixin'].execute("UPDATE inbox SET ack_status='sending' WHERE id=?",(identity,));self.inboxes['weixin'].commit()
         dispatch.migrate(self.inboxes['weixin']);self.pump(ack=failed_ack)
-        self.assertEqual(len(self.acks),1)
+        self.assertEqual(self.row('weixin',identity)['ack_status'],'send_unknown')
+        self.assertEqual(len(self.acks),1);self.assertEqual(self.acks[0][1],'已经核对了来源，正在比较两份结果。')
         control=self.add('qq','停止当前任务');self.pump();self.assertTrue(self.sent('qq',control))
         self.until(lambda:self.sent('weixin',identity))
 
@@ -170,7 +178,7 @@ class DispatchTests(unittest.TestCase):
             first=self.add('weixin','BLOCK');self.until(lambda:bool(self.seen))
             correction=self.add('qq','改用新的条件');self.until(lambda:self.sent('qq',correction))
             self.assertEqual(len(self.store.jobs()),1);self.assertEqual(len(corrections),1)
-            self.assertIn('改用新的条件',corrections[0][0]);self.assertIn('补充已交给',self.row('qq',correction)['reply'])
+            self.assertIn('改用新的条件',corrections[0][0]);self.assertIn('这条补充已收到',self.row('qq',correction)['reply'])
             self.gate.set();self.until(lambda:self.sent('weixin',first) and any(d['channel']=='qq' and d['id'].startswith('followup-result:') for d in self.deliveries))
             self.assertEqual(sum(d['id']==correction for d in self.deliveries),1)
             self.assertEqual(sum(d['channel']=='qq' and d['id'].startswith('followup-result:') for d in self.deliveries),1)
@@ -252,7 +260,7 @@ class DispatchTests(unittest.TestCase):
                 self.assertEqual(self.row('weixin',queued_text)['status'],'pending')
                 self.assertEqual(self.store.jobs(),[])
                 stop=self.add('qq','停止');self.pump()
-                self.assertTrue(self.sent('qq',stop));self.assertIn('已停止尚未提交',self.row('qq',stop)['reply'])
+                self.assertTrue(self.sent('qq',stop));self.assertIn('还没开始处理的消息也停下了',self.row('qq',stop)['reply'])
                 for identity in (image_id,queued_text):
                     self.assertEqual(self.row('weixin',identity)['status'],'cancelled')
                     self.assertIsNone(self.row('weixin',identity)['agent_job_id'])
@@ -266,6 +274,92 @@ class DispatchTests(unittest.TestCase):
                 self.assertEqual([r['user'] for r in self.seen],['停止之后的新请求'])
                 self.assertEqual(self.seen[0]['images'],[])
                 self.assertEqual(self.seen[0]['prior'],[])
+            finally:
+                release.set()
+                for future in futures:future.result(timeout=3)
+
+    def test_running_and_queued_without_public_commentary_send_no_template(self):
+        first=self.add('weixin','BLOCK',age=60)
+        self.until(lambda:self.row('weixin',first)['status']=='agent_running')
+        second=self.add('qq','等前一条完成',age=30)
+        def ack(row,text):self.acks.append(text)
+        for _ in range(4):self.pump(ack=ack)
+        self.assertEqual(self.acks,[])
+        self.assertIsNone(self.row('weixin',first)['ack_status'])
+        self.assertIsNone(self.row('qq',second)['ack_status'])
+        self.gate.set();self.until(lambda:self.sent('weixin',first) and self.sent('qq',second))
+        self.assertEqual(self.acks,[])
+
+    def test_only_explicit_public_commentary_is_forwarded_once(self):
+        identity=self.add('weixin','BLOCK')
+        self.until(lambda:self.row('weixin',identity)['status']=='agent_running')
+        def ack(row,text):self.acks.append(text)
+        # Neither analysis, unclassified agent messages, deltas nor tools are public progress.
+        for text,phase,kind,native in [('私有分析','analysis','agentMessage','item/completed'),
+                                     ('内部推理','commentary','reasoning','item/completed'),
+                                     ('无phase不能外发',None,'agentMessage','item/completed'),
+                                     ('工具输出','commentary','commandExecution','item/completed'),
+                                     ('尚未完成的片段','commentary','agentMessage','item/started')]:
+            self.public_progress(identity,text,phase,kind,native)
+        self.store.append_event(self.row('weixin',identity)['agent_job_id'],dict(type='progress',native_type='item/completed',data={'item':{'type':'agentMessage','text':'缺少phase，也不能外发。'}}))
+        self.pump(ack=ack);self.assertEqual(self.acks,[])
+        self.public_progress(identity,'   ')
+        self.public_progress(identity,'已查到两处差异，正在核对它们的时间。')
+        self.public_progress(identity,'第二条公开进展也不重复转发。')
+        for _ in range(4):self.pump(ack=ack)
+        self.assertEqual(self.acks,['已查到两处差异，正在核对它们的时间。'])
+        dispatch.migrate(self.inboxes['weixin']);self.pump(ack=ack)
+        self.assertEqual(len(self.acks),1)
+
+    def test_event_pages_can_reach_public_commentary_after_many_tool_events(self):
+        identity=self.add('weixin','BLOCK')
+        self.until(lambda:self.row('weixin',identity)['status']=='agent_running')
+        for index in range(205):self.public_progress(identity,'内部工具记录'+str(index),'analysis')
+        self.public_progress(identity,'对照数据已经取齐，接着核验差异。')
+        for _ in range(4):self.pump(ack=lambda row,text:self.acks.append(text))
+        self.assertEqual(self.acks,['对照数据已经取齐，接着核验差异。'])
+
+    def test_completed_reply_is_delivered_without_late_commentary(self):
+        identity=self.add('weixin','BLOCK')
+        self.until(lambda:self.row('weixin',identity)['status']=='agent_running')
+        self.public_progress(identity)
+        self.gate.set();deadline=time.monotonic()+3
+        while self.store.job(self.row('weixin',identity)['agent_job_id'])['status']!='completed' and time.monotonic()<deadline:time.sleep(.01)
+        self.pump(ack=lambda row,text:self.acks.append(text))
+        self.assertTrue(self.sent('weixin',identity));self.assertEqual(self.acks,[])
+        self.assertEqual(len(self.deliveries),1)
+
+    def test_completion_while_reading_progress_delivers_final_instead(self):
+        identity=self.add('weixin','BLOCK')
+        self.until(lambda:self.row('weixin',identity)['status']=='agent_running')
+        self.public_progress(identity);request=runtime_client.request
+        def finish_during_read(path,body=None):
+            value=request(path,body)
+            if path.startswith('/events?'):
+                self.gate.set();deadline=time.monotonic()+3
+                while self.store.job(self.row('weixin',identity)['agent_job_id'])['status']!='completed' and time.monotonic()<deadline:time.sleep(.01)
+            return value
+        with patch.object(runtime_client,'request',finish_during_read):self.pump(ack=lambda row,text:self.acks.append(text))
+        self.assertTrue(self.sent('weixin',identity));self.assertEqual(self.acks,[])
+        self.assertEqual(len(self.deliveries),1)
+
+    def test_slow_attachment_notice_waits_twenty_seconds_and_is_sent_once(self):
+        import attachments
+        release=threading.Event();started=threading.Event();futures=[];submit=dispatch.DOWNLOADS.submit
+        def tracked_submit(*args,**kwargs):
+            future=submit(*args,**kwargs);futures.append(future);return future
+        def receive(channel,message):
+            started.set();release.wait(6);return []
+        with patch.object(attachments,'receive',receive),patch.object(dispatch.DOWNLOADS,'submit',tracked_submit):
+            try:
+                identity=self.add('weixin','',age=10);db=self.inboxes['weixin']
+                db.execute('UPDATE inbox SET body=? WHERE id=?',(json.dumps({'text':'','item_list':[{'type':2}]}),identity));db.commit()
+                ack=lambda row,text:self.acks.append(text)
+                self.pump(ack=ack);self.assertTrue(started.wait(1));self.assertEqual(self.acks,[])
+                db.execute('UPDATE inbox SET received=? WHERE id=?',(time.time()-25,identity));db.commit()
+                for _ in range(3):self.pump(ack=ack)
+                self.assertEqual(self.acks,['附件还没收完，收到后再继续。'])
+                self.assertEqual(self.row('weixin',identity)['ack_status'],'sent')
             finally:
                 release.set()
                 for future in futures:future.result(timeout=3)

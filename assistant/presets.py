@@ -1,5 +1,6 @@
 """Tool bundles independent of model and harness."""
 import sys
+import identity
 from paths import REPO
 READ_TOOLS=['get_quote','get_chart','get_interval_statistics','get_market_context','get_market_overview','get_benchmarks','get_watchlist','get_watchlist_movements','get_workbench','get_saved_revision','get_research','get_research_capabilities','get_research_job_capabilities','get_research_jobs','get_strategy_pool','get_profile_research','get_chat_history','get_assistant_status']
 CHAT_TOOLS=READ_TOOLS+['search_instruments','manage_watchlist','manage_group','manage_price_alert','save_chart_annotation','set_dashboard_view','reset_dashboard_view','save_analysis','save_tracking_plan','control_tracking_plan','configure_monitoring','refresh_monitoring','plan_research_job','get_research_data_refresh','refresh_research_data','submit_research_job','resume_research_job','export_research_job','configure_assistant_monitoring','request_assistant_check','save_personal_note']
@@ -9,4 +10,4 @@ def config(read_only=False):
  if not read_only:
   servers['personal']={'command':sys.executable,'args':[str(REPO/'assistant'/'assistant_tools.py')],
      'allowed_tools':['send_file','get_agent_tasks','get_conversation_history'],'approval':'preauthorized'}
- return {'tool_servers':servers,'web_search':True}
+ return {'tool_servers':servers,'web_search':True,'instructions':identity.instructions(),'skills':identity.skills() if not read_only else []}

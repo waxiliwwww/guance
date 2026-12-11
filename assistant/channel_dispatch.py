@@ -10,7 +10,9 @@ def migrate(db):
  columns={r[1] for r in db.execute('PRAGMA table_info(inbox)')}
  for name in ('agent_job_id','agent_prompt','agent_session','agent_config','ack_status','agent_attachments','steer_target'):
   if name not in columns:db.execute('ALTER TABLE inbox ADD COLUMN '+name+' TEXT')
+ if 'progress_cursor' not in columns:db.execute('ALTER TABLE inbox ADD COLUMN progress_cursor INTEGER NOT NULL DEFAULT 0')
  db.execute("UPDATE inbox SET status='pending' WHERE status IN ('processing','attachment_loading')")
+ db.execute("UPDATE inbox SET ack_status='send_unknown' WHERE ack_status='sending'")
  db.execute("UPDATE inbox SET status='send_unknown' WHERE status='sending'");db.commit()
 def state_db():
  p=DATA/'agent-runtime'/'channel-state.sqlite';p.parent.mkdir(parents=True,exist_ok=True)
@@ -56,7 +58,7 @@ def command(text,request_id=None):
  active=[j for j in rows if j['status'] in ('queued','running')]
  if text in ('/stop','停止当前任务','停止','停一下','暂停当前任务'):
   for job in active:runtime_client.request('/jobs/cancel',{'id':job['id']})
-  return '已请求停止当前会话的运行及排队任务；原生会话和已完成结果保留。' if active else '当前会话没有正在运行或排队的任务。'
+  return '已请求停止，之前的对话和已完成内容都还在。' if active else '现在没有正在处理的内容。'
  if not rows:return '当前会话还没有任务。'
  labels={'queued':'排队中','running':'处理中','completed':'已完成','failed':'失败','cancelled':'已停止','interrupted':'服务重启后中断'}
  lines=[]
@@ -75,8 +77,10 @@ def prompt_for(text,session_key):
 def reply_text(job):
  result=job.get('result') or {}
  if job['status']=='completed':return job.get('final_text') or job.get('output') or result.get('final_text') or result.get('text') or '任务结束，但没有取得最终正文。请查询任务状态。'
- labels={'failed':'失败','cancelled':'已取消','interrupted':'因服务重启中断，未自动重放'}
- return '任务'+labels.get(job['status'],job['status'])+'。'+str(job.get('error') or result.get('error') or '')+'\n会话与已产生的记录保留。'
+ if job['status']=='cancelled':return '已取消，之前的对话和记录都还在。'
+ if job['status']=='interrupted':return '刚才被服务重启打断了，没有重复执行。之前的记录还在。'
+ error=str(job.get('error') or result.get('error') or '')
+ return '这次没处理成功。'+error+'\n内容和记录都已保留。'
 def has_attachments(message):
  return bool(message.get('attachments')) or any(x.get('type') in (2,3,4,5) for x in message.get('item_list',[]))
 
@@ -117,7 +121,7 @@ def pending(db,channel,text_of,deliver,row):
   deliver(row,'已连接你的通用助手。微信和QQ共用会话，观策是可调用的工具。可发送“任务进度”“停止当前任务”“新建会话”。',None);return
  stopped=cancel_preparing(db,active_key(),row['id'],row['received']) if text.strip() in ('/stop','停止当前任务','停止','停一下','暂停当前任务') else 0
  control=command(text.strip(),channel+':'+row['id'])
- if stopped:control='已停止尚未提交的图片、文件和排队输入（'+str(stopped)+'条）。\n'+control
+ if stopped:control='刚才还没开始处理的消息也停下了（'+str(stopped)+'条）。'+control
  if control is not None:deliver(row,control,None);return
  key=row['agent_session'] or active_key()
  if not row['agent_session']:
@@ -133,7 +137,7 @@ def pending(db,channel,text_of,deliver,row):
  context=model_context(records)
  if not text.strip() and not records:deliver(row,'目前支持文字、图片和文件；语音请先转为文字。',None);return
  if not text.strip() and records and not (context.get('image_paths') or context.get('file_paths')):
-  deliver(row,'附件未能接收，未提交给模型。'+context.get('text',''), 'attachment_failed');return
+  deliver(row,'附件没收成功，暂时还看不到内容。'+context.get('text',''), 'attachment_failed');return
  images=context.get('image_paths',[])
  body=(text or '请查看这份附件，并根据当前对话协助处理。')+('\n'+context['text'] if context.get('text') else '')
  prompt=row['agent_prompt'] or ('当前回复渠道：'+channel+'。用户要求发送文件时可用send_file回复到此渠道。\n'+prompt_for(body,key))
@@ -146,7 +150,7 @@ def pending(db,channel,text_of,deliver,row):
   db.execute('UPDATE inbox SET steer_target=? WHERE id=?',(target,row['id']));db.commit()
   receipt=runtime_client.request('/jobs/steer',{'id':target,'request_id':channel+':'+row['id'],'prompt':prompt,'images':images})['steer']
   if receipt['status'] in ('accepted','unknown'):
-   message='补充已交给正在运行的任务；它会结合这条消息继续处理。' if receipt['status']=='accepted' else '补充已保存，但暂不能确认是否进入当前任务；没有自动重复发送。可查任务进度核对。'
+   message='这条补充已收到，会结合它继续处理。' if receipt['status']=='accepted' else '补充已保存，但还不能确认是否传过去了；没有重复发送。'
    if receipt['status']=='accepted':
     # A correction from the other channel follows the final result there too.
     # One result subscription per job/channel, regardless of correction count.
@@ -156,6 +160,29 @@ def pending(db,channel,text_of,deliver,row):
  job=runtime_client.submit(prompt,key,channel+':'+row['id'],config,images=images)
  db.execute("UPDATE inbox SET status='agent_queued',agent_job_id=?,error=NULL WHERE id=?",(job['id'],row['id']));db.commit()
 
+def send_progress_once(db,row,text,ack,expected_status=None):
+ # Persist before the external send: unknown delivery must never be replayed.
+ query="UPDATE inbox SET ack_status='sending' WHERE id=? AND ack_status IS NULL";args=[row['id']]
+ if expected_status is not None:query+=' AND status=?';args.append(expected_status)
+ claimed=db.execute(query,args).rowcount;db.commit()
+ if not claimed:return
+ try:ack(row,text);state='sent'
+ except Exception:state='send_unknown'
+ db.execute('UPDATE inbox SET ack_status=? WHERE id=?',(state,row['id']));db.commit()
+
+def public_commentary(events):
+ for event in events:
+  payload=event.get('payload') or {}
+  if payload.get('native_type')!='item/completed':continue
+  data=payload.get('data') or {}
+  if not isinstance(data,dict):continue
+  item=data.get('item') or {}
+  if not isinstance(item,dict) or item.get('type')!='agentMessage' or item.get('phase')!='commentary':continue
+  text=item.get('text')
+  if isinstance(text,str) and text.strip():
+   text=text.strip();return text if len(text)<=1400 else text[:1399]+'…'
+ return None
+
 def pump(db,channel,text_of,deliver,ack=None):
  for row in db.execute("SELECT * FROM inbox WHERE status='pending' ORDER BY received,id").fetchall():
   try:pending(db,channel,text_of,deliver,row)
@@ -163,16 +190,10 @@ def pump(db,channel,text_of,deliver,ack=None):
    # One unavailable task or malformed message must not block stop/status/new messages.
    db.execute('UPDATE inbox SET error=? WHERE id=?',('dispatch:'+type(exc).__name__,row['id']));db.commit()
    if ack and not row['ack_status'] and time.time()-row['received']>=8:
-    db.execute("UPDATE inbox SET ack_status='sending' WHERE id=?",(row['id'],));db.commit()
-    try:ack(row,'消息已保存，但运行服务暂未接受任务；恢复后会继续处理。');state='sent'
-    except Exception:state='send_unknown'
-    db.execute('UPDATE inbox SET ack_status=? WHERE id=?',(state,row['id']));db.commit()
+    send_progress_once(db,row,'这条消息暂时没处理成功，内容已保存。',ack)
  if ack:
-  for row in db.execute("SELECT * FROM inbox WHERE status='attachment_loading' AND ack_status IS NULL AND received<?",(time.time()-8,)).fetchall():
-   db.execute("UPDATE inbox SET ack_status='sending' WHERE id=?",(row['id'],));db.commit()
-   try:ack(row,'正在接收附件，完成后会交给当前会话处理。');state='sent'
-   except Exception:state='send_unknown'
-   db.execute('UPDATE inbox SET ack_status=? WHERE id=?',(state,row['id']));db.commit()
+  for row in db.execute("SELECT * FROM inbox WHERE status='attachment_loading' AND ack_status IS NULL AND received<?",(time.time()-20,)).fetchall():
+   send_progress_once(db,row,'附件还没收完，收到后再继续。',ack,expected_status='attachment_loading')
  for row in db.execute("SELECT * FROM inbox WHERE status IN ('agent_queued','agent_running','agent_following') ORDER BY received,id").fetchall():
   try:
    job=runtime_client.get_job(row['agent_job_id'])
@@ -180,11 +201,16 @@ def pump(db,channel,text_of,deliver,ack=None):
     deliver(row,reply_text(job),None if job['status']=='completed' else job['status'])
    elif job['status'] in ('running','queued'):
     db.execute("UPDATE inbox SET status=? WHERE id=?",('agent_running' if job['status']=='running' else 'agent_queued',row['id']));db.commit()
-    if ack and not row['ack_status'] and time.time()-row['received']>=8:
-     db.execute("UPDATE inbox SET ack_status='sending' WHERE id=?",(row['id'],));db.commit()
-     try:
-      ack(row,'任务已接收，'+('正在处理' if job['status']=='running' else '等待前一任务完成')+'。完成后会回复，可随时发送“任务进度”或“停止当前任务”。');state='sent'
-     except Exception:state='send_unknown'
-     db.execute('UPDATE inbox SET ack_status=? WHERE id=?',(state,row['id']));db.commit()
+    if ack and not row['ack_status'] and job['status']=='running':
+     page=runtime_client.request('/events?job_id='+job['id']+'&after='+str(row['progress_cursor'] or 0))
+     events=page.get('events',[]);text=public_commentary(events)
+     cursor=page.get('cursor',max((e['id'] for e in events),default=row['progress_cursor'] or 0))
+     db.execute('UPDATE inbox SET progress_cursor=? WHERE id=?',(cursor,row['id']));db.commit()
+     if text:
+      # A final answer may arrive while events are being read; do not send old progress.
+      latest=runtime_client.get_job(job['id'])
+      if latest['status'] in ('completed','failed','cancelled','interrupted'):
+       deliver(row,reply_text(latest),None if latest['status']=='completed' else latest['status'])
+      elif latest['status']=='running':send_progress_once(db,row,text,ack)
   except Exception as exc:
    db.execute('UPDATE inbox SET error=? WHERE id=?',('dispatch:'+type(exc).__name__,row['id']));db.commit()

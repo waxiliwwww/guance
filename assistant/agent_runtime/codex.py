@@ -36,10 +36,13 @@ class CodexAdapter:
     @staticmethod
     def native_config(config: dict[str, Any]) -> dict[str, Any]:
         """Translate portable tool configuration at the provider boundary."""
-        unknown = set(config) - {'tool_servers', 'web_search', 'provider_options'}
+        unknown = set(config) - {'tool_servers', 'web_search', 'provider_options', 'instructions', 'skills'}
         if unknown:
             raise ValueError('Unknown portable runtime configuration: ' + ', '.join(sorted(unknown)))
         options = dict(config.get('provider_options') or {})
+        if 'instructions' in config:
+            if not isinstance(config['instructions'],str):raise ValueError('instructions must be text')
+            # Private profile content travels over stdin/RPC, never process argv.
         for name, server in (config.get('tool_servers') or {}).items():
             if not re.fullmatch(r'[A-Za-z0-9_-]+', name):
                 raise ValueError('Invalid tool server name')
@@ -157,7 +160,7 @@ class CodexAdapter:
 
             def write():
                 try:
-                    child.stdin.write(request.prompt)
+                    child.stdin.write((request.config.get('instructions','')+'\n\n' if request.config.get('instructions') else '')+request.prompt)
                     child.stdin.close()
                 except (BrokenPipeError, OSError, ValueError):
                     pass

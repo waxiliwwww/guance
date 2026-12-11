@@ -15,7 +15,9 @@ class StorageTests(unittest.TestCase):
  def test_workspace_refresh_preserves_profile_and_notes(self):
   with tempfile.TemporaryDirectory() as t,patch.object(prepare_workspace,'WORKSPACE',Path(t)):
    (Path(t)/'PROFILE.md').write_text('private profile')
+   (Path(t)/'ASSISTANT_PROFILE.md').write_text('my private persona')
    prepare_workspace.prepare();prepare_workspace.prepare()
+   self.assertEqual((Path(t)/'ASSISTANT_PROFILE.md').read_text(),'my private persona')
    self.assertEqual((Path(t)/'PROFILE.md').read_text(),'private profile')
    self.assertTrue((Path(t)/'strategy-ideas').is_dir())
 if __name__=='__main__':unittest.main()

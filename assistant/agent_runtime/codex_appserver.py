@@ -43,13 +43,17 @@ class CodexAppServerAdapter:
         return args
 
     @staticmethod
-    def input(prompt,images=()):
+    def input(prompt,images=(),skills=()):
         if not isinstance(prompt,str):raise ValueError('Prompt must be text')
         value=[{'type':'text','text':prompt}] if prompt else []
         for image in images or ():
             path=Path(image).resolve()
             if not path.is_file():raise ValueError('Input image file does not exist')
             value.append({'type':'localImage','path':str(path)})
+        for skill in skills or ():
+            path=Path(skill['path']).resolve()
+            if not path.is_file() or not skill.get('name'):raise ValueError('Configured skill entry is missing')
+            value.append({'type':'skill','name':skill['name'],'path':str(path)})
         if not value:raise ValueError('Input must contain text or an image')
         return value
 
@@ -131,7 +135,7 @@ class CodexAppServerAdapter:
         if cancel_event.is_set():self._ready.set();return RunResult(native,'','cancelled','Cancelled before start')
         def emit(kind,**extra):on_event(dict(type=kind,provider='codex',native_session_id=native,**extra))
         try:
-            inputs=self.input(request.prompt,request.images);args=self.command(request)
+            inputs=self.input(request.prompt,request.images,request.config.get('skills',()));args=self.command(request)
             schema=None
             if request.output_schema is not None:
                 path=Path(request.output_schema)
@@ -146,6 +150,7 @@ class CodexAppServerAdapter:
             self._rpc('initialize',{'clientInfo':{'name':'guance_agent_runtime','title':'Guance','version':'1.0'},'capabilities':{'experimentalApi':False}})
             self._write({'method':'initialized'})
             params={'cwd':str(Path(request.cwd).resolve()),'model':request.model,'sandbox':'workspace-write','approvalPolicy':'never','config':CodexAdapter.native_config(request.config)}
+            if request.config.get('instructions'):params['developerInstructions']=request.config['instructions']
             if native:params.update(threadId=native,excludeTurns=True)
             reply=self._rpc('thread/resume' if native else 'thread/start',params)
             reported=reply['thread']['id']

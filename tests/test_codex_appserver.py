@@ -62,6 +62,20 @@ class AppServerTests(unittest.TestCase):
    if any(e.get('native_type')=='fixture/active' for e in self.events) or result:break
    time.sleep(.01)
   return adapter,cancel,result,thread
+ def test_native_skill_and_private_identity_use_rpc_not_process_arguments(self):
+  skill=self.root/'SKILL.md';skill.write_text('fixture skill',encoding='utf8')
+  config={'instructions':'PRIVATE_IDENTITY_SENTINEL','skills':[{'name':'collaboration','path':str(skill)}]}
+  request=RunRequest('hello',self.root,'test',config=config)
+  adapter=CodexAppServerAdapter('fixture');self.assertNotIn('PRIVATE_IDENTITY_SENTINEL',' '.join(adapter.command(request)))
+  self.assertNotIn('PRIVATE_IDENTITY_SENTINEL',' '.join(CodexAdapter('fixture').command(request)))
+  with patch.object(adapter,'command',return_value=[sys.executable,str(self.fixture),'complete']):
+   result=adapter.run(request,self.events.append,threading.Event())
+  self.assertEqual(result.status,'completed')
+  start=next(e['data']['params'] for e in self.events if e.get('native_type')=='fixture/request')
+  self.assertEqual(start['developerInstructions'],'PRIVATE_IDENTITY_SENTINEL')
+  inputs=next(e['data']['input'] for e in self.events if e.get('native_type')=='fixture/active')
+  self.assertEqual(inputs[1],{'type':'skill','name':'collaboration','path':str(skill.resolve())})
+
  def test_existing_cli_session_resumes_and_active_turn_steers_without_restart(self):
   adapter,cancel,result,thread=self.start();image=self.root/'image.png';image.write_bytes(b'fixture-path-only')
   receipt=adapter.steer('new instruction',[str(image)]);thread.join(5)
