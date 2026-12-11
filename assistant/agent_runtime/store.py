@@ -31,6 +31,7 @@ class RuntimeStore:
         ''')
         with self.connect() as db:
             if 'images' not in {r[1] for r in db.execute('PRAGMA table_info(jobs)')}:db.execute('ALTER TABLE jobs ADD COLUMN images TEXT')
+            if 'context_only' not in {r[1] for r in db.execute('PRAGMA table_info(jobs)')}:db.execute('ALTER TABLE jobs ADD COLUMN context_only INTEGER NOT NULL DEFAULT 0')
             db.execute('CREATE TABLE IF NOT EXISTS steering(id TEXT PRIMARY KEY,job_id TEXT NOT NULL,request_id TEXT NOT NULL,prompt TEXT NOT NULL,images TEXT NOT NULL,status TEXT NOT NULL,result TEXT,created TEXT NOT NULL,UNIQUE(job_id,request_id))')
             db.execute('CREATE TABLE IF NOT EXISTS harness_bindings(session_id TEXT,provider TEXT,native_id TEXT,PRIMARY KEY(session_id,provider))')
             db.execute('CREATE TABLE IF NOT EXISTS harness_changes(id INTEGER PRIMARY KEY,session_id TEXT,old_provider TEXT,new_provider TEXT,cwd TEXT,created TEXT)')
@@ -49,6 +50,7 @@ class RuntimeStore:
         d=dict(row)
         for k in ('config','usage','output_schema','images'):d[k]=json.loads(d[k]) if d[k] else None
         d['cancel_requested']=bool(d['cancel_requested'])
+        d['context_only']=bool(d['context_only'])
         d['final_text']=d.get('output') or ''
         if not include_prompt:d.pop('prompt',None)
         return d
@@ -99,10 +101,11 @@ class RuntimeStore:
             return self._session(db.execute('SELECT * FROM sessions WHERE id=?',(identity,)).fetchone())
     def history(self,identity,after=0,limit=100):
         with self.connect() as db:
-            rows=db.execute("SELECT rowid AS cursor,id,prompt,output,status,created,images FROM jobs WHERE session_id=? AND rowid>? AND status='completed' ORDER BY rowid LIMIT ?",(identity,int(after),min(100,max(1,int(limit))))).fetchall()
+            rows=db.execute("SELECT rowid AS cursor,id,prompt,output,status,created,images,context_only FROM jobs WHERE session_id=? AND rowid>? AND status='completed' ORDER BY rowid LIMIT ?",(identity,int(after),min(100,max(1,int(limit))))).fetchall()
             result=[dict(r) for r in rows]
             for row in result:
                 row['images']=json.loads(row['images'] or '[]')
+                row['context_only']=bool(row['context_only'])
                 row['supplements']=[{**dict(r),'images':json.loads(r['images'] or '[]')} for r in db.execute("SELECT id,request_id,prompt,status,created,images FROM steering WHERE job_id=? ORDER BY rowid",(row['id'],))]
             return result
 
@@ -117,7 +120,7 @@ class RuntimeStore:
         if before is not None:where+=' AND e.id<?';args.append(int(before))
         text="CASE WHEN e.type='queued' THEN j.prompt WHEN e.type='steer_result' THEN COALESCE(st.prompt,'') ELSE COALESCE(j.output,'')||COALESCE(j.error,'') END"
         if query:where+=' AND instr('+text+',?)>0';args.append(query)
-        sql=("SELECT e.id AS cursor,e.type,e.created AS recorded,e.payload,j.id AS job_id,j.prompt,j.output,j.error,j.status,j.created,j.finished,j.images,j.idempotency_key,"
+        sql=("SELECT e.id AS cursor,e.type,e.created AS recorded,e.payload,j.id AS job_id,j.prompt,j.output,j.error,j.status,j.created,j.finished,j.images,j.idempotency_key,j.context_only,"
              "st.id AS supplement_id,st.prompt AS supplement_prompt,st.created AS supplement_created,st.request_id,st.images AS supplement_images "
              "FROM events e JOIN jobs j ON j.id=e.job_id LEFT JOIN steering st ON e.type='steer_result' AND st.job_id=j.id AND st.request_id=json_extract(e.payload,'$.request_id') "
              'WHERE '+where+' ORDER BY e.id '+('DESC' if latest else 'ASC')+' LIMIT ?')
@@ -128,8 +131,8 @@ class RuntimeStore:
         entries=[]
         for row in rows:
             value=dict(cursor=row['cursor'],job_id=row['job_id'],recorded=row['recorded'])
-            if row['type']=='queued':value.update(kind='request',prompt=row['prompt'],status='submitted',created=row['created'],request_id=row['idempotency_key'],images=json.loads(row['images'] or '[]'))
-            elif row['type']=='finished':value.update(kind='reply',output=row['output'] or '',error=row['error'],status=json.loads(row['payload']).get('status'),created=row['finished'])
+            if row['type']=='queued':value.update(kind='context' if row['context_only'] else 'request',prompt=row['prompt'],status='submitted',created=row['created'],request_id=row['idempotency_key'],images=json.loads(row['images'] or '[]'))
+            elif row['type']=='finished':value.update(kind='context_result' if row['context_only'] else 'reply',output=row['output'] or '',error=row['error'],status=json.loads(row['payload']).get('status'),created=row['finished'])
             elif row['type']=='interrupted':value.update(kind='result',status='interrupted',error=row['error'],created=row['finished'])
             elif row['type']=='cancel_requested':
                 state=json.loads(row['payload']).get('status')
@@ -148,7 +151,7 @@ class RuntimeStore:
         # returning to a prior native session that missed turns on another harness.
         with self.connect() as db:
             if not db.execute('SELECT 1 FROM harness_changes WHERE session_id=? AND old_provider!=new_provider',(identity,)).fetchone():return ''
-            rows=[dict(r) for r in db.execute("SELECT id,prompt,output,status,error,created,images FROM jobs WHERE session_id=? AND id!=? AND status IN ('completed','failed','cancelled','interrupted') ORDER BY rowid DESC LIMIT 12",(identity,current_job)).fetchall()][::-1]
+            rows=[dict(r) for r in db.execute("SELECT id,prompt,output,status,error,created,images,context_only FROM jobs WHERE session_id=? AND id!=? AND status IN ('completed','failed','cancelled','interrupted') ORDER BY rowid DESC LIMIT 12",(identity,current_job)).fetchall()][::-1]
             for row in rows:
                 row['historical_image_count']=len(json.loads(row.pop('images') or '[]'))
                 row['supplements']=[{k:r[k] for k in ('id','prompt','created')}|{'historical_image_count':len(json.loads(r['images'] or '[]'))} for r in db.execute("SELECT id,prompt,created,images FROM steering WHERE job_id=? AND status='accepted' ORDER BY rowid",(row['id'],))]
@@ -177,9 +180,11 @@ class RuntimeStore:
             receipt={k:event[k] for k in ('request_id','status','accepted') if k in event}
             payload=encode(dict(type=kind,text='事件较长，已截断',data=payload[:98000],truncated=True,**receipt))
         db.execute('INSERT INTO events(job_id,session_id,created,type,payload) VALUES (?,?,?,?,?)',(job['id'],job['session_id'],stamp(),kind,payload))
-    def submit(self,session_id,prompt,idempotency_key=None,config=None,output_schema=None,images=None):
+    def submit(self,session_id,prompt,idempotency_key=None,config=None,output_schema=None,images=None,context_only=False):
         if not isinstance(prompt,str) or not 1<=len(prompt)<=200000:raise ValueError('prompt须为1至200000字')
         images=self.validate_images(images)
+        if type(context_only) is not bool:raise ValueError('context_only must be boolean')
+        if context_only and (not idempotency_key or images or output_schema is not None):raise ValueError('Context updates require an idempotency key and text only')
         if idempotency_key is not None and (not isinstance(idempotency_key,str) or not 1<=len(idempotency_key)<=500):raise ValueError('idempotency_key无效')
         if config is not None and not isinstance(config,dict):raise ValueError('config必须是对象')
         if output_schema is not None and not isinstance(output_schema,str):raise ValueError('output_schema须为文件路径')
@@ -190,12 +195,12 @@ class RuntimeStore:
                 old=db.execute('SELECT * FROM jobs WHERE session_id=? AND idempotency_key=?',(session_id,idempotency_key)).fetchone()
                 if old:
                     prior_schema=json.loads(old['output_schema']) if old['output_schema'] else None
-                    if old['prompt']!=prompt or json.loads(old['config'])!=(config or {}) or prior_schema!=output_schema or json.loads(old['images'] or '[]')!=images:raise ValueError('同一幂等键对应不同任务输入')
+                    if old['prompt']!=prompt or json.loads(old['config'])!=(config or {}) or prior_schema!=output_schema or json.loads(old['images'] or '[]')!=images or bool(old['context_only'])!=context_only:raise ValueError('同一幂等键对应不同任务输入')
                     return self._job(old)
             identity=uuid.uuid4().hex
             db.execute('INSERT INTO jobs(id,session_id,idempotency_key,status,prompt,config,output_schema,created) VALUES (?,?,?,?,?,?,?,?)',
                 (identity,session_id,idempotency_key,'queued',prompt,encode(config or {}),encode(output_schema) if output_schema is not None else None,stamp()))
-            db.execute('UPDATE jobs SET images=? WHERE id=?',(encode(images),identity))
+            db.execute('UPDATE jobs SET images=?,context_only=? WHERE id=?',(encode(images),int(context_only),identity))
             job=db.execute('SELECT * FROM jobs WHERE id=?',(identity,)).fetchone()
             self._event(db,job,dict(type='queued',status='queued'));return self._job(job)
     def job(self,identity,include_prompt=False):
@@ -231,7 +236,10 @@ class RuntimeStore:
             if job is None:raise ValueError('任务不存在')
             if job['status']!='running':return self._job(job)
             if job['cancel_requested']:status='cancelled';error=error or '用户请求取消'
-            if status=='completed' and (not isinstance(output,str) or not output.strip()):status='failed';error='适配器未提供完整最终回复'
+            if status=='completed':
+                if job['context_only']:
+                    if output!='':status='failed';error='Silent context update unexpectedly returned an assistant reply'
+                elif not isinstance(output,str) or not output.strip():status='failed';error='适配器未提供完整最终回复'
             if native_session_id:
                 prior=db.execute('SELECT native_session_id FROM sessions WHERE id=?',(job['session_id'],)).fetchone()[0]
                 if prior and prior!=native_session_id:status='failed';error='适配器试图替换已绑定的原生会话';native_session_id=prior

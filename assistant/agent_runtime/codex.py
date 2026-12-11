@@ -64,6 +64,7 @@ class CodexAdapter:
         return options
 
     def command(self, request: RunRequest) -> list[str]:
+        if request.context_only:raise ValueError('Silent context updates require a harness with append_context support')
         if request.config.get('continue_goals'):
             raise ValueError('Native goal continuation requires the app-server adapter; CLI does not implement it')
         if not self.executable:

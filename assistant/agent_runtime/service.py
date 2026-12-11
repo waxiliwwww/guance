@@ -51,7 +51,7 @@ class RuntimeService:
         self.registry.adapter(data.get('provider','codex'))
         return self.store.create_session(data.get('key'),data.get('provider','codex'),data.get('model'),data.get('cwd'),data.get('config'))
     def submit(self,data):
-        value=self.store.submit(data.get('session_id'),data.get('prompt'),data.get('idempotency_key'),data.get('config'),data.get('output_schema'),data.get('images'))
+        value=self.store.submit(data.get('session_id'),data.get('prompt'),data.get('idempotency_key'),data.get('config'),data.get('output_schema'),data.get('images'),data.get('context_only',False))
         self.wake.set();return value
     def cancel(self,identity):
         value=self.store.cancel(identity)
@@ -91,6 +91,7 @@ class RuntimeService:
                 if current['cancel_requested']:cancel.request_user_cancel()
                 elif self.stop_event.is_set():cancel.set()
                 session=self.store.session(job['session_id']);adapter=self.registry.adapter(session['provider'])
+                if job.get('context_only') and not adapter.capabilities.get('append_context',False):raise ValueError('Current harness does not support silent context updates; no model turn was started')
                 with self.lock:self.adapters[job['id']]=adapter
                 config={**session['config'],**(job['config'] or {})}
                 if self.context_loader or self.session_context_loader:
@@ -102,7 +103,7 @@ class RuntimeService:
                 from .session_tools import bind_session
                 config=bind_session(config,session['id'])
                 request=RunRequest(prompt=job['prompt'],cwd=session['cwd'],model=session['model'],native_session_id=session['native_session_id'],
-                    config=config,output_schema=job['output_schema'],images=tuple(job.get('images') or ()))
+                    config=config,output_schema=job['output_schema'],images=tuple(job.get('images') or ()),context_only=job.get('context_only',False))
                 def event(value):
                     if value.get('provider') not in (None,session['provider']):raise ValueError('运行事件provider与绑定会话不符')
                     self.store.append_event(job['id'],value)

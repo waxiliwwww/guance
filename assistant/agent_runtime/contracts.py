@@ -24,6 +24,7 @@ class RunRequest:
     config: dict[str, Any] = field(default_factory=dict)
     output_schema: str | Path | None = None
     images: tuple[str, ...] = ()
+    context_only: bool = False
 
 @dataclass(frozen=True)
 class RunResult:

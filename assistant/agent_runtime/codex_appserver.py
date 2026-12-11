@@ -20,7 +20,7 @@ class CodexAppServerAdapter:
     capabilities={**CodexAdapter.capabilities,'steer':True,'images':True,
                   'transport':'codex_app_server_stdio','interrupt_mode':'native_turn_interrupt_then_process_tree_fallback',
                   'interactive_approvals':False,'provider':'codex',
-                  'goal_continuation':'opt_in_native_goal_status','goal_stop':'explicit_owner_stop_pauses_native_goal'}
+                  'goal_continuation':'opt_in_native_goal_status','goal_stop':'explicit_owner_stop_pauses_native_goal','append_context':True}
     def __init__(self,executable=None,rpc_timeout=30):
         self.executable=executable or CodexAdapter().executable
         self.rpc_timeout=rpc_timeout
@@ -32,6 +32,8 @@ class CodexAppServerAdapter:
         self._blocked=None
 
     def command(self,request):
+        if type(request.context_only) is not bool:raise ValueError('context_only must be boolean')
+        if request.context_only and (request.images or request.output_schema):raise ValueError('Silent context updates are text only')
         if not self.executable:raise ValueError('Native Codex executable not found')
         if not Path(request.cwd).is_dir():raise ValueError('Working directory does not exist')
         if not request.model.strip():raise ValueError('Model is required')
@@ -166,7 +168,7 @@ class CodexAppServerAdapter:
                 creationflags=(subprocess.CREATE_NO_WINDOW|CREATE_SUSPENDED) if os.name=='nt' else 0,start_new_session=os.name!='nt')
             if owner_job:owner_job.assign_and_resume(self._child)
             for stream,source in ((self._child.stdout,'stdout'),(self._child.stderr,'stderr')):threading.Thread(target=self._read,args=(stream,source),daemon=True).start()
-            self._rpc('initialize',{'clientInfo':{'name':'guance_agent_runtime','title':'Guance','version':'1.0'},'capabilities':{'experimentalApi':continue_goals}})
+            self._rpc('initialize',{'clientInfo':{'name':'guance_agent_runtime','title':'Guance','version':'1.0'},'capabilities':{'experimentalApi':continue_goals or request.context_only}})
             self._write({'method':'initialized'})
             params={'cwd':str(Path(request.cwd).resolve()),'model':request.model,'sandbox':'workspace-write','approvalPolicy':'never','config':CodexAdapter.native_config(request.config)}
             if request.config.get('instructions') and not base_file:params['developerInstructions']=request.config['instructions']
@@ -194,6 +196,11 @@ class CodexAppServerAdapter:
             with self._state_lock:self._thread_id=native;self._running=True
             emit('session',native_type='thread/resume' if request.native_session_id else 'thread/start')
             if self._blocked:raise RuntimeError(self._blocked)
+            if request.context_only:
+                if request.images or request.output_schema:raise ValueError('Silent context updates are text only')
+                self._rpc('thread/inject_items',{'threadId':native,'items':[{'type':'message','role':'user','content':[{'type':'input_text','text':request.prompt}]}]})
+                emit('context',native_type='thread/inject_items',accepted=True)
+                return RunResult(native,'','completed',None,{})
             params={'threadId':native,'input':inputs,'model':request.model,'cwd':str(Path(request.cwd).resolve()),'approvalPolicy':'never'}
             if schema is not None:params['outputSchema']=schema
             turn=self._rpc('turn/start',params)['turn']['id']

@@ -23,6 +23,8 @@ def finish(status='completed',text='final'):
  send({'method':'turn/completed','params':{'threadId':native,'turn':{'id':turn,'status':status,'items':items}}})
 for raw in sys.stdin:
  value=json.loads(raw);method=value.get('method');p=value.get('params',{});identity=value.get('id')
+ if len(sys.argv)>2:
+  with open(sys.argv[2],'a',encoding='utf8') as trace:trace.write(json.dumps(value)+'\n')
  if not method:
   if 'error' in value:finish('interrupted','')
   continue
@@ -40,6 +42,10 @@ for raw in sys.stdin:
   archived=False;send({'id':identity,'result':{'thread':{'id':'different' if scenario=='archived_wrong' else native}}})
  elif method=='thread/archive':
   archived=True;send({'id':identity,'result':{}})
+ elif method=='thread/inject_items':
+  send({'method':'fixture/injected','params':p})
+  if scenario=='inject_unknown':continue
+  send({'id':identity,'result':{}})
  elif method=='thread/goal/get':send({'id':identity,'result':{'goal':goal}})
  elif method=='thread/goal/set':
   goal={**(goal or {}),**p};send({'id':identity,'result':{'goal':goal}})
@@ -83,6 +89,20 @@ class AppServerTests(unittest.TestCase):
    if any(e.get('native_type')=='fixture/active' for e in self.events) or result:break
    time.sleep(.01)
   return adapter,cancel,result,thread
+ def test_context_append_has_no_model_turn_or_ack_and_unknown_is_not_replayed(self):
+  for scenario,expected in (('archived','completed'),('inject_unknown','failed')):
+   with self.subTest(scenario=scenario):
+    events=[];adapter=CodexAppServerAdapter('fixture',rpc_timeout=.3)
+    trace=self.root/(scenario+'-context.jsonl')
+    with patch.object(adapter,'command',return_value=[sys.executable,str(self.fixture),scenario,str(trace)]):
+     result=adapter.run(RunRequest('authentic user correction',self.root,'test',NATIVE,config={'continue_goals':True},context_only=True),events.append,threading.Event())
+    self.assertEqual(result.status,expected);self.assertEqual(result.final_text,'');self.assertEqual(result.usage,{})
+    calls=[json.loads(line) for line in trace.read_text(encoding='utf8').splitlines()]
+    self.assertEqual(sum(e.get('method')=='thread/inject_items' for e in calls),1)
+    self.assertFalse(any(e.get('method') in ('turn/start','thread/goal/get','thread/goal/set') for e in calls))
+    injected=next(e['params']['items'] for e in calls if e.get('method')=='thread/inject_items')
+    self.assertEqual(injected,[{'type':'message','role':'user','content':[{'type':'input_text','text':'authentic user correction'}]}])
+    if scenario=='archived':self.assertTrue(any(e.get('native_type')=='thread/archive' and e.get('restored') for e in events))
  def test_native_skill_and_private_identity_use_rpc_not_process_arguments(self):
   skill=self.root/'SKILL.md';skill.write_text('fixture skill',encoding='utf8')
   config={'instructions':'PRIVATE_IDENTITY_SENTINEL','skills':[{'name':'collaboration','path':str(skill)}]}
