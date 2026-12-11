@@ -3,9 +3,11 @@ import json
 import re
 import math
 import copy,threading,time
+import socket,ssl
 from datetime import datetime, timezone, timedelta
 from urllib.request import Request, urlopen
-from urllib.parse import quote as encode_query
+from urllib.parse import quote as encode_query,urlparse
+from urllib.error import URLError,HTTPError
 
 CN = timezone(timedelta(hours=8))
 BENCHMARKS={'sh000001':'上证指数','sz399006':'创业板指','sh000688':'科创50','bj899050':'北证50'}
@@ -34,11 +36,34 @@ def symbol_for(code):
     return ('sh' if code.startswith(('5','6')) else 'sz') + code
 
 
+class MarketTransportError(ValueError):
+    """Safe provider diagnostics, without copying URLs or exception payloads."""
+    def __init__(self,host,reason,attempts):
+        self.details=dict(host=host,reason=reason,attempts=attempts)
+        super().__init__(f'行情请求失败（{host}；{reason}；已尝试{attempts}次），本次暂停判断。')
+
 def get_text(url, encoding='utf-8'):
     request = Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Referer': 'https://gu.qq.com/'})
-    with urlopen(request, timeout=12) as response:
-        raw = response.read(4_000_000)
-    return raw.decode(encoding)
+    # A single transient transport failure must not poison a whole polling interval.
+    # Retry only this read-only request, never invalid prices/provider payloads.
+    for attempt in (1,2):
+        try:
+            with urlopen(request, timeout=12) as response:
+                raw = response.read(4_000_000)
+            return raw.decode(encoding)
+        except (URLError,TimeoutError,ConnectionError,ssl.SSLError) as exc:
+            if isinstance(exc,HTTPError):
+                reason='HTTP '+str(exc.code)
+                retry=exc.code in (408,429,500,502,503,504)
+            else:
+                cause=getattr(exc,'reason',exc)
+                reason=('连接超时' if isinstance(cause,(TimeoutError,socket.timeout)) else
+                        'TLS连接失败' if isinstance(cause,ssl.SSLError) else
+                        '域名解析失败' if isinstance(cause,socket.gaierror) else '网络连接失败')
+                retry=True
+            if attempt==2 or not retry:
+                raise MarketTransportError(urlparse(url).hostname or '行情源',reason,attempt) from exc
+            time.sleep(.2)
 
 def minute_samples(code,fetch=None):
     """One validated provider contract for main charts and compact charts."""

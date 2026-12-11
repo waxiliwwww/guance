@@ -135,14 +135,16 @@ class Monitor:
             for watch in self.store.watches():
                 if self.stop.is_set():break
                 code=watch['code'];old=self.store.cache(code)
+                stage='quote'
                 try:
                     q=self.market.quote(code)
+                    stage='history'
                     # Reuse history within the same date; closing must obtain complete bars.
                     cached=old.get('bars',[])
                     if old.get('history_date')==now.date().isoformat() and session(now)=='intraday' and cached and cached[-1]['date']==q['date']:
                         bars=cached
                     else:bars=self.market.history(code)
-                    now=clock or now_cn()
+                    stage='validation';now=clock or now_cn()
                     if not bars or bars[-1]['date']!=q['date']:
                         raise ValueError('历史行情尚未更新至当前报价日期，等待数据同步。')
                     prior=[b for b in bars if b['date']<q['date']]
@@ -180,7 +182,8 @@ class Monitor:
                     with self.lock:
                         current=next((w for w in self.store.watches() if w['code']==code),None)
                         if not current or self.stop.is_set():continue
-                        self.store.put_cache(code,{**old,'health':'数据异常','message':error,'checked':now.isoformat(),'signal':'本次未判断'})
+                        self.store.put_cache(code,{**old,'health':'数据异常','message':error,'checked':now.isoformat(),'signal':'本次未判断',
+                                                   'error_details':dict(stage=stage,type=type(exc).__name__,**getattr(exc,'details',{}))})
                         if current['enabled']:self.notify_event(code,'数据异常',watch['name']+' '+code+'\n'+error,'error:'+code+':'+now.date().isoformat(),push=self.store.setting('enabled',True))
             self.last_check=now.isoformat()
         finally:
