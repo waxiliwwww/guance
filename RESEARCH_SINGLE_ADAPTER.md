@@ -35,6 +35,8 @@
 
 原单ETF账本的指标与每5日规则按原始实际报价序列计数；适配器不插入新报价改变其索引。输出对齐完整主日历：上市/200条预热之前保留该cell现金份额；显式verified_halts内的停牌日延续前日估值并标注。未知缺失日线、缺公司行动、原始价异常、主日历漏日均报错，不解释成没有信号。
 
+原单ETF内核不支持同生效区间发生拆并与现金分红，故在任何指标/账本计算前拒绝。`validate_actions(raw, action, code)`可供共享数据质量阶段调用；它严格按原加载器的相邻报价区间合并事件：拆并previous_date<=event_date<current_date，分红previous_date<ex_date<=current_date。不同自然事件日期但落入同一停牌后恢复区间也会拒绝，不能悄悄改冻结公式。单独拆并、单独分红及不同生效区间仍沿原逻辑。
+
 原冻结simulate要求区间内索引i>=200的可计算日线至少30条：0条时为cash_only_warmup，整段保留现金；1..29条明确报错，主流程数据质量预检应一次列出不足的格子，要求调整计分区间。不能删除样本、补未来数据或把这类未计算格子当成现金收益。首版真实profile默认从2024-01-01计分，可避开旧上市首年的该限制；最终仍须按实际数据预检。
 
 result保留原equity、order_log及费用；trades仅含自然完成周期并加asset='stock'。终末forced估值单独存terminal_valuations，不计自然交易数/胜率/PF；其账面价值和原估计退出费用仍保留在NAV。terminal_provision是原closing_cost_provision的同义字段；gross_profit/gross_loss与gross_profits/gross_losses同时提供给共享汇总。signal_log为空且signal_log_available=false，原账本没有明确保存的信号不会伪造出来。

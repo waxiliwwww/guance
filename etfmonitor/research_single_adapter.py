@@ -160,6 +160,19 @@ def _actions(actions, code):
     return value
 
 
+def validate_actions(raw, action, code=''):
+    """Reject action combinations the frozen single ledger cannot represent.
+
+    Match its actual adjacent-quote effective windows; this check does not
+    calculate returns, adjust prices or silently repair the frozen formula.
+    """
+    for previous,current in zip(raw,raw[1:]):
+        split=any(previous['date']<=e['date']<current['date'] for e in action['splits'])
+        dividend=any(previous['date']<e['ex']<=current['date'] and e['cash_per_share']>0 for e in action['dividends'])
+        if split and dividend:
+            raise ValueError('固定单ETF账本不支持同生效区间拆并与现金分红: '+code+' '+current['date'])
+
+
 def compute(root, plan, cell):
     """One fixed rule, one ETF sleeve, one cost and one requested window."""
     root = Path(root); manifest = json.loads((root/'manifest.json').read_text(encoding='utf-8'))
@@ -174,6 +187,7 @@ def compute(root, plan, cell):
     code = cell['code']; dataset,raw = _raw(root,manifest,code)
     _,master = _raw(root,manifest,manifest['bond'])
     action = _actions(actions,code)
+    validate_actions(raw,action,code)
     dates = [r['date'] for r in master if start<=r['date']<=end]
     if len(dates)<2 or master[-1]['date']<end:raise ValueError('主交易日历缺少请求区间数据')
     observed = {r['date'] for r in raw}; calendar = {r['date'] for r in master}

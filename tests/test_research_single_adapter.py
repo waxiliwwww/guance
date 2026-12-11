@@ -105,6 +105,19 @@ class SingleAdapterTests(unittest.TestCase):
         c['window']['start']=self.raw[-20]['date']
         with self.assertRaisesRegex(ValueError,'30根'):a.compute(self.root,p,c)
 
+    def test_same_effective_window_split_and_dividend_reject_before_calculation(self):
+        action=dict(splits=[dict(date=self.raw[249]['date'],ratio=2)],
+            dividends=[dict(ex=self.raw[250]['date'],pay=self.raw[253]['date'],cash_per_share=.1)])
+        with self.assertRaisesRegex(ValueError,'同生效区间拆并与现金分红'):
+            a.validate_actions(self.raw,action,'512690')
+        actions={c:dict(splits=[],dividends=[]) for c in ('512690','511010')};actions['512690']=action
+        _,plan,cell=snapshot(self.root,self.raw,self.raw,actions)
+        with self.assertRaisesRegex(ValueError,'同生效区间拆并与现金分红'):
+            a.compute(self.root,plan,cell)
+        # Adjacent but different effective windows remain supported.
+        action['dividends'][0]['ex']=self.raw[251]['date']
+        a.validate_actions(self.raw,action,'512690')
+
     def test_changed_runtime_protocol_data_and_dependency_fail_closed(self):
         original=self.root/'runtime/single/rules.py';original.write_bytes(original.read_bytes()+b'\n')
         with self.assertRaisesRegex(ValueError,'快照文件变化'):a.compute(self.root,self.plan,self.cell)
