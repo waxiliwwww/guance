@@ -65,6 +65,7 @@ def make_server(monitor,port=18765):
                 except (ValueError,TypeError) as e:return self.reply({'error':str(e)},400)
             if path=='/api/annotations':return self.reply(monitor.annotations.list())
             if path=='/api/workbench':return self.reply(monitor.workbench.snapshot())
+            if path=='/api/assistant/monitor':return self.reply(monitor.proactive.snapshot())
             if path=='/api/demo':return self.reply(monitor.demo())
             if path in ('/api/search','/api/intraday','/api/quote'):
                 query=parse_qs(urlparse(self.path).query)
@@ -164,6 +165,12 @@ def make_server(monitor,port=18765):
                 elif path=='/api/movements/config':
                     with monitor.lock:monitor.movements.configure(data)
                     result=monitor.movements.get()
+                elif path=='/api/assistant/monitor/configure':result=monitor.proactive.configure(data)
+                elif path=='/api/assistant/monitor/request':result=monitor.proactive.request(data)
+                elif path=='/api/assistant/monitor/claim':result=monitor.proactive.claim(data)
+                elif path=='/api/assistant/monitor/complete':result=monitor.proactive.complete(data)
+                elif path=='/api/assistant/monitor/fail':result=monitor.proactive.fail(data)
+                elif path=='/api/assistant/monitor/delivery':result=monitor.proactive.delivery(data)
                 elif path=='/api/settings':monitor.configure(data);result={'ok':True}
                 elif path=='/api/check':result={'started':monitor.launch_check()}
                 elif path=='/api/notify/test':result=monitor.test_notification()

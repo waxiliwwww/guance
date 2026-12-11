@@ -1,0 +1,77 @@
+import json,tempfile,unittest,threading,urllib.request
+from datetime import datetime,timedelta
+from unittest.mock import patch
+from etfmonitor.storage import Store
+from etfmonitor.service import Monitor
+from etfmonitor.market import CN
+from etfmonitor.server import make_server
+
+class Notifier:
+    def configured(self):return False
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.m=Monitor(Store(self.tmp.name),None,Notifier());self.p=self.m.proactive
+        self.now=datetime(2026,12,11,10,1,tzinfo=CN)
+        self.m.store.add('159516','设备ETF')
+        self.m.store.put_cache('159516',dict(quote=dict(price=1,previous=1,date='2026-12-11',timestamp=self.now.isoformat()),quote_error=''))
+        self.p.configure({'enabled':True})
+    def tearDown(self):self.m.close();self.tmp.cleanup()
+    def event(self,key='x',age=0,kind='确认'):
+        return self.m.store.event('159516',kind,(self.now-timedelta(seconds=age)).isoformat(),'事实',key,'仅记录')
+    def test_baseline_dedup_expiry_and_no_feedback(self):
+        self.p.configure({'enabled':False});self.event('history');self.p.configure({'enabled':True});self.p.tick(self.now)
+        self.assertEqual(self.p.snapshot()['counts'],{'pending':1}) # periodic only
+        self.event('new');self.event('old',age=400);self.event('analysis',kind='智能体研判')
+        self.p.tick(self.now);self.p.tick(self.now)
+        self.assertEqual(self.p.snapshot()['counts'],{'pending':2})
+        again=Monitor(Store(self.tmp.name),None,Notifier()).proactive
+        again.tick(self.now);self.assertEqual(again.snapshot()['counts'],{'pending':2})
+        again.tick(self.now+timedelta(minutes=16));self.assertEqual(again.snapshot()['counts'].get('expired'),2)
+    def test_no_periodic_work_closed_or_stale(self):
+        self.p.tick(self.now.replace(hour=17))
+        self.assertFalse(self.p.snapshot()['counts'])
+        self.p.tick(self.now+timedelta(days=3))
+        self.assertFalse(self.p.snapshot()['counts'])
+    def test_claim_lease_idempotent_completion_and_chart_record(self):
+        self.p.tick(self.now);self.event('new');self.p.tick(self.now)
+        with patch('etfmonitor.proactive.now_cn',return_value=self.now):
+            claim=self.p.claim({'worker':'test'})['job'];self.assertEqual(claim['kind'],'event')
+            self.assertEqual(self.p.claim({'worker':'second'})['job']['kind'],'observation')
+            self.assertIsNone(self.p.claim({'worker':'third'})['job'])
+            body=dict(id=claim['id'],lease=claim['lease'],result=dict(analysis='先核对事实和条件，不生成仓位',notify=True,sources=['本机事件'],actions=['条件失效时不执行']))
+            with self.assertRaises(ValueError):self.p.complete({**body,'lease':'wrong'})
+            first=self.p.complete(body);second=self.p.complete(body)
+            self.assertFalse(first['reused']);self.assertTrue(second['reused'])
+            self.assertEqual(len(self.m.workbench.records('notes')),1)
+            self.assertEqual(len([e for e in self.m.store.events() if e['kind']=='智能体研判']),1)
+            self.assertEqual(self.m.workbench.records('notes')[0]['source_event_id'],claim['payload']['event']['id'])
+            self.p.delivery(dict(id=claim['id'],delivery={'qq':{'status':'sent','error':''}}))
+            self.p.delivery(dict(id=claim['id'],delivery={'qq':{'status':'sent','error':''}}))
+            saved=next(j for j in self.p.snapshot()['jobs'] if j['id']==claim['id'])
+            self.assertEqual(saved['result']['delivery']['qq']['status'],'sent')
+    def test_closed_manual_test_and_pause(self):
+        closed=self.now.replace(hour=19)
+        self.p.configure({'enabled':False})
+        with patch('etfmonitor.proactive.now_cn',return_value=closed):
+            self.p.request(dict(kind='test',question='验证通道'))
+            j=self.p.claim({'worker':'test'})['job'];self.assertEqual(j['kind'],'test')
+            self.p.complete(dict(id=j['id'],lease=j['lease'],result=dict(analysis='测试回执',notify=True,sources=[],actions=[])))
+        self.assertFalse(self.m.store.events())
+    def test_http_csrf_and_queue_contract(self):
+        server=make_server(self.m,0);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        base='http://127.0.0.1:'+str(server.server_port)
+        try:
+            state=json.load(urllib.request.urlopen(base+'/api/state'))
+            def post(path,data,token):
+                req=urllib.request.Request(base+'/api/assistant/monitor/'+path,data=json.dumps(data).encode(),headers={'Content-Type':'application/json','X-App-Token':token})
+                return json.load(urllib.request.urlopen(req))
+            with self.assertRaises(urllib.error.HTTPError):post('request',{'kind':'test'},'wrong')
+            post('request',{'kind':'test'},state['csrf'])
+            job=post('claim',{'worker':'integration'},state['csrf'])['job'];self.assertEqual(job['kind'],'test')
+            result=post('complete',dict(id=job['id'],lease=job['lease'],result=dict(analysis='HTTP回执',notify=True,sources=[],actions=[])),state['csrf'])
+            self.assertEqual(result['status'],'complete')
+            self.assertEqual(json.load(urllib.request.urlopen(base+'/api/assistant/monitor'))['counts']['complete'],1)
+        finally:server.shutdown();server.server_close();thread.join(2)
+
+if __name__=='__main__':unittest.main()

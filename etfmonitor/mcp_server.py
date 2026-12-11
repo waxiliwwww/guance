@@ -49,6 +49,18 @@ def build_server(port=18765,mcp_port=18766):
         """查看方案、执行进度/错误/命中、点评讨论及展示命令。capabilities列出可执行条件。不要将未完成或unknown称没有机会。"""
         return request('/api/workbench')
     @app.tool()
+    def get_assistant_monitor()->dict:
+        """读取主动监控开关、交易时段、队列、worker心跳和已保存研判；通道手机送达需另核回执。"""
+        return request('/api/assistant/monitor')
+    @app.tool()
+    def configure_assistant_monitor(enabled:bool)->dict:
+        """按用户明确要求启停主动研判。复用既有事实事件、盘中30分钟观察；模型worker/微信QQ发送需已运行。不会下单或启用交易策略。"""
+        return request('/api/assistant/monitor/configure',dict(enabled=enabled))
+    @app.tool()
+    def request_assistant_check(kind:str='manual',question:str='核对监控运行状态和数据时间；没有新证据时不要给买卖指令。')->dict:
+        """提交一次manual分析或test收发验收，非交易时段也可运行。创建队列不等于研判/手机送达已完成，用get_assistant_monitor核对。"""
+        return request('/api/assistant/monitor/request',dict(kind=kind,question=question))
+    @app.tool()
     def get_saved_revision(kind:str,id:str,revision:int)->dict:
         """读取plan/note的已保存版本，核对旧条件、讨论原文与执行结果。"""
         from urllib.parse import urlencode

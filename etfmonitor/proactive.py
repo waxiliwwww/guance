@@ -1,0 +1,184 @@
+"""Durable model work queue over the monitor's existing facts and events.
+
+This module does not fetch prices, run a model or send an external message.
+Workers claim bounded leases, deliver the immediate fact, then return analysis.
+"""
+import json,secrets,uuid
+from datetime import datetime,timedelta
+from .market import now_cn,session,quote_ready,BENCHMARKS
+
+def dumps(v):return json.dumps(v,ensure_ascii=False,allow_nan=False)
+
+class Proactive:
+    def __init__(self,monitor):
+        self.m=monitor;self.store=monitor.store
+        with self.store.connect() as db:
+            db.executescript('''CREATE TABLE IF NOT EXISTS assistant_jobs(
+                id TEXT PRIMARY KEY, unique_key TEXT UNIQUE, kind TEXT, created TEXT,
+                expires TEXT, status TEXT, payload TEXT, worker TEXT, lease TEXT,
+                lease_until TEXT, result TEXT, error TEXT, finished TEXT);
+                CREATE TABLE IF NOT EXISTS assistant_meta(key TEXT PRIMARY KEY,value TEXT);''')
+    def enabled(self):return self.store.setting('assistant:monitor',{}).get('enabled',False)
+    def configure(self,d):
+        if type(d.get('enabled')) is not bool:raise ValueError('enabled必须为布尔值')
+        was_enabled=self.enabled()
+        self.store.set_setting('assistant:monitor',dict(enabled=d['enabled'],updated=now_cn().isoformat()))
+        if d['enabled'] and not was_enabled:
+            with self.store.connect() as db:
+                maximum=db.execute('SELECT COALESCE(MAX(id),0) FROM events').fetchone()[0]
+                db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('event_cursor',?)",(str(maximum),))
+        if not d['enabled']:
+            with self.store.connect() as db:db.execute("UPDATE assistant_jobs SET status='cancelled',error='主动监控已暂停' WHERE status='pending'")
+        return self.snapshot()
+    def facts(self,now):
+        rows=[]
+        for w in self.store.watches():
+            c=self.store.cache(w['code']);q=c.get('quote');ready=False;reason='缺少报价'
+            if q:
+                try:ready,reason=quote_ready(q,now)
+                except (ValueError,TypeError,KeyError):reason='报价时间无效'
+            rows.append(dict(code=w['code'],name=w['name'],alert_enabled=bool(w['enabled']),quote=q,
+                checked=c.get('quote_checked') or c.get('checked'),quote_error=c.get('quote_error',''),
+                health=c.get('health'),message=c.get('message'),signal=c.get('signal'),analysis=c.get('analysis'),
+                ready=ready,unready_reason=reason))
+        indices=[]
+        for code,name in BENCHMARKS.items():
+            c=self.store.cache(code)
+            indices.append(dict(code=code,name=name,quote=c.get('quote'),quote_error=c.get('quote_error','')))
+        return dict(as_of=now.isoformat(),watches=rows,benchmarks=indices,benchmark_snapshot=self.store.setting('assistant:benchmarks',{'available':False,'reason':'后台尚未取得指数报价'}),
+            context=self.m.context.cached or {'available':False,'reason':'后台尚无市场背景快照'},
+            movements=self.m.movements.get(),plans=self.m.workbench.records('plans'),
+            strategy_status='尚无通过个人适配与独立未来验证的可执行策略；不得推导实盘仓位')
+    def refresh_benchmarks(self):
+        # Reuse the same parser/cache as the dashboard, with stale/error intact.
+        now=now_cn()
+        if not self.enabled() or session(now)!='intraday':return
+        with self.store.connect() as db:
+            row=db.execute("SELECT value FROM assistant_meta WHERE key='benchmark_attempt'").fetchone()
+        if row and (now-datetime.fromisoformat(row['value'])).total_seconds()<30:return
+        with self.store.connect() as db:db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('benchmark_attempt',?)",(now.isoformat(),))
+        try:value=dict(available=True,**self.m.context.quotes())
+        except Exception as e:value=dict(available=False,error=type(e).__name__,attempted_at=now.isoformat())
+        self.store.set_setting('assistant:benchmarks',value)
+    def _insert(self,db,kind,key,payload,now,seconds=900):
+        identity=uuid.uuid4().hex
+        db.execute('INSERT OR IGNORE INTO assistant_jobs(id,unique_key,kind,created,expires,status,payload) VALUES (?,?,?,?,?,?,?)',
+            (identity,key,kind,now.isoformat(),(now+timedelta(seconds=seconds)).isoformat(),'pending',dumps(payload)))
+    def tick(self,clock=None):
+        now=clock or now_cn()
+        with self.m.lock,self.store.connect() as db:
+            db.execute("UPDATE assistant_jobs SET status='expired',error='超过有效时间，未补发旧研判' WHERE status IN ('pending','running') AND expires<?",(now.isoformat(),))
+            if not self.enabled():return
+            last=db.execute("SELECT value FROM assistant_meta WHERE key='event_cursor'").fetchone()
+            # Turning this feature on never replays the monitor's old history.
+            if last is None:
+                old_id=db.execute('SELECT COALESCE(MAX(id),0) FROM events').fetchone()[0]
+                db.execute("INSERT INTO assistant_meta VALUES ('event_cursor',?)",(str(old_id),))
+            else:old_id=int(last['value'])
+            events=[dict(r) for r in db.execute('SELECT * FROM events WHERE id>? ORDER BY id',(old_id,))]
+            facts=None
+            for e in events:
+                if e['id']<=old_id:continue
+                if e['kind'] in ('测试','智能体研判','助手验收'):continue
+                try:age=(now-datetime.fromisoformat(e['created'])).total_seconds()
+                except (ValueError,TypeError):continue
+                if not -60<=age<=180:continue
+                if facts is None:facts=self.facts(now)
+                self._insert(db,'event','event:'+str(e['id']),dict(event=e,**facts),now)
+            db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('event_cursor',?)",(str(events[-1]['id'] if events else old_id),))
+            # Only live trading sessions create periodic work. A stale trading-day
+            # quote cannot make a holiday or a suspended instrument look current.
+            if session(now)!='intraday':return
+            if facts is None:facts=self.facts(now)
+            if not any(w['ready'] and not w['quote_error'] for w in facts['watches']):return
+            minutes=now.hour*60+now.minute
+            slot=now.date().isoformat()+':'+str(minutes//30)
+            self._insert(db,'observation','observation:'+slot,facts,now)
+            db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('last_tick',?)",(now.isoformat(),))
+    def request(self,d):
+        kind=d.get('kind','manual')
+        if kind not in ('manual','test'):raise ValueError('手动任务kind仅支持manual或test')
+        question=d.get('question','核对监控运行状态和数据时间；没有新证据时不要给买卖指令。')
+        if not isinstance(question,str) or not 1<=len(question)<=2000:raise ValueError('问题长度无效')
+        now=now_cn()
+        with self.m.lock,self.store.connect() as db:
+            self._insert(db,kind,kind+':'+uuid.uuid4().hex,dict(question=question,**self.facts(now)),now)
+        return self.snapshot()
+    def claim(self,d):
+        worker=d.get('worker')
+        if not isinstance(worker,str) or not 1<=len(worker)<=80:raise ValueError('worker长度无效')
+        now=now_cn();self.tick(now)
+        with self.store.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('worker_poll',?)",(dumps(dict(worker=worker,at=now.isoformat())),))
+            db.execute("UPDATE assistant_jobs SET status='pending',worker=NULL,lease=NULL WHERE status='running' AND lease_until<? AND expires>?",(now.isoformat(),now.isoformat()))
+            query="SELECT * FROM assistant_jobs WHERE status='pending' AND expires>?"
+            if not self.enabled():query+=" AND kind IN ('manual','test')"
+            row=db.execute(query+" ORDER BY CASE kind WHEN 'test' THEN 0 WHEN 'manual' THEN 0 WHEN 'event' THEN 1 ELSE 2 END,created LIMIT 1",(now.isoformat(),)).fetchone()
+            if not row:return {'job':None}
+            lease=secrets.token_urlsafe(24);until=min(datetime.fromisoformat(row['expires']),now+timedelta(seconds=360)).isoformat()
+            db.execute("UPDATE assistant_jobs SET status='running',worker=?,lease=?,lease_until=? WHERE id=?",(worker,lease,until,row['id']))
+            db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('worker_claim',?)",(dumps(dict(worker=worker,at=now.isoformat(),id=row['id'])),))
+            return dict(job=dict(id=row['id'],kind=row['kind'],created=row['created'],expires=row['expires'],lease=lease,lease_until=until,payload=json.loads(row['payload'])))
+    def complete(self,d):
+        result=d.get('result')
+        if not isinstance(result,dict):raise ValueError('result格式无效')
+        analysis=result.get('analysis');notify=result.get('notify');sources=result.get('sources',[]);actions=result.get('actions',[])
+        if not isinstance(analysis,str) or not 1<=len(analysis)<=6000 or type(notify) is not bool:raise ValueError('analysis/notify格式无效')
+        if not isinstance(sources,list) or len(sources)>20 or not isinstance(actions,list) or len(actions)>20 or len(dumps(sources))+len(dumps(actions))>1700:raise ValueError('sources/actions格式无效或超过1700字')
+        now=now_cn()
+        with self.m.lock,self.store.connect() as db:
+            db.execute('BEGIN IMMEDIATE');row=db.execute('SELECT * FROM assistant_jobs WHERE id=?',(d.get('id'),)).fetchone()
+            if not row:raise ValueError('任务不存在')
+            if row['lease']!=d.get('lease'):raise ValueError('领取凭证已变化')
+            if row['status']=='complete':return dict(id=row['id'],status='complete',result=json.loads(row['result']),reused=True)
+            if row['status']!='running' or row['expires']<now.isoformat() or row['lease_until']<now.isoformat():raise ValueError('任务已失效；不发布旧研判')
+            payload=json.loads(row['payload']);event=payload.get('event');codes=[event['code']] if event and event.get('code') else [w['code'] for w in payload['watches']][:30]
+            body=analysis+'\n\n依据：'+dumps(sources)+'\n条件化操作参考：'+dumps(actions)
+            notes=self.m.workbench.records('notes');note_id=None
+            if len(notes)<300:
+                note_id=uuid.uuid5(uuid.NAMESPACE_URL,'guance:assistant:'+row['id']).hex
+                note=dict(id=note_id,title='助手验收' if row['kind']=='test' else '自动观察研判',body=body,codes=codes,kind='commentary',source='本机观策智能体',created=now.isoformat(),updated=now.isoformat(),revision=1,assistant_job_id=row['id'],source_event_id=event['id'] if event else None)
+                db.execute('INSERT OR REPLACE INTO settings VALUES (?,?)',('workbench:notes',dumps([note]+notes)))
+            event_ids=[]
+            if row['kind']!='test':
+                for code in codes:
+                    key='assistant:'+row['id']+':'+code
+                    db.execute("INSERT OR IGNORE INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)",(code,'智能体研判',now.isoformat(),body,'仅记录',key))
+                    event_ids.append(db.execute('SELECT id FROM events WHERE unique_key=?',(key,)).fetchone()[0])
+            final={**result,'note_id':note_id,'note_status':'saved' if note_id else 'capacity_reached_result_preserved','event_ids':event_ids}
+            db.execute("UPDATE assistant_jobs SET status='complete',result=?,finished=? WHERE id=?",(dumps(final),now.isoformat(),row['id']))
+            db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('worker_complete',?)",(dumps(dict(worker=row['worker'],at=now.isoformat(),id=row['id'])),))
+            return dict(id=row['id'],status='complete',result=final,reused=False)
+    def fail(self,d):
+        error=d.get('error','研判未完成')
+        if not isinstance(error,str) or not 1<=len(error)<=1000:raise ValueError('错误长度无效')
+        with self.store.connect() as db:
+            n=db.execute("UPDATE assistant_jobs SET status='failed',error=?,finished=? WHERE id=? AND lease=? AND status='running'",(error,now_cn().isoformat(),d.get('id'),d.get('lease'))).rowcount
+        if not n:raise ValueError('领取凭证无效或任务已结束')
+        return {'ok':True}
+    def delivery(self,d):
+        delivery=d.get('delivery')
+        if not isinstance(delivery,dict) or set(delivery)-{'weixin','qq'} or len(dumps(delivery))>3000:raise ValueError('投递回执格式无效')
+        for receipt in delivery.values():
+            if not isinstance(receipt,dict) or not isinstance(receipt.get('status'),str) or not 1<=len(receipt['status'])<=40:raise ValueError('渠道status格式无效')
+            if not isinstance(receipt.get('error',''),str) or len(receipt.get('error',''))>500:raise ValueError('渠道error格式无效')
+        with self.store.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute("SELECT result FROM assistant_jobs WHERE id=? AND status='complete'",(d.get('id'),)).fetchone()
+            if not row:raise ValueError('仅可回填已完成研判的投递回执')
+            result=json.loads(row['result']);result['delivery']={**result.get('delivery',{}),**delivery}
+            db.execute('UPDATE assistant_jobs SET result=? WHERE id=?',(dumps(result),d['id']))
+        return dict(id=d['id'],delivery=result['delivery'])
+    def snapshot(self):
+        with self.store.connect() as db:
+            counts={r['status']:r['n'] for r in db.execute('SELECT status,COUNT(*) n FROM assistant_jobs GROUP BY status')}
+            jobs=[]
+            for r in db.execute('SELECT id,kind,created,expires,status,worker,lease_until,result,error,finished,payload FROM assistant_jobs ORDER BY created DESC LIMIT 30'):
+                value=dict(r);payload=json.loads(value.pop('payload'));event=payload.get('event')
+                value.update(result=json.loads(r['result']) if r['result'] else None,source_event_id=event['id'] if event else None,
+                    codes=[event['code']] if event and event.get('code') else [w['code'] for w in payload.get('watches',[])])
+                jobs.append(value)
+            last=db.execute("SELECT value FROM assistant_meta WHERE key='last_tick'").fetchone()
+            worker={r['key'].removeprefix('worker_'):json.loads(r['value']) for r in db.execute("SELECT key,value FROM assistant_meta WHERE key LIKE 'worker_%'")}
+        return dict(enabled=self.enabled(),phase=session(now_cn()),periodic_seconds=1800,event_scan_seconds=5,event_max_age_seconds=180,job_ttl_seconds=900,lease_seconds=360,last_tick=last['value'] if last else None,loop_error=self.store.setting('assistant:loop_error'),benchmark_loop_error=self.store.setting('assistant:benchmark_loop_error'),worker=worker,counts=counts,jobs=jobs,external_news_collection=False,model_worker_required=True)

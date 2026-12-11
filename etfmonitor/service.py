@@ -14,6 +14,7 @@ from .market_context import MarketContext
 from .movements import Movements
 from .workbench import Workbench
 from .annotations import Annotations
+from .proactive import Proactive
 
 CANDIDATES=[{'code':'159516','name':'半导体设备ETF国泰'},{'code':'518880','name':'黄金ETF华安'},{'code':'513120','name':'港股创新药ETF广发'}]
 
@@ -29,6 +30,7 @@ class Monitor:
         self.context=MarketContext(store);self.movements=Movements(store)
         self.quote_worker=None
         self.workbench=Workbench(self);self.annotations=Annotations(self);self.plan_worker=None
+        self.proactive=Proactive(self);self.proactive_worker=None;self.proactive_context_worker=None
         # A crashed in-flight send is ambiguous: never blindly repeat an external message.
         for e in store.pending_deliveries():
             if e['delivery'] in ('待发送','发送中'):store.delivery(e['id'],'结果未知','上次发送时运行中断，请核对微信，不自动重复发送')
@@ -39,7 +41,7 @@ class Monitor:
         return read(self.store.directory)
     def state(self):
         rows=[{**w,'data':self.store.cache(w['code'])} for w in self.store.watches()]
-        return dict(workbench=self.workbench.snapshot(),version=__version__,movements=self.movements.get(),watches=rows,events=self.store.events(),episodes=self.store.episodes(),
+        return dict(assistant_monitor=self.proactive.snapshot(),workbench=self.workbench.snapshot(),version=__version__,movements=self.movements.get(),watches=rows,events=self.store.events(),episodes=self.store.episodes(),
                     candidates=CANDIDATES,enabled=self.store.setting('enabled',True),parameters=self.parameters(),
                     wechat_configured=self.notifier.configured(),busy=self.busy,last_check=self.last_check,
                     next_check=self.next_check,server_time=now_cn().isoformat(),phase=session(now_cn()),
@@ -228,6 +230,8 @@ class Monitor:
                 self.launch_check()
             self.stop.wait(5)
     def start(self):
+        self.proactive_worker=threading.Thread(target=self.proactive_loop,daemon=True);self.proactive_worker.start()
+        self.proactive_context_worker=threading.Thread(target=self.proactive_context_loop,daemon=True);self.proactive_context_worker.start()
         self.plan_worker=threading.Thread(target=self.workbench.loop,daemon=True);self.plan_worker.start()
         self.quote_worker=threading.Thread(target=self.quote_loop,daemon=True);self.quote_worker.start()
         self.sender=threading.Thread(target=self.notification_loop,daemon=True);self.sender.start()
@@ -236,10 +240,23 @@ class Monitor:
         self.launch_check()
     def close(self):
         self.stop.set()
-        for thread in (self.worker,self.sender,self.scheduler_thread,self.quote_worker,self.plan_worker):
+        for thread in (self.worker,self.sender,self.scheduler_thread,self.quote_worker,self.plan_worker,self.proactive_worker,self.proactive_context_worker):
             if thread and thread is not threading.current_thread():thread.join(26)
         for thread in list(self.workbench.jobs.values()):
             if thread is not threading.current_thread():thread.join(26)
+
+    def proactive_loop(self):
+        while not self.stop.is_set():
+            try:
+                self.proactive.tick()
+            except Exception as exc:self.store.set_setting('assistant:loop_error',dict(at=now_cn().isoformat(),error=type(exc).__name__))
+            self.stop.wait(5)
+
+    def proactive_context_loop(self):
+        while not self.stop.is_set():
+            try:self.proactive.refresh_benchmarks()
+            except Exception as exc:self.store.set_setting('assistant:benchmark_loop_error',dict(at=now_cn().isoformat(),error=type(exc).__name__))
+            self.stop.wait(30)
 
     def quote_loop(self):
         first=True
