@@ -1,0 +1,30 @@
+'use strict';
+let profileResearch=null,profilePage=0;
+const profileReasons={positive_base_net:'基础扣费收益非正',positive_stress_net:'压力扣费收益非正',stress_profit_factor_gt1:'利润因子不足',majority_calendar_folds_positive:'盈利年度不足过半',at_least_30_completed_trades:'完成交易不足30笔',holding_days_to_weeks:'持有时间不符2—30日',average_win_exceeds_loss:'平均盈利未超过平均亏损',beats_bond:'未胜过纯债',majority_pairs_positive:'盈利标的不足过半'};
+function profilePct(x){return x==null?'—':(x*100).toFixed(2)+'%'}
+async function openProfileResearch(){
+ if(!jobCapabilities){toast('回测组件仍在加载');return}
+ let panel=$('profile-research');
+ if(panel){panel.hidden=!panel.hidden;return}
+ panel=document.createElement('section');panel.id='profile-research';panel.className='profile-research';document.querySelector('.backtest-heading').after(panel);panel.textContent='正在读取个人适配验证…';
+ try{
+  const value=await api('/api/research/profile');if(!value.available){panel.textContent=value.message;return}profileResearch=value;profilePage=0;
+  const r=value.result,codes=value.plan.core_plan.codes;
+  panel.innerHTML=`<h3>个人适配验证 · ${r.total_strategies} 套策略（新增 ${r.new_count} 套）</h3><p>先用过去三年选策略，再检验下一年。这里使用的是已看过的历史，尚未通过新独立确认；没有启用实盘或计算执行仓位。</p><div class="profile-filters"><label>比较范围 <select id="profile-code"><option value="representative">代表池整体</option><option value="holdings">四持仓整体</option>${codes.map(c=>`<option value="${esc(c)}">${esc(jobCapabilities.instruments.find(i=>i.code===c)?.name||c)} ${c}</option>`).join('')}</select></label><label><input id="profile-new" type="checkbox">仅新增策略</label></div><p id="profile-scope"></p><div id="profile-walk"></div><div class="table-scroll"><table><thead><tr><th>策略</th><th>扣费累计</th><th>最大回撤</th><th>胜率</th><th>盈亏比</th><th>交易数</th><th>持有中位日</th><th>最长连亏</th><th>最长未回本日</th><th>历史检查</th></tr></thead><tbody id="profile-rows"></tbody></table></div><div class="profile-pagination"><button id="profile-prev">上一页</button><span id="profile-page"></span><button id="profile-next">下一页</button></div><details><summary>验证口径与限制</summary><p>沿用原六项基础门槛。逐标的另检查：扣费后胜过纯债、平均盈利超过平均亏损、持有中位数2—30交易日（对“几天到几周”的研究解释），并保留至少30笔完成交易要求。没有替你设账户亏损额度。组合连亏栏为最长单标的连亏，逐标的为自身连亏；未回本日含仍未恢复的区间。</p><p>年度滚动选择只读取当年前三个日历年，按既定收益/回撤评分，合格者不足则持现金。每年重新开始并计期末退出费用；未平仓估值不冒充完成交易。新规则包含下一开盘执行的收盘保护退出，无法保证跳空时的亏损上限。</p><p>无参数最优声明、无全市场无存续偏差声明，尚未完成多重试验统计校正与独立未来确认。</p></details>`;
+  $('profile-code').value=codes.includes(selected)?selected:'representative';
+  $('profile-code').onchange=$('profile-new').onchange=()=>{profilePage=0;renderProfileResearch()};
+  $('profile-prev').onclick=()=>{profilePage--;renderProfileResearch()};$('profile-next').onclick=()=>{profilePage++;renderProfileResearch()};renderProfileResearch();
+ }catch(e){panel.textContent='个人适配验证读取失败：'+e.message}
+}
+function renderProfileResearch(){
+ const r=profileResearch.result,code=$('profile-code').value,group=!!r.groups[code];
+ let rows=group?r.groups[code].filter(x=>!x.control).map(x=>({...x,m:x.metrics['full/True'],passed:x.historical_pass,failed:Object.keys(x.checks).filter(k=>!x.checks[k])})):r.per_asset.filter(x=>x.code===code).map(x=>({...x,m:x.metrics,passed:x.research_pass}));
+ if($('profile-new').checked)rows=rows.filter(x=>x.new);
+ rows.sort((a,b)=>Number(b.passed)-Number(a.passed)||b.m.net_return-a.m.net_return||a.strategy.localeCompare(b.strategy));
+ const title=id=>r.groups.representative.find(x=>x.strategy===id)?.new?r.groups.representative.find(x=>x.strategy===id).title:jobName(id);
+ $('profile-scope').textContent=`${rows.length} 套中 ${rows.filter(x=>x.passed).length} 套通过${group?'基础历史门槛；不代表每只适用':'逐标的历史适配筛选'}。收益为2024年初至2026-12-10压力成本口径，非年化。`;
+ const wf=r.walk_forward.per_asset[code];$('profile-walk').textContent=wf?'过去选、下一年检验：'+r.walk_forward.selections.filter(x=>x.code===code).map(x=>`${x.year}：${x.selected?title(x.selected):'无合格者，持现金'}`).join('；')+`。串接收益 ${profilePct(wf.net_return)}，回撤 ${profilePct(wf.max_drawdown)}。`:'';
+ const pages=Math.max(1,Math.ceil(rows.length/10));profilePage=Math.max(0,Math.min(profilePage,pages-1));
+ $('profile-rows').innerHTML=rows.slice(profilePage*10,profilePage*10+10).map(x=>{const m=x.m;return `<tr><td>${esc(title(x.strategy))}${x.new?'（新增）':''}</td><td>${profilePct(m.net_return)}</td><td>${profilePct(m.max_drawdown)}</td><td>${profilePct(m.win_rate)}</td><td>${m.payoff==null?'—':m.payoff.toFixed(2)}</td><td>${m.trades_count}</td><td>${m.median_holding_bars??'—'}</td><td>${m.max_single_instrument_loss_streak??m.max_consecutive_losses}</td><td>${m.longest_underwater_sessions}</td><td>${x.passed?'通过历史检查':`<details><summary>未通过</summary>${x.failed.map(k=>esc(profileReasons[k]||k)).join('；')}</details>`}</td></tr>`}).join('');
+ $('profile-page').textContent=`${profilePage+1} / ${pages}`;$('profile-prev').disabled=profilePage===0;$('profile-next').disabled=profilePage>=pages-1;
+}

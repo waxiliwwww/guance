@@ -1185,3 +1185,6 @@ ETF当日竞价参考价；保留原始采样时刻、来源、失败原因与�
 HTTP/MCP任务请求可传 `codes: ["159516"]` 替代 `profile`，两者不能同时指定不同选择。管理器从当前核验快照生成不可变输入清单，再调用既有执行器；同数据、参数和策略重复运行复用结果。核心计算版本、候选封存和研究门槛不变。
 
 验收：`test_selected_backtest.py` 核对代码选择、冻结身份、真实计算与分组原子保存；`unified_browser.py` 实际搜索分组、四周期、两次不同标的/策略回测、重复复用、导出、同页讨论与设置、电脑和手机布局。
+
+
+`get_profile_research(code="holdings")`：读取个人适配扩展研究，code为representative、holdings或单ETF代码。返回紧凑指标、未通过项和年度选择；不返回全部原始账本，不改变策略启用状态。同源HTTP为`/api/research/profile`。

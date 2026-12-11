@@ -73,3 +73,5 @@
 | 研究矩阵不能删亏损标的，配置/代码/数据变化不能复用旧缓存，既有B不能重标未见，未知缺数不能当停牌 | tests/test_research_workflow.py + test_research_protocol.py + test_research_snapshot.py；29策略及4对照、全缓存复用、原引擎订单对齐、全局暴露与唯一候选封存验证 |
 
 2026-12-11 用户更正：固定回测步骤，不固定标的/策略；样本池仅为预设。行情/回测/讨论同页，设置弹窗；分组置于自选标题上，独立搜索中选择新增分组；分时/日/周/月常显。低频操作收起不影响高频直达。验收见 tests/unified_browser.py 与 tests/test_selected_backtest.py。
+
+个人适配扩展见 PROFILE_RESEARCH.md：41候选/18ETF，新增规则只在研究区；原执行器与封存不改，已有历史滚动验证不得称为新的独立OOS。逐标的失败和现金空档必须显示；未通过独立确认及个人风险适配不生成实盘仓位。HTTP/MCP/同页只读结果同源。

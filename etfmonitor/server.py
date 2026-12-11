@@ -40,6 +40,9 @@ def make_server(monitor,port=18765):
                 from .market import BENCHMARKS
                 return self.reply([dict(code=c,name=n,kind='index') for c,n in BENCHMARKS.items()])
             if path=='/api/research/capabilities':return self.reply(monitor.research.capabilities())
+            if path=='/api/research/profile':
+                try:return self.reply(monitor.profile_research())
+                except (OSError,ValueError,KeyError) as exc:return self.reply({'error':str(exc)},400)
             if path=='/api/research/jobs/capabilities':return self.reply(monitor.research.jobs.capabilities())
             if path=='/api/research/jobs/refresh':
                 try:return self.reply(monitor.research.jobs.get_refresh(parse_qs(urlparse(self.path).query).get('id',[''])[0]))
@@ -87,7 +90,7 @@ def make_server(monitor,port=18765):
             files={'/':('daily.html','text/html; charset=utf-8'),'/monitor':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),
                    '/daily.js':('daily.js','text/javascript; charset=utf-8'),'/daily.css':('daily.css','text/css; charset=utf-8')}
             files.update({'/context.js':('context.js','text/javascript; charset=utf-8'),'/context.css':('context.css','text/css; charset=utf-8')})
-            files.update({'/unified.js':('unified.js','text/javascript; charset=utf-8'),'/unified.css':('unified.css','text/css; charset=utf-8')})
+            files.update({'/profile-research.js':('profile-research.js','text/javascript; charset=utf-8'),'/unified.js':('unified.js','text/javascript; charset=utf-8'),'/unified.css':('unified.css','text/css; charset=utf-8')})
             files.update({'/annotations.js':('annotations.js','text/javascript; charset=utf-8'),'/annotations.css':('annotations.css','text/css; charset=utf-8')})
             files.update({'/workbench.js':('workbench.js','text/javascript; charset=utf-8'),'/workbench.css':('workbench.css','text/css; charset=utf-8')})
             files.update({'/sparks.js':('sparks.js','text/javascript; charset=utf-8'),'/desk.js':('desk.js','text/javascript; charset=utf-8'),'/desk.css':('desk.css','text/css; charset=utf-8')})

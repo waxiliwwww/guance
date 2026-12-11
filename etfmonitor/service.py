@@ -34,6 +34,9 @@ class Monitor:
             if e['delivery'] in ('待发送','发送中'):store.delivery(e['id'],'结果未知','上次发送时运行中断，请核对微信，不自动重复发送')
 
     def parameters(self):return {**DEFAULTS,**self.store.setting('parameters',{})}
+    def profile_research(self):
+        from .profile_research import read
+        return read(self.store.directory)
     def state(self):
         rows=[{**w,'data':self.store.cache(w['code'])} for w in self.store.watches()]
         return dict(workbench=self.workbench.snapshot(),version=__version__,movements=self.movements.get(),watches=rows,events=self.store.events(),episodes=self.store.episodes(),

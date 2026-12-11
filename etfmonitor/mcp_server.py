@@ -149,6 +149,11 @@ def build_server(port=18765,mcp_port=18766):
         if not re.fullmatch('[0-9a-f]{32}',refresh_id):raise ValueError('数据更新编号无效')
         return request('/api/research/jobs/refresh?id='+refresh_id)
     @app.tool()
+    def get_profile_research(code:str='holdings')->dict:
+        """读取扩展策略池的个人偏好适配、逐ETF与历史滚动验证结果。已看历史不是新独立样本，无自动实盘启用。"""
+        from .profile_research import compact
+        return compact(request('/api/research/profile'),code)
+    @app.tool()
     def get_research_job_capabilities()->dict:
         """查询固定ETF研究任务的29策略/4对照、样本池、截止日、模式及数据包状态。只读，不开始回测或消费新样本。"""
         return request('/api/research/jobs/capabilities')

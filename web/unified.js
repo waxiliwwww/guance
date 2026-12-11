@@ -103,6 +103,7 @@ async function loadInlineBacktest(){
   $('job-codes').oninput=syncBacktestContext;
   $('job-preset').onchange=()=>{const v=$('job-preset').value;const codes=v==='current'?[selected]:v==='watchlist'?state.watches.filter(w=>!w.ephemeral).map(w=>w.code):jobCapabilities.profiles.find(p=>p.id===v)?.codes;if(codes)$('job-codes').value=codes.join(', ');$('job-preset').value='';$('job-preset').closest('details').open=false;syncBacktestContext()};
   $('existing-strategies').onclick=showExistingStrategies;
+  const profileButton=document.createElement('button');profileButton.id='profile-results-open';profileButton.textContent='个人适配验证';$('existing-strategies').before(profileButton);profileButton.onclick=openProfileResearch;
   await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/jobs.js';script.onload=resolve;script.onerror=()=>reject(Error('回测控制器加载失败'));document.body.append(script)});
  })();return inlineBacktestLoading;
 }
