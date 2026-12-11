@@ -90,7 +90,8 @@ class RuntimeStore:
             if idempotency_key:
                 old=db.execute('SELECT * FROM jobs WHERE session_id=? AND idempotency_key=?',(session_id,idempotency_key)).fetchone()
                 if old:
-                    if old['prompt']!=prompt:raise ValueError('同一幂等键对应不同问题')
+                    prior_schema=json.loads(old['output_schema']) if old['output_schema'] else None
+                    if old['prompt']!=prompt or json.loads(old['config'])!=(config or {}) or prior_schema!=output_schema:raise ValueError('同一幂等键对应不同任务输入')
                     return self._job(old)
             identity=uuid.uuid4().hex
             db.execute('INSERT INTO jobs(id,session_id,idempotency_key,status,prompt,config,output_schema,created) VALUES (?,?,?,?,?,?,?,?)',
