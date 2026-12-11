@@ -133,7 +133,7 @@ class CodexAppServerAdapter:
         return {'status':'accepted','accepted':True,'thread_id':thread,'turn_id':turn}
 
     def run(self,request,on_event,cancel_event):
-        native=request.native_session_id;final='';usage={};owner_job=None;blocked=None
+        native=request.native_session_id;final='';usage={};owner_job=None;blocked=None;restore_archive=False
         self._cancel_event=cancel_event
         if cancel_event.is_set():self._ready.set();return RunResult(native,'','cancelled','Cancelled before start')
         def emit(kind,**extra):on_event(dict(type=kind,provider='codex',native_session_id=native,**extra))
@@ -164,6 +164,7 @@ class CodexAppServerAdapter:
                 restored=self._rpc('thread/unarchive',{'threadId':native})
                 if restored.get('thread',{}).get('id')!=native:
                     raise ValueError('Unarchive returned a different session')
+                restore_archive=True
                 emit('progress',native_type='thread/unarchive',recovered=True)
                 reply=self._rpc('thread/resume',params)
             reported=reply['thread']['id']
@@ -217,6 +218,12 @@ class CodexAppServerAdapter:
         except Exception as exc:
             return RunResult(native,final,'cancelled' if cancel_event.is_set() else 'failed',self._blocked or type(exc).__name__+': '+str(exc),usage)
         finally:
+            if restore_archive and self._child is not None and self._child.poll() is None:
+                try:
+                    self._rpc('thread/archive',{'threadId':native},timeout=10,allow_cancel=False)
+                    emit('progress',native_type='thread/archive',restored=True)
+                except Exception as exc:
+                    emit('error',native_type='thread/archive',text='Could not restore archived state: '+str(exc))
             self._ready.set()
             with self._state_lock:self._running=False;self._turn_id=None
             if self._child is not None:CodexAdapter._stop(self._child)

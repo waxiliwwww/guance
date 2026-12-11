@@ -37,6 +37,8 @@ for raw in sys.stdin:
   send({'method':'fixture/unarchive','params':p})
   if scenario=='archived_failure':send({'id':identity,'error':{'code':-32602,'message':'Unarchive failed'}});continue
   archived=False;send({'id':identity,'result':{'thread':{'id':'different' if scenario=='archived_wrong' else native}}})
+ elif method=='thread/archive':
+  archived=True;send({'id':identity,'result':{}})
  elif method=='turn/start':
   active=True;send({'id':identity,'result':{'turn':{'id':turn,'status':'inProgress','items':[]}}})
   send({'method':'turn/started','params':{'threadId':native,'turn':{'id':turn,'status':'inProgress','items':[]}}})
@@ -106,6 +108,11 @@ class AppServerTests(unittest.TestCase):
   self.assertEqual(sum(e.get('native_type')=='fixture/unarchive' for e in self.events),1)
   self.assertEqual(sum(e.get('native_type')=='fixture/active' for e in self.events),1)
   self.assertEqual(sum(e.get('native_type')=='fixture/request' for e in self.events),2)
+  self.assertTrue(any(e.get('native_type')=='thread/archive' and e.get('restored') for e in self.events))
+ def test_cancelled_archived_conversation_restores_archive_without_new_session(self):
+  adapter,cancel,result,thread=self.start('archived_wait');cancel.set();thread.join(5)
+  self.assertEqual(result[0].status,'cancelled');self.assertEqual(result[0].native_session_id,NATIVE)
+  self.assertTrue(any(e.get('native_type')=='thread/archive' and e.get('restored') for e in self.events))
  def test_unrelated_rejection_or_failed_restore_never_starts_turn(self):
   for scenario in ('resume_denied','archived_failure','archived_wrong'):
    with self.subTest(scenario=scenario):
