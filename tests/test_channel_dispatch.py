@@ -113,6 +113,14 @@ class DispatchTests(unittest.TestCase):
         self.assertTrue(self.sent('qq',missing));self.assertIn('未找到',self.row('qq',missing)['reply'])
         self.assertIn('后续仍能正常处理',self.row('qq',following)['reply'])
         self.assertEqual(len(self.seen),2) # controls never reach the harness
+    def test_change_topic_is_conversation_not_a_new_session_command(self):
+        first=self.add('weixin','先聊一件事');self.until(lambda:self.sent('weixin',first))
+        topic=self.add('qq','换个话题');self.until(lambda:self.sent('qq',topic))
+        self.assertEqual(dispatch.active_key(),'owner-default')
+        self.assertEqual(self.seen[0]['native'],self.seen[1]['native'])
+        self.assertEqual(self.seen[1]['user'],'换个话题')
+        self.assertEqual(self.seen[1]['prior'],['先聊一件事'])
+        self.assertEqual(len(self.store.sessions()),1)
     def test_new_session_does_not_import_old_chat_and_switches_both_channels(self):
         shared_history.record('weixin','old','绝不能自动灌进新会话的旧资料','旧答复')
         first=self.add('weixin','旧会话问题');self.until(lambda:self.sent('weixin',first))

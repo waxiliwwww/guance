@@ -229,6 +229,10 @@ NativeDialogueProbe接收调用方的RPC与harness工厂，在实例私有dialog
 
 来源会话的空闲范围由调用方持有：通过idle_guard提供运行服务drain／确认来源无在途工作／恢复原调度的上下文；forkable_source只在该范围内临时恢复归档来源，并在finally恢复来源归档。有在途工作就暂缓，不取消任务；没有guard时拒绝悄悄取消来源归档。ensure_archived读取原生持久路径核实归档状态，避免已归档再次调用archive报no rollout found而中断清理。该前置失败留记录，不能冒充已经生成了新模型回复。
 
+## 自然换话题（0.10.6）
+
+微信/QQ里说“换个话题”是普通聊天，沿当前逻辑会话和原生历史交给模型，不再等同新建会话。只有明确的 `/new` 或“新建会话”才切换；停止任务的命令不变。由真实双渠道收件箱、HTTP与持久化会话测试验证，模型替身只用于检查路由，不能用其答复证明角色口吻自然。
+
 ## 完整公开历史与中途补充（0.10.5）
 
 GET /transcript?session_id=...&after=...以既有events的追加ID作cursor，覆盖原请求、补充回执、最终答复、停止与中断结果，不导出分析/工具过程。query是原文字串搜索，limit为1至100；latest=1返回最近一页，before=before_cursor向前翻页，job_id可取指定任务。尚无回执的补充单列unconfirmed_supplements，accepted=null；拒绝/未知不能当已传入模型，也不自动重放。请求先入历史、晚些完成时结果用新事件入历史，避免游标跳过运行任务之后的答复。GET /history兼容原完成任务分组，增加supplements及历史图片路径；client的--history兼容，--transcript读取完整公开事件。

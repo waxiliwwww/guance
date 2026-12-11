@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 DOWNLOADS=ThreadPoolExecutor(max_workers=2,thread_name_prefix="attachments")
 import runtime_client,model_runtime,shared_history
 from paths import DATA
-CONTROL={'进度','停止','停一下','暂停当前任务','换个话题','/status','任务进度','/stop','停止当前任务','/new','新建会话','/sessions','会话列表'}
+CONTROL={'进度','停止','停一下','暂停当前任务','/status','任务进度','/stop','停止当前任务','/new','新建会话','/sessions','会话列表'}
 def migrate(db):
  columns={r[1] for r in db.execute('PRAGMA table_info(inbox)')}
  for name in ('agent_job_id','agent_prompt','agent_session','agent_config','ack_status','agent_attachments','steer_target'):
@@ -45,7 +45,7 @@ def command(text,request_id=None):
   full=reply_text(job);size=1400;page=max(0,page);part=full[page*size:(page+1)*size]
   return (part or '没有更多内容。')+('\n下一段：/result '+job['id']+' '+str(page+1) if len(full)>(page+1)*size else '\n已到末尾。')
  if text not in CONTROL and not text.startswith('/use '):return None
- if text in ('/new','新建会话','换个话题'):
+ if text in ('/new','新建会话'):
   key='chat-'+(hashlib.sha256(request_id.encode()).hexdigest()[:10] if request_id else uuid.uuid4().hex[:10]);runtime_client.ensure_session(key,model_runtime.config(False));set_key(key)
   return '已创建新会话 '+key+'。微信和QQ会同时切换到这里，旧会话与聊天记录保留。'
  if text.startswith('/use '):
