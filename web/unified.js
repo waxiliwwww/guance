@@ -31,7 +31,7 @@ function syncWorkspaceContext(){
  }
  if(workspaceTab==='backtest'&&inlineBacktestReady)syncBacktestContext();
 }
-function syncBacktestContext(){const codes=$('job-codes').value.split(/[,，\s]+/).filter(Boolean);workspaceContext.textContent='回测标的：'+codes.map(c=>(jobCapabilities.instruments?.find(i=>i.code===c)?.name||c)+' '+c).join('、');}
+function syncBacktestContext(){const codes=$('job-codes').value.split(/[,，\s]+/).filter(Boolean);const names=codes.map(c=>(jobCapabilities.instruments?.find(i=>i.code===c)?.name||c)+' '+c);workspaceContext.textContent='回测标的：'+names.slice(0,3).join('、')+(codes.length>3?' 等 '+codes.length+' 只':'');workspaceContext.title=names.join('、');}
 async function switchWorkspace(tab){
  if(!['quote','backtest','tracking'].includes(tab))return;workspaceTab=tab;
  workspaceTabs.querySelectorAll('button').forEach(b=>{const active=b.dataset.workspace===tab;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active))});

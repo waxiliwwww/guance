@@ -24,7 +24,7 @@ function fillJobRequest(request,codes){
   jobSavedStrategies=[...request.strategies];$('job-strategy').querySelector('[value="saved"]')?.remove();
   const option=document.createElement('option');option.value='saved';option.textContent=`已保存的 ${request.strategies.length} 套候选`;$('job-strategy').append(option);$('job-strategy').value='saved';
  }else $('job-strategy').value=request.strategies==='all'?'all':request.strategies?.[0]||'all';
- jobMode();
+ jobMode();$('job-strategy').dispatchEvent(new Event('change'));
 }
 function jobName(id){return [...(jobCapabilities?.strategies||[]),...(jobCapabilities?.controls||[])].find(x=>x.id===id)?.title||id}
 function renderResearchJob(value){
