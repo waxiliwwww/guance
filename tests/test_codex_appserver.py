@@ -11,7 +11,7 @@ NATIVE='01a2652e-c6c0-7b91-85bc-0f017d846621'
 FIXTURE=r'''
 import sys,json,threading,os
 lock=threading.Lock();native='01a2652e-c6c0-7b91-85bc-0f017d846621';turn='turn-native-1';active=False
-scenario=sys.argv[1]
+scenario=sys.argv[1];archived=True
 def send(value):
  with lock:print(json.dumps(value),flush=True)
 def finish(status='completed',text='final'):
@@ -29,12 +29,19 @@ for raw in sys.stdin:
  elif method=='initialized':continue
  elif method in ('thread/start','thread/resume'):
   send({'method':'fixture/request','params':{'method':method,'params':p}})
+  if scenario=='resume_denied':send({'id':identity,'error':{'code':-32602,'message':'Access denied'}});continue
+  if scenario.startswith('archived') and archived:
+   send({'id':identity,'error':{'code':-32602,'message':'session '+native+' is archived. Run codex unarchive first.'}});continue
   send({'id':identity,'result':{'thread':{'id':native}}})
+ elif method=='thread/unarchive':
+  send({'method':'fixture/unarchive','params':p})
+  if scenario=='archived_failure':send({'id':identity,'error':{'code':-32602,'message':'Unarchive failed'}});continue
+  archived=False;send({'id':identity,'result':{'thread':{'id':'different' if scenario=='archived_wrong' else native}}})
  elif method=='turn/start':
   active=True;send({'id':identity,'result':{'turn':{'id':turn,'status':'inProgress','items':[]}}})
   send({'method':'turn/started','params':{'threadId':native,'turn':{'id':turn,'status':'inProgress','items':[]}}})
   send({'method':'fixture/active','params':{'threadId':native,'turnId':turn,'input':p['input']}})
-  if scenario=='complete':finish()
+  if scenario in ('complete','archived'):finish()
   elif scenario=='empty':finish(text='')
   elif scenario=='commentary':
    send({'method':'item/completed','params':{'threadId':native,'turnId':turn,'item':{'id':'commentary','type':'agentMessage','phase':'commentary','text':'working on it'}}});finish(text='')
@@ -91,6 +98,19 @@ class AppServerTests(unittest.TestCase):
   adapter,cancel,result,thread=self.start();cancel.set();thread.join(5)
   self.assertEqual(result[0].status,'cancelled');self.assertTrue(any(e.get('native_type')=='turn/interrupt' and e['receipt']['accepted'] for e in self.events))
   self.assertFalse(any(e.get('native_type')=='interrupt_process_fallback' for e in self.events))
+ def test_archived_bound_session_is_restored_before_single_turn(self):
+  adapter,cancel,result,thread=self.start('archived');thread.join(5)
+  self.assertEqual(result[0].status,'completed');self.assertEqual(result[0].native_session_id,NATIVE)
+  self.assertEqual(sum(e.get('native_type')=='fixture/unarchive' for e in self.events),1)
+  self.assertEqual(sum(e.get('native_type')=='fixture/active' for e in self.events),1)
+  self.assertEqual(sum(e.get('native_type')=='fixture/request' for e in self.events),2)
+ def test_unrelated_rejection_or_failed_restore_never_starts_turn(self):
+  for scenario in ('resume_denied','archived_failure','archived_wrong'):
+   with self.subTest(scenario=scenario):
+    self.events=[];adapter,cancel,result,thread=self.start(scenario);thread.join(5)
+    self.assertEqual(result[0].status,'failed')
+    self.assertFalse(any(e.get('native_type')=='fixture/active' for e in self.events))
+    if scenario=='resume_denied':self.assertFalse(any(e.get('native_type')=='fixture/unarchive' for e in self.events))
  def test_definite_rejection_is_different_from_unknown_rpc_receipt(self):
   for scenario,expected in [('reject','not_accepted'),('unknown','unknown'),('close','unknown')]:
    with self.subTest(scenario=scenario):

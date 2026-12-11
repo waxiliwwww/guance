@@ -98,3 +98,5 @@
 
 2026-12-11 助手人设与用户主业分开：实际ASSISTANT_PROFILE.md、PROFILE.md及skills.json仅在data私有区，prepare不覆盖人设；协作规约复用已安装SKILL.md，通过原生skill input启用。个人资料通过stdin/RPC传入，不能放到进程命令行。普通回复取消固定ACK，只可透传显式公开commentary，分析/推理/原始工具输出不可转发。
 | 私有资料可独立更新且不被准备脚本覆盖；原生技能/人设走RPC；公开进展不混入内部内容 | tests/test_assistant_identity.py、test_assistant_storage.py、test_codex_appserver.py、test_channel_dispatch.py |
+
+| 新消息继续已归档的绑定原生会话时，恢复同一ID后才启动一次turn；其他错误不能靠换会话掩盖 | tests/test_codex_appserver.py 归档恢复、权限错误、恢复失败与错误ID反例 |

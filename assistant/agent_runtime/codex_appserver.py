@@ -152,7 +152,17 @@ class CodexAppServerAdapter:
             params={'cwd':str(Path(request.cwd).resolve()),'model':request.model,'sandbox':'workspace-write','approvalPolicy':'never','config':CodexAdapter.native_config(request.config)}
             if request.config.get('instructions'):params['developerInstructions']=request.config['instructions']
             if native:params.update(threadId=native,excludeTurns=True)
-            reply=self._rpc('thread/resume' if native else 'thread/start',params)
+            try:
+                reply=self._rpc('thread/resume' if native else 'thread/start',params)
+            except RPCError as exc:
+                # Recover only an explicit archived-session rejection, before any turn.
+                if not native or not str(exc).startswith('session '+native+' is archived.'):
+                    raise
+                restored=self._rpc('thread/unarchive',{'threadId':native})
+                if restored.get('thread',{}).get('id')!=native:
+                    raise ValueError('Unarchive returned a different session')
+                emit('progress',native_type='thread/unarchive',recovered=True)
+                reply=self._rpc('thread/resume',params)
             reported=reply['thread']['id']
             if native and native!=reported:raise ValueError('Native resume returned a different session')
             native=reported

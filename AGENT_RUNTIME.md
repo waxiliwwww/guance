@@ -1,6 +1,6 @@
 # 通用助手运行时
 
-版本 1.2 · 2026-12-11
+版本 1.3 · 2026-12-11
 
 微信、QQ是消息入口，观策是可调用的业务能力。助手的会话和任务由独立运行服务保存，原生Codex负责模型、工具和子智能体执行。渠道不直接拼接每次临时提示词来代替长期会话；普通任务不默认加载投资profile。
 
@@ -147,3 +147,6 @@ personal MCP提供send_file/get_agent_tasks/get_conversation_history，观策仍
 agent-runtime/skills.json列出实际安装的技能入口；当前使用本机agent-collaboration-guide0.9.16，原生skills/list已确认enabled。普通聊天的turn/start附原生skill input，监控研判不强制附加技能步骤。无需复制维护源或local私有资料；跨电脑须安装相应技能并配置实际路径，缺失明确报错。
 
 普通问答不再固定发“任务已接收”。程序事实和故障仍真实说明，公开进展仅允许原生phase=commentary的完整agentMessage；不将analysis/reasoning、无phase消息或工具原始数据作为聊天进度。
+
+### 归档会话恢复
+收到继续对话的消息时，若thread/resume明确拒绝原绑定会话且原因为archived，适配器仅对该会话调用thread/unarchive，核对返回ID一致后重试resume一次；在此之前未启动模型轮次。其他错误、恢复失败或返回错误ID均停止，不创建空白替代会话，不自动重放已执行任务。测试覆盖恢复后仅启动一次turn及拒绝恢复反例。
