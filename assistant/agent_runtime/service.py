@@ -15,13 +15,14 @@ class ProviderRegistry:
     def capabilities(self):return {name:self.adapter(name).capabilities for name in self.factories}
 
 class RuntimeService:
-    def __init__(self,store,registry,max_workers=2,context_loader=None,skills_loader=None):
+    def __init__(self,store,registry,max_workers=2,context_loader=None,skills_loader=None,config_transform=None):
         if type(max_workers) is not int or not 1<=max_workers<=8:raise ValueError('max_workers须为1至8')
         self.store=store;self.registry=registry;self.max_workers=max_workers
         self.stop_event=threading.Event();self.wake=threading.Event();self.lock=threading.Lock();self.active={};self.adapters={};self.threads=[]
         self.started_at=None;self.last_error=None
         self.context_loader=context_loader
         self.skills_loader=skills_loader
+        self.config_transform=config_transform
     def chat(self,data):
         from agent_config import defaults
         defaults_=defaults();key=data.get('key')
@@ -87,6 +88,7 @@ class RuntimeService:
                     # Trusted instance properties win over stale client snapshots.
                     config['instructions']=self.context_loader()+self.store.handover(session['id'],session['provider'],job['id'])
                 if self.skills_loader and 'skills' not in config:config['skills']=self.skills_loader()
+                if self.config_transform:config=self.config_transform(session,config)
                 request=RunRequest(prompt=job['prompt'],cwd=session['cwd'],model=session['model'],native_session_id=session['native_session_id'],
                     config=config,output_schema=job['output_schema'],images=tuple(job.get('images') or ()))
                 def event(value):

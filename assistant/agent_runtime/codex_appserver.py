@@ -154,6 +154,9 @@ class CodexAppServerAdapter:
             self._write({'method':'initialized'})
             params={'cwd':str(Path(request.cwd).resolve()),'model':request.model,'sandbox':'workspace-write','approvalPolicy':'never','config':CodexAdapter.native_config(request.config)}
             if request.config.get('instructions'):params['developerInstructions']=request.config['instructions']
+            # Explicitly refresh app-scoped base on native resume as well as start.
+            base_file=CodexAdapter.native_config(request.config).get('model_instructions_file')
+            if base_file:params['baseInstructions']=Path(base_file).read_text(encoding='utf-8-sig')
             if native:params.update(threadId=native,excludeTurns=True)
             try:
                 reply=self._rpc('thread/resume' if native else 'thread/start',params)

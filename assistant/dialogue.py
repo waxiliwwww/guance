@@ -1,0 +1,33 @@
+"""Application-scoped dialogue settings; no global model configuration changes."""
+import json
+from pathlib import Path
+
+def load(root):
+ root=Path(root).resolve();path=root/'agent-runtime/dialogue.json'
+ if not path.exists():return {}
+ settings=json.loads(path.read_text(encoding='utf-8-sig'))
+ if not settings.get('enabled',False):return {}
+ if settings.get('version')!=1:raise ValueError('Unsupported dialogue settings version')
+ result={}
+ for key in ('base_file','examples_file'):
+  if not settings.get(key):continue
+  file=(root/settings[key]).resolve()
+  if not file.is_relative_to(root) or not file.is_file():raise ValueError('Dialogue file missing or outside private instance: '+key)
+  result[key]=file
+ result['eager_skills']=settings.get('eager_skills',True)
+ return result
+
+def configure(root,session,config):
+ # Finance monitor is an independent execution lane, not personal dialogue.
+ if session['key'].startswith('guance-monitor'):return config
+ settings=load(root)
+ if not settings:return config
+ result=dict(config)
+ if settings.get('base_file'):result['provider_options']={**result.get('provider_options',{}),'model_instructions_file':str(settings['base_file'])}
+ if settings.get('examples_file'):result['instructions']=result.get('instructions','')+'\n\n'+settings['examples_file'].read_text(encoding='utf8')
+ if not settings['eager_skills']:
+  selected=result.get('skills') or []
+  if selected:
+   result['instructions']=result.get('instructions','')+'\n\n可按需使用的技能入口（任务需要时读取真实SKILL.md；普通闲聊不用先读）：\n'+'\n'.join(x['name']+': '+x['path'] for x in selected)
+  result['skills']=[]
+ return result

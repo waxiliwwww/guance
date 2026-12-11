@@ -124,11 +124,12 @@ class DispatchTests(unittest.TestCase):
         self.assertNotIn('旧资料',self.seen[1]['prompt']);self.assertNotIn('旧会话问题',self.seen[1]['prompt'])
         self.assertEqual(self.row('weixin',next_message)['agent_session'],dispatch.active_key())
     def test_frozen_inbox_survives_lost_submission_receipt_without_reexecution(self):
-        identity=self.add('weixin','唯一执行的请求');self.pump()
+        identity=self.add('weixin','BLOCK');self.pump()
         original=self.row('weixin',identity);job_id=original['agent_job_id']
         self.assertTrue(job_id);self.assertTrue(original['agent_prompt']);self.assertTrue(original['agent_session']);self.assertTrue(original['agent_config'])
         # Recreate a crash after server accepted submit but before inbox got its ID.
         db=self.inboxes['weixin'];db.execute("UPDATE inbox SET status='pending',agent_job_id=NULL WHERE id=?",(identity,));db.commit()
+        self.gate.set()
         self.until(lambda:self.sent('weixin',identity))
         self.assertEqual(self.row('weixin',identity)['agent_job_id'],job_id)
         for _ in range(3):self.pump()

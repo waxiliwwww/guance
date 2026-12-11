@@ -108,3 +108,5 @@
 | 正式渠道复用已绑定会话并保留归档选择；测试会话不得留在侧栏 | test_codex_appserver正常/取消恢复归档；测试结束核对活动列表不含副本 |
 
 | 实例发现独立于cwd/观策；切换harness保留逻辑会话与完整历史、原生ID按provider隔离，最新属性由服务加载 | tests/test_portable_instance.py跨仓库子进程发现、往返harness与重启持久化；认证HTTP及真实双harness验收 |
+
+| 对话基础提示仅作用于个人会话且可关闭；按需技能不丢失入口；任务中的事实、工具与监控隔离保持 | tests/test_dialogue.py + 原生base刷新测试 + 混合聊天/工具真实验收，不能仅用禁词和字数判自然度 |
