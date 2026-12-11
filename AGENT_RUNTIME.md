@@ -18,7 +18,7 @@ flowchart LR
   S --> H[Harness契约]
   H --> N[原生Codex适配器]
   H --> F[Fake适配器\n合同测试]
-  N --> E[原生exec / resume]
+  N --> E[原生App Server thread / turn]
   E --> T[模型、原生工具与子智能体]
   T --> G[观策MCP等明确配置的能力]
 ```
