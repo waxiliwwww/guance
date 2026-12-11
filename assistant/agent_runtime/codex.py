@@ -16,12 +16,14 @@ from typing import Any
 from uuid import UUID
 
 from .contracts import EventHandler, RunRequest, RunResult
+from .windows_job import WindowsJob, CREATE_SUSPENDED
 
 
 class CodexAdapter:
     capabilities = {
         'provider': 'codex', 'resume': True, 'interrupt': True,
         'interrupt_mode': 'native_process_tree_termination',
+        'owner_exit_cleanup': 'windows_job_kill_on_close' if os.name == 'nt' else 'not_guaranteed_on_parent_sigkill',
         'streaming': True, 'interactive_approvals': False,
         'subagents': True,
         'subagents_status': 'native_spawn_and_wait_verified; event_detail_depends_on_native_jsonl',
@@ -125,13 +127,18 @@ class CodexAdapter:
         # Keep the selected interpreter/tool environment available; auth stays in
         # native CODEX_HOME and is never loaded/copied by this adapter.
         child = None
+        owner_job = None
         try:
+            if os.name == 'nt':
+                owner_job = WindowsJob()
             child = subprocess.Popen(
                 args, cwd=request.cwd, env=env, stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                 encoding='utf8', errors='replace', bufsize=1,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0,
+                creationflags=(subprocess.CREATE_NO_WINDOW | CREATE_SUSPENDED) if os.name == 'nt' else 0,
                 start_new_session=os.name != 'nt')
+            if owner_job is not None:
+                owner_job.assign_and_resume(child)
             events: queue.Queue = queue.Queue()
 
             def read(stream, source):
@@ -146,7 +153,7 @@ class CodexAdapter:
                 try:
                     child.stdin.write(request.prompt)
                     child.stdin.close()
-                except (BrokenPipeError, OSError):
+                except (BrokenPipeError, OSError, ValueError):
                     pass
 
             for stream, name in ((child.stdout, 'stdout'), (child.stderr, 'stderr')):
@@ -230,3 +237,10 @@ class CodexAdapter:
                 self._stop(child)
             return RunResult(native_id, final_text, 'failed',
                              type(error).__name__ + ': ' + str(error), usage)
+        finally:
+            if owner_job is not None:
+                owner_job.close()
+            if child is not None and child.poll() is not None:
+                for stream in (child.stdin, child.stdout, child.stderr):
+                    if stream is not None:
+                        stream.close()

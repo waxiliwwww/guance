@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+import subprocess
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'assistant'))
@@ -15,9 +16,12 @@ from agent_runtime.contracts import RunRequest
 
 NATIVE_ID = '01a2652e-371e-7d90-8dc8-0dcc65a76579'
 SCRIPT = r'''
-import json,subprocess,sys,time
+import json,subprocess,sys,time,os
 def emit(value):print(json.dumps(value),flush=True)
 scenario=sys.argv[1]
+if scenario=='marker':
+ from pathlib import Path
+ Path(sys.argv[2]).write_text('executed')
 if scenario=='error':
  print('Error: thread/resume failed: no rollout found',file=sys.stderr,flush=True)
  sys.exit(1)
@@ -25,7 +29,7 @@ emit({'type':'thread.started','thread_id':'01a2652e-371e-7d90-8dc8-0dcc65a76579'
 emit({'type':'turn.started'})
 if scenario=='hang':
  child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(120)'])
- emit({'type':'item.started','item':{'id':'item_0','type':'command_execution','child_pid':child.pid}})
+ emit({'type':'item.started','item':{'id':'item_0','type':'command_execution','child_pid':child.pid,'native_pid':os.getpid()}})
  time.sleep(120)
 emit({'type':'item.completed','item':{'id':'item_0','type':'agent_message','text':'native final'}})
 if scenario!='incomplete':
@@ -130,6 +134,54 @@ class NativeCodexTests(unittest.TestCase):
             result = self.adapter.run(RunRequest('question', self.cwd, 'test'), self.events.append, cancel)
         self.assertEqual(result.status, 'cancelled')
         popen.assert_not_called()
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows owner-death Job Object contract')
+    def test_hard_owner_exit_kills_native_and_grandchild(self):
+        owner_script = self.cwd / 'owner.py'
+        record = self.cwd / 'pids.json'
+        module_path = str(Path(__file__).resolve().parents[1] / 'assistant')
+        owner_script.write_text('''
+import json,os,sys,threading
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0,sys.argv[1])
+from agent_runtime.codex import CodexAdapter
+from agent_runtime.contracts import RunRequest
+def callback(event):
+ item=event.get('data',{}).get('item',{})
+ if item.get('child_pid'):
+  Path(sys.argv[3]).write_text(json.dumps(dict(owner_pid=os.getpid(),native_pid=item['native_pid'],grandchild_pid=item['child_pid'],native_session_id=event['native_session_id'])))
+  os._exit(23)  # No adapter finally, native cancellation or graceful shutdown.
+adapter=CodexAdapter('fixture')
+with patch.object(adapter,'command',return_value=[sys.executable,sys.argv[2],'hang']):
+ adapter.run(RunRequest('question',Path(sys.argv[2]).parent,'test'),callback,threading.Event())
+''', encoding='utf8')
+        owner = subprocess.Popen([sys.executable, str(owner_script), module_path,
+                                  str(self.script), str(record)],
+                                 creationflags=subprocess.CREATE_NO_WINDOW)
+        try:
+            self.assertEqual(owner.wait(timeout=15), 23)
+            pids = json.loads(record.read_text())
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and (alive(pids['native_pid']) or alive(pids['grandchild_pid'])):
+                time.sleep(.05)
+            self.assertFalse(alive(pids['native_pid']))
+            self.assertFalse(alive(pids['grandchild_pid']))
+            self.assertEqual(pids['native_session_id'], NATIVE_ID)
+        finally:
+            if owner.poll() is None:
+                owner.kill(); owner.wait(timeout=5)
+
+    @unittest.skipUnless(os.name == 'nt', 'Suspended native child assignment failure')
+    def test_job_assignment_failure_prevents_child_execution(self):
+        marker = self.cwd / 'unexpected_execution.txt'
+        with patch.object(self.adapter, 'command', return_value=[sys.executable, str(self.script), 'marker', str(marker)]), \
+                patch('agent_runtime.codex.WindowsJob.assign_and_resume', side_effect=PermissionError('job assignment denied')):
+            result = self.adapter.run(RunRequest('question', self.cwd, 'test'), self.events.append, threading.Event())
+        self.assertEqual(result.status, 'failed')
+        self.assertIn('job assignment denied', result.error)
+        self.assertFalse(marker.exists())
+        self.assertFalse(any(e['type'] == 'session' for e in self.events))
 
 if __name__ == '__main__':
     unittest.main()
