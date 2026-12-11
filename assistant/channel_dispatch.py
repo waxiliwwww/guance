@@ -150,13 +150,15 @@ def pending(db,channel,text_of,deliver,row):
   db.execute('UPDATE inbox SET steer_target=? WHERE id=?',(target,row['id']));db.commit()
   receipt=runtime_client.request('/jobs/steer',{'id':target,'request_id':channel+':'+row['id'],'prompt':prompt,'images':images})['steer']
   if receipt['status'] in ('accepted','unknown'):
-   message='这条补充已收到，会结合它继续处理。' if receipt['status']=='accepted' else '补充已保存，但还不能确认是否传过去了；没有重复发送。'
    if receipt['status']=='accepted':
     # A correction from the other channel follows the final result there too.
     # One result subscription per job/channel, regardless of correction count.
     if not db.execute('SELECT 1 FROM inbox WHERE agent_job_id=?',(target,)).fetchone():
-     db.execute("INSERT OR IGNORE INTO inbox(id,body,status,received,agent_job_id,agent_session,ack_status) VALUES (?,?,?,?,?,?,?)",('followup-result:'+target,row['body'],'agent_following',row['received'],target,key,'sent'));db.commit()
-   deliver(row,message,None if receipt['status']=='accepted' else 'steer_unknown');return
+     db.execute("INSERT OR IGNORE INTO inbox(id,body,status,received,agent_job_id,agent_session,ack_status) VALUES (?,?,?,?,?,?,?)",('followup-result:'+target,row['body'],'agent_following',row['received'],target,key,None));db.commit()
+    shared_history.record(channel,row['id'],text,'',row['received'])
+    db.execute("UPDATE inbox SET status='steered',reply=NULL,error=NULL WHERE id=?",(row['id'],));db.commit()
+   else:deliver(row,'刚才那条补充还不能确认是否传过去了，先别重复发。', 'steer_unknown')
+   return
  job=runtime_client.submit(prompt,key,channel+':'+row['id'],config,images=images)
  db.execute("UPDATE inbox SET status='agent_queued',agent_job_id=?,error=NULL WHERE id=?",(job['id'],row['id']));db.commit()
 
@@ -191,9 +193,6 @@ def pump(db,channel,text_of,deliver,ack=None):
    db.execute('UPDATE inbox SET error=? WHERE id=?',('dispatch:'+type(exc).__name__,row['id']));db.commit()
    if ack and not row['ack_status'] and time.time()-row['received']>=8:
     send_progress_once(db,row,'这条消息暂时没处理成功，内容已保存。',ack)
- if ack:
-  for row in db.execute("SELECT * FROM inbox WHERE status='attachment_loading' AND ack_status IS NULL AND received<?",(time.time()-20,)).fetchall():
-   send_progress_once(db,row,'附件还没收完，收到后再继续。',ack,expected_status='attachment_loading')
  for row in db.execute("SELECT * FROM inbox WHERE status IN ('agent_queued','agent_running','agent_following') ORDER BY received,id").fetchall():
   try:
    job=runtime_client.get_job(row['agent_job_id'])

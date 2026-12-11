@@ -176,11 +176,14 @@ class DispatchTests(unittest.TestCase):
             corrections.append((prompt,images));return {'status':'accepted','accepted':True}
         with patch.object(ControlledHarness,'steer',steer,create=True):
             first=self.add('weixin','BLOCK');self.until(lambda:bool(self.seen))
-            correction=self.add('qq','改用新的条件');self.until(lambda:self.sent('qq',correction))
+            correction=self.add('qq','改用新的条件');self.until(lambda:self.row('qq',correction)['status']=='steered')
             self.assertEqual(len(self.store.jobs()),1);self.assertEqual(len(corrections),1)
-            self.assertIn('改用新的条件',corrections[0][0]);self.assertIn('这条补充已收到',self.row('qq',correction)['reply'])
+            self.assertIn('改用新的条件',corrections[0][0]);self.assertIsNone(self.row('qq',correction)['reply'])
+            self.assertEqual(self.deliveries,[])
+            self.assertTrue(any(x['text']=='改用新的条件' for x in shared_history.recent()))
+            dispatch.migrate(self.inboxes['qq']);self.pump();self.assertEqual(len(corrections),1)
             self.gate.set();self.until(lambda:self.sent('weixin',first) and any(d['channel']=='qq' and d['id'].startswith('followup-result:') for d in self.deliveries))
-            self.assertEqual(sum(d['id']==correction for d in self.deliveries),1)
+            self.assertEqual(sum(d['id']==correction for d in self.deliveries),0)
             self.assertEqual(sum(d['channel']=='qq' and d['id'].startswith('followup-result:') for d in self.deliveries),1)
 
     def test_attachment_download_keeps_controls_live_and_passes_native_image(self):
@@ -343,7 +346,7 @@ class DispatchTests(unittest.TestCase):
         self.assertTrue(self.sent('weixin',identity));self.assertEqual(self.acks,[])
         self.assertEqual(len(self.deliveries),1)
 
-    def test_slow_attachment_notice_waits_twenty_seconds_and_is_sent_once(self):
+    def test_slow_attachment_does_not_send_routine_receipt(self):
         import attachments
         release=threading.Event();started=threading.Event();futures=[];submit=dispatch.DOWNLOADS.submit
         def tracked_submit(*args,**kwargs):
@@ -358,8 +361,8 @@ class DispatchTests(unittest.TestCase):
                 self.pump(ack=ack);self.assertTrue(started.wait(1));self.assertEqual(self.acks,[])
                 db.execute('UPDATE inbox SET received=? WHERE id=?',(time.time()-25,identity));db.commit()
                 for _ in range(3):self.pump(ack=ack)
-                self.assertEqual(self.acks,['附件还没收完，收到后再继续。'])
-                self.assertEqual(self.row('weixin',identity)['ack_status'],'sent')
+                self.assertEqual(self.acks,[])
+                self.assertIsNone(self.row('weixin',identity)['ack_status'])
             finally:
                 release.set()
                 for future in futures:future.result(timeout=3)

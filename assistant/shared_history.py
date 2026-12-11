@@ -14,4 +14,4 @@ def record(channel,identity,user,assistant,created=None):
   with db:db.execute('INSERT OR IGNORE INTO turns VALUES (?,?,?,?,?)',(channel,str(identity),user,assistant,created or time.time()))
 def recent():
  with closing(connect()) as db:rows=db.execute('SELECT channel,user,assistant FROM turns ORDER BY created DESC LIMIT 6').fetchall()[::-1]
- return [dict(role=role,text=text,channel=c) for c,u,a in rows for role,text in [('user',u),('assistant',a)]]
+ return [dict(role=role,text=text,channel=c) for c,u,a in rows for role,text in [('user',u),('assistant',a)] if text]

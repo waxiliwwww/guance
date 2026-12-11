@@ -100,3 +100,5 @@
 | 私有资料可独立更新且不被准备脚本覆盖；原生技能/人设走RPC；公开进展不混入内部内容 | tests/test_assistant_identity.py、test_assistant_storage.py、test_codex_appserver.py、test_channel_dispatch.py |
 
 | 新消息继续已归档的绑定原生会话时，恢复同一ID后才启动一次turn；其他错误不能靠换会话掩盖 | tests/test_codex_appserver.py 归档恢复、权限错误、恢复失败与错误ID反例 |
+
+| 正常收件/成功补充/附件等待不发机械回执；补充记录保留且最终答复到参与渠道 | tests/test_channel_dispatch.py 静默补充与附件等待、重启去重；旧回执回植会失败 |
