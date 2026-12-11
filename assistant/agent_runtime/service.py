@@ -17,13 +17,13 @@ class RuntimeService:
     def __init__(self,store,registry,max_workers=2):
         if type(max_workers) is not int or not 1<=max_workers<=8:raise ValueError('max_workers须为1至8')
         self.store=store;self.registry=registry;self.max_workers=max_workers
-        self.stop_event=threading.Event();self.wake=threading.Event();self.lock=threading.Lock();self.active={};self.threads=[]
+        self.stop_event=threading.Event();self.wake=threading.Event();self.lock=threading.Lock();self.active={};self.adapters={};self.threads=[]
         self.started_at=None;self.last_error=None
     def create_session(self,data):
         self.registry.adapter(data.get('provider','codex'))
         return self.store.create_session(data.get('key'),data.get('provider','codex'),data.get('model'),data.get('cwd'),data.get('config'))
     def submit(self,data):
-        value=self.store.submit(data.get('session_id'),data.get('prompt'),data.get('idempotency_key'),data.get('config'),data.get('output_schema'))
+        value=self.store.submit(data.get('session_id'),data.get('prompt'),data.get('idempotency_key'),data.get('config'),data.get('output_schema'),data.get('images'))
         self.wake.set();return value
     def cancel(self,identity):
         value=self.store.cancel(identity)
@@ -31,6 +31,17 @@ class RuntimeService:
             cancel=self.active.get(identity)
             if cancel:cancel.set()
         self.wake.set();return value
+    def steer(self,data):
+        identity=data.get('id');record=self.store.reserve_steer(identity,data.get('request_id'),data.get('prompt'),data.get('images'))
+        if record['reused']:return record['result']
+        with self.lock:adapter=self.adapters.get(identity)
+        job=self.store.job(identity)
+        if job['status']!='running' or not adapter or not callable(getattr(adapter,'steer',None)):
+            result={'status':'not_accepted','accepted':False,'error':'当前任务未运行或适配器不支持运行中补充'}
+        else:
+            try:result=adapter.steer(data['prompt'],data.get('images'))
+            except Exception as exc:result={'status':'unknown','accepted':None,'error':type(exc).__name__+'：未取得补充回执，不自动重放'}
+        return self.store.finish_steer(record['id'],result)
     def start(self):
         if self.threads:raise ValueError('运行服务已启动')
         self.store.recover_interrupted();self.started_at=time.time()
@@ -49,8 +60,9 @@ class RuntimeService:
                 current=self.store.job(job['id'])
                 if current['cancel_requested'] or self.stop_event.is_set():cancel.set()
                 session=self.store.session(job['session_id']);adapter=self.registry.adapter(session['provider'])
+                with self.lock:self.adapters[job['id']]=adapter
                 request=RunRequest(prompt=job['prompt'],cwd=session['cwd'],model=session['model'],native_session_id=session['native_session_id'],
-                    config={**session['config'],**(job['config'] or {})},output_schema=job['output_schema'])
+                    config={**session['config'],**(job['config'] or {})},output_schema=job['output_schema'],images=tuple(job.get('images') or ()))
                 def event(value):
                     if value.get('provider') not in (None,session['provider']):raise ValueError('运行事件provider与绑定会话不符')
                     self.store.append_event(job['id'],value)
@@ -61,7 +73,8 @@ class RuntimeService:
             except Exception as exc:
                 self.store.finish(job['id'],'cancelled' if cancel.is_set() else 'failed',error=type(exc).__name__+': '+str(exc)[:1000])
             finally:
-                with self.lock:self.active.pop(job['id'],None)
+                with self.lock:
+                    self.active.pop(job['id'],None);self.adapters.pop(job['id'],None)
                 self.wake.set()
     def status(self):
         with self.lock:active=list(self.active)

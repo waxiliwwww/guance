@@ -109,7 +109,7 @@ class CodexAppServerAdapter:
             if not self._running or not thread or not turn:return {'status':'not_accepted','accepted':False,'error':'No active native turn'}
         receipt={'thread_id':thread,'turn_id':turn}
         try:
-            result=self._rpc('turn/steer',{'threadId':thread,'expectedTurnId':turn,'input':inputs})
+            result=self._rpc('turn/steer',{'threadId':thread,'expectedTurnId':turn,'input':inputs},timeout=min(self.rpc_timeout,5))
             if result.get('turnId')!=turn:raise TimeoutError('Steer returned a different turn receipt')
         except RPCError as exc:return {**receipt,'status':'not_accepted','accepted':False,'error':str(exc)}
         except Exception as exc:return {**receipt,'status':'unknown','accepted':None,'error':str(exc)}

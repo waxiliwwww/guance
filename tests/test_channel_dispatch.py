@@ -20,7 +20,7 @@ class ControlledHarness:
         native=request.native_session_id or 'fake-'+uuid.uuid4().hex
         user=request.prompt.rsplit('用户消息：\n',1)[-1]
         history=self.histories.setdefault(native,[])
-        self.seen.append(dict(native=native,prompt=request.prompt,user=user,prior=list(history)))
+        self.seen.append(dict(native=native,prompt=request.prompt,user=user,prior=list(history),images=list(request.images)))
         on_event(dict(type='session',provider='fake',native_session_id=native))
         on_event(dict(type='progress',provider='fake',text='开始处理'))
         if user=='BLOCK':
@@ -95,7 +95,7 @@ class DispatchTests(unittest.TestCase):
         self.until(lambda:self.row('weixin',slow)['status']=='agent_running')
         self.assertFalse(self.sent('weixin',slow))
         progress=self.add('qq','任务进度');self.pump()
-        self.assertTrue(self.sent('qq',progress));self.assertIn('running',self.row('qq',progress)['reply'])
+        self.assertTrue(self.sent('qq',progress));self.assertIn('处理中',self.row('qq',progress)['reply'])
         stop=self.add('qq','停止当前任务');self.pump()
         self.assertTrue(self.sent('qq',stop));self.assertIn('已请求停止',self.row('qq',stop)['reply'])
         self.until(lambda:self.sent('weixin',slow))
@@ -161,5 +161,113 @@ class DispatchTests(unittest.TestCase):
         control=self.add('qq','停止当前任务');self.pump();self.assertTrue(self.sent('qq',control))
         self.until(lambda:self.sent('weixin',identity))
 
+
+    def test_correction_is_delivered_to_running_turn_without_second_job(self):
+        corrections=[]
+        def steer(adapter,prompt,images=None):
+            corrections.append((prompt,images));return {'status':'accepted','accepted':True}
+        with patch.object(ControlledHarness,'steer',steer,create=True):
+            first=self.add('weixin','BLOCK');self.until(lambda:bool(self.seen))
+            correction=self.add('qq','改用新的条件');self.until(lambda:self.sent('qq',correction))
+            self.assertEqual(len(self.store.jobs()),1);self.assertEqual(len(corrections),1)
+            self.assertIn('改用新的条件',corrections[0][0]);self.assertIn('补充已交给',self.row('qq',correction)['reply'])
+            self.gate.set();self.until(lambda:self.sent('weixin',first) and any(d['channel']=='qq' and d['id'].startswith('followup-result:') for d in self.deliveries))
+            self.assertEqual(sum(d['id']==correction for d in self.deliveries),1)
+            self.assertEqual(sum(d['channel']=='qq' and d['id'].startswith('followup-result:') for d in self.deliveries),1)
+
+    def test_attachment_download_keeps_controls_live_and_passes_native_image(self):
+        import attachments
+        release=threading.Event();started=threading.Event();image=self.root/'test.png';image.write_bytes(b'fixture')
+        def receive(channel,message):
+            started.set();release.wait(3)
+            return [{'status':'ready','kind':'image','path':str(image),'name':'test.png'}]
+        with patch.object(attachments,'receive',receive):
+            image_id=self.add('weixin','')
+            db=self.inboxes['weixin'];db.execute('UPDATE inbox SET body=? WHERE id=?',(json.dumps({'text':'','item_list':[{'type':2}]}),image_id));db.commit()
+            self.pump();self.assertTrue(started.wait(1));self.assertEqual(self.row('weixin',image_id)['status'],'attachment_loading')
+            progress=self.add('weixin','任务进度');followup=self.add('weixin','请解释图片')
+            self.pump();self.assertTrue(self.sent('weixin',progress));self.assertEqual(self.row('weixin',followup)['status'],'pending')
+            release.set();self.until(lambda:self.sent('weixin',image_id) and self.sent('weixin',followup))
+            self.assertEqual(self.seen[0]['images'],[str(image)])
+            self.assertEqual(self.seen[1]['user'],'请解释图片')
+
+    def test_attachment_and_earlier_text_keep_original_session_when_topic_changes(self):
+        import attachments
+        release=threading.Event();started=threading.Event();image=self.root/'old-topic.png';image.write_bytes(b'fixture')
+        def receive(channel,message):
+            started.set();release.wait(6)
+            return [{'status':'ready','kind':'image','path':str(image),'name':'old-topic.png'}]
+        with patch.object(attachments,'receive',receive):
+            try:
+                image_id=self.add('weixin','')
+                db=self.inboxes['weixin']
+                db.execute('UPDATE inbox SET body=? WHERE id=?',(json.dumps({'text':'','item_list':[{'type':2}]}),image_id));db.commit()
+                old_text=self.add('weixin','旧话题的图片说明')
+                self.pump();self.assertTrue(started.wait(1))
+                self.assertEqual(self.row('weixin',image_id)['status'],'attachment_loading')
+                self.assertEqual(self.row('weixin',old_text)['status'],'pending')
+                # The other channel can switch the active conversation during download.
+                changed=self.add('qq','新建会话');self.pump()
+                self.assertTrue(self.sent('qq',changed));new_key=dispatch.active_key()
+                self.assertTrue(new_key.startswith('chat-'))
+                new_message=self.add('qq','新话题的问题')
+                self.until(lambda:self.sent('qq',new_message))
+                self.assertEqual(self.row('qq',new_message)['agent_session'],new_key)
+                release.set()
+                self.until(lambda:self.sent('weixin',image_id) and self.sent('weixin',old_text))
+                for identity in (image_id,old_text):
+                    row=self.row('weixin',identity)
+                    self.assertEqual(row['agent_session'],'owner-default')
+                    self.assertEqual(self.store.session(self.store.job(row['agent_job_id'])['session_id'])['key'],'owner-default')
+                image_run=next(r for r in self.seen if r['images'])
+                old_run=next(r for r in self.seen if r['user']=='旧话题的图片说明')
+                new_run=next(r for r in self.seen if r['user']=='新话题的问题')
+                self.assertEqual(image_run['native'],old_run['native'])
+                self.assertNotEqual(image_run['native'],new_run['native'])
+                self.assertEqual(new_run['prior'],[])
+            finally:release.set()
+
+    def test_stop_during_download_cancels_preparing_inputs_across_channels(self):
+        import attachments
+        # Use production inbox locations so a QQ stop must find WeChat's loader.
+        for channel,folder in (('weixin','text-state'),('qq','qq-state')):
+            path=self.data/folder/'messages.sqlite';path.parent.mkdir()
+            old=self.inboxes[channel];db=sqlite3.connect(path,timeout=15);db.row_factory=sqlite3.Row
+            old.backup(db);old.close();self.inboxes[channel]=db
+        release=threading.Event();started=threading.Event();image=self.root/'cancelled.png';image.write_bytes(b'fixture')
+        futures=[];submit=dispatch.DOWNLOADS.submit
+        def tracked_submit(*args,**kwargs):
+            future=submit(*args,**kwargs);futures.append(future);return future
+        def receive(channel,message):
+            started.set();release.wait(6)
+            return [{'status':'ready','kind':'image','path':str(image),'name':'cancelled.png'}]
+        with patch.object(attachments,'receive',receive),patch.object(dispatch.DOWNLOADS,'submit',tracked_submit):
+            try:
+                image_id=self.add('weixin','')
+                db=self.inboxes['weixin']
+                db.execute('UPDATE inbox SET body=? WHERE id=?',(json.dumps({'text':'','item_list':[{'type':2}]}),image_id));db.commit()
+                queued_text=self.add('weixin','停止之前的排队文字')
+                self.pump();self.assertTrue(started.wait(1))
+                self.assertEqual(self.row('weixin',image_id)['status'],'attachment_loading')
+                self.assertEqual(self.row('weixin',queued_text)['status'],'pending')
+                self.assertEqual(self.store.jobs(),[])
+                stop=self.add('qq','停止');self.pump()
+                self.assertTrue(self.sent('qq',stop));self.assertIn('已停止尚未提交',self.row('qq',stop)['reply'])
+                for identity in (image_id,queued_text):
+                    self.assertEqual(self.row('weixin',identity)['status'],'cancelled')
+                    self.assertIsNone(self.row('weixin',identity)['agent_job_id'])
+                # Let the actual loader finish: its guarded UPDATE must not revive input.
+                release.set()
+                for future in futures:future.result(timeout=3)
+                for _ in range(3):self.pump()
+                self.assertEqual(self.store.jobs(),[]);self.assertEqual(self.seen,[])
+                self.assertFalse(any(d['id'] in (image_id,queued_text) for d in self.deliveries))
+                later=self.add('weixin','停止之后的新请求');self.until(lambda:self.sent('weixin',later))
+                self.assertEqual([r['user'] for r in self.seen],['停止之后的新请求'])
+                self.assertEqual(self.seen[0]['images'],[])
+                self.assertEqual(self.seen[0]['prior'],[])
+            finally:
+                release.set()
+                for future in futures:future.result(timeout=3)
 
 if __name__=='__main__':unittest.main()

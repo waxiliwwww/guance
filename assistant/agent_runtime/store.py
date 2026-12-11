@@ -27,6 +27,9 @@ class RuntimeStore:
           CREATE INDEX IF NOT EXISTS job_status ON jobs(status,created);
           CREATE INDEX IF NOT EXISTS event_job ON events(job_id,id);
         ''')
+        with self.connect() as db:
+            if 'images' not in {r[1] for r in db.execute('PRAGMA table_info(jobs)')}:db.execute('ALTER TABLE jobs ADD COLUMN images TEXT')
+            db.execute('CREATE TABLE IF NOT EXISTS steering(id TEXT PRIMARY KEY,job_id TEXT NOT NULL,request_id TEXT NOT NULL,prompt TEXT NOT NULL,images TEXT NOT NULL,status TEXT NOT NULL,result TEXT,created TEXT NOT NULL,UNIQUE(job_id,request_id))')
     @contextmanager
     def connect(self):
         db=sqlite3.connect(self.path,timeout=20);db.row_factory=sqlite3.Row
@@ -39,7 +42,7 @@ class RuntimeStore:
     def _job(self,row,include_prompt=False):
         if row is None:return None
         d=dict(row)
-        for k in ('config','usage','output_schema'):d[k]=json.loads(d[k]) if d[k] else None
+        for k in ('config','usage','output_schema','images'):d[k]=json.loads(d[k]) if d[k] else None
         d['cancel_requested']=bool(d['cancel_requested'])
         d['final_text']=d.get('output') or ''
         if not include_prompt:d.pop('prompt',None)
@@ -79,8 +82,9 @@ class RuntimeStore:
         kind=event.get('type','progress');payload=encode(event)
         if len(payload)>100000:payload=encode(dict(type=kind,text='事件较长，已截断',data=payload[:98000],truncated=True))
         db.execute('INSERT INTO events(job_id,session_id,created,type,payload) VALUES (?,?,?,?,?)',(job['id'],job['session_id'],stamp(),kind,payload))
-    def submit(self,session_id,prompt,idempotency_key=None,config=None,output_schema=None):
+    def submit(self,session_id,prompt,idempotency_key=None,config=None,output_schema=None,images=None):
         if not isinstance(prompt,str) or not 1<=len(prompt)<=200000:raise ValueError('prompt须为1至200000字')
+        images=self.validate_images(images)
         if idempotency_key is not None and (not isinstance(idempotency_key,str) or not 1<=len(idempotency_key)<=500):raise ValueError('idempotency_key无效')
         if config is not None and not isinstance(config,dict):raise ValueError('config必须是对象')
         if output_schema is not None and not isinstance(output_schema,str):raise ValueError('output_schema须为文件路径')
@@ -91,11 +95,12 @@ class RuntimeStore:
                 old=db.execute('SELECT * FROM jobs WHERE session_id=? AND idempotency_key=?',(session_id,idempotency_key)).fetchone()
                 if old:
                     prior_schema=json.loads(old['output_schema']) if old['output_schema'] else None
-                    if old['prompt']!=prompt or json.loads(old['config'])!=(config or {}) or prior_schema!=output_schema:raise ValueError('同一幂等键对应不同任务输入')
+                    if old['prompt']!=prompt or json.loads(old['config'])!=(config or {}) or prior_schema!=output_schema or json.loads(old['images'] or '[]')!=images:raise ValueError('同一幂等键对应不同任务输入')
                     return self._job(old)
             identity=uuid.uuid4().hex
             db.execute('INSERT INTO jobs(id,session_id,idempotency_key,status,prompt,config,output_schema,created) VALUES (?,?,?,?,?,?,?,?)',
                 (identity,session_id,idempotency_key,'queued',prompt,encode(config or {}),encode(output_schema) if output_schema is not None else None,stamp()))
+            db.execute('UPDATE jobs SET images=? WHERE id=?',(encode(images),identity))
             job=db.execute('SELECT * FROM jobs WHERE id=?',(identity,)).fetchone()
             self._event(db,job,dict(type='queued',status='queued'));return self._job(job)
     def job(self,identity,include_prompt=False):
@@ -161,3 +166,33 @@ class RuntimeStore:
             return [{**dict(r),'payload':json.loads(r['payload'])} for r in db.execute(query,(after,job_id,limit) if job_id else (after,limit))]
     def counts(self):
         with self.connect() as db:return {r['status']:r['n'] for r in db.execute('SELECT status,COUNT(*) n FROM jobs GROUP BY status')}
+
+    @staticmethod
+    def validate_images(images):
+        images=[] if images is None else images
+        if not isinstance(images,(list,tuple)) or len(images)>8 or any(not isinstance(p,str) or not Path(p).is_absolute() for p in images):raise ValueError('images须为最多8个本机绝对路径')
+        return list(images)
+    def reserve_steer(self,job_id,request_id,prompt,images=None):
+        if not isinstance(request_id,str) or not 1<=len(request_id)<=500:raise ValueError('补充消息request_id无效')
+        if not isinstance(prompt,str) or not 1<=len(prompt)<=200000:raise ValueError('补充内容无效')
+        images=self.validate_images(images)
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            job=db.execute('SELECT * FROM jobs WHERE id=?',(job_id,)).fetchone()
+            if job is None:raise ValueError('任务不存在')
+            old=db.execute('SELECT * FROM steering WHERE job_id=? AND request_id=?',(job_id,request_id)).fetchone()
+            if old:
+                if old['prompt']!=prompt or json.loads(old['images'])!=images:raise ValueError('同一补充消息ID对应不同内容')
+                result=json.loads(old['result']) if old['result'] else {'status':'unknown','accepted':None,'error':'此前补充调用未取得确定回执，不自动重放'}
+                return dict(reused=True,id=old['id'],result=result)
+            identity=uuid.uuid4().hex
+            db.execute('INSERT INTO steering VALUES (?,?,?,?,?,?,?,?)',(identity,job_id,request_id,prompt,encode(images),'sending',None,stamp()))
+            self._event(db,job,dict(type='steer_requested',request_id=request_id,prompt=prompt,images=images))
+            return dict(reused=False,id=identity,result=None)
+    def finish_steer(self,identity,result):
+        with self.connect() as db:
+            row=db.execute('SELECT * FROM steering WHERE id=?',(identity,)).fetchone()
+            db.execute('UPDATE steering SET status=?,result=? WHERE id=?',(result['status'],encode(result),identity))
+            job=db.execute('SELECT * FROM jobs WHERE id=?',(row['job_id'],)).fetchone()
+            self._event(db,job,dict(type='steer_result',request_id=row['request_id'],**result))
+        return result

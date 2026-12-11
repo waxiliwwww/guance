@@ -1,6 +1,6 @@
 # 通用助手运行时
 
-版本 1.0 · 2026-12-11
+版本 1.1 · 2026-12-11
 
 微信、QQ是消息入口，观策是可调用的业务能力。助手的会话和任务由独立运行服务保存，原生Codex负责模型、工具和子智能体执行。渠道不直接拼接每次临时提示词来代替长期会话；普通任务不默认加载投资profile。
 
@@ -70,7 +70,7 @@ adapter.run(request, on_event, cancel_event)
 
 provider工厂由ProviderRegistry注册。服务按Session的provider创建适配器，通过同一事件/结果合同收取输出。Fake适配器用于验证服务合同，不伪装成第二个已接通的真实大模型。
 
-Codex新会话使用原生`exec`，恢复时使用保存的精确ID执行`exec resume`。不使用`--last`挑选未知会话，不使用`--ephemeral`丢弃上下文，也不靠“最近12条聊天”替代原生会话。原生session事件一到达就持久化ID；中途进程退出不能把已创建的会话身份丢掉。
+Codex新会话使用原生`thread/start`，恢复时使用保存的精确ID执行`thread/resume`。旧CLI创建的原生ID已实际恢复验证。不使用`--last`挑选未知会话，不使用`--ephemeral`丢弃上下文，也不靠“最近12条聊天”替代原生会话。原生session事件一到达就持久化ID；中途进程退出不能把已创建的会话身份丢掉。
 
 服务没有固定240秒结束任务的规则。长任务继续产生持久进展事件，用户可以查询或取消；是否有调用方明确设置的期限、原生工具期限、账号额度或模型错误，以实际配置和事件为准。取消通过cancel_event传入适配器，最终需记录确实停止后的状态，不能只把HTTP请求返回当作停止。
 
@@ -80,7 +80,7 @@ Codex新会话使用原生`exec`，恢复时使用保存的精确ID执行`exec r
 
 ## 原生能力实查
 
-本机 `codex-cli 0.173.0-alpha.4.1` 的help明确提供`exec resume`、持久会话和`app-server`。官方App Server说明了thread/turn、流事件和恢复接口；本轮适配器以CLI流事件实现，未同时另建一套App Server接入。[官方App Server说明](https://developers.openai.com/codex/app-server/)
+本机 `codex-cli 0.173.0-alpha.4.1` 的help明确提供`exec resume`、持久会话和`app-server`。官方App Server说明了thread/turn、流事件和恢复接口；生产适配器已改为原生App Server，使用thread/start或thread/resume、turn/start、turn/steer和turn/interrupt；CLI适配器保留作兼容实现与回归测试，没有失败后自动切换或重放。[官方App Server说明](https://developers.openai.com/codex/app-server/)
 
 原生子智能体不是观策自己模拟的循环。本机已做一次真实隔离验证：显式请求仅创建一个子智能体，让其返回固定文字，父智能体等待结果后返回。核对原生会话的结构化记录，`collaboration.spawn_agent`和`wait_agent`均完成，并有`/root/native_child`的固定结果消息；最后输出`NATIVE_SUBAGENT_OK: NATIVE_CHILD_OK`。本次未修改全局配置、未复制模型认证、未增加第二次模型探测。
 
@@ -125,3 +125,16 @@ Codex新会话使用原生`exec`，恢复时使用保存的精确ID执行`exec r
 为了直接复用原生登录和会话，Codex自身的认证及内部rollout仍由原生CODEX_HOME管理，不复制认证、不重定位全局目录。仓库保存可移植的请求/结果/事件及原生ID；另一套Harness不能直接读取Codex内部上下文，需明确的新会话迁移。默认原生workspace-write权限以当前会话cwd为工作区，其他目录开发应在对应项目创建会话；不会自动取得当前桌面聊天的全部权限。
 
 启动仍用仓库start-assistant.ps1：先准备通用workspace，再启动独立runtime、微信、QQ及monitor。普通聊天不设置固定4分钟期限；时效性盯盘调用仍单独设240秒期限，避免过时研判占用行情任务租期。
+
+
+## 日常使用增量（0.9.10）
+
+当前生产provider仍为codex，底层使用CodexAppServerAdapter。运行中补充走原生turn/steer并绑定expectedTurnId；accepted才告知已交给当前任务，明确拒绝或当前没有active turn时排下一轮，unknown只保存不重放。steering表独立保存输入、附件及回执，不篡改初始任务请求的幂等身份。普通任务没有固定4分钟期限，盯盘时效期限仍保留。
+
+微信发起的任务运行时从QQ补充，最终结果也会回QQ；同一渠道对同一任务只跟随一次，不随补充数量重复发送。新建会话只影响新输入，下载中的旧附件及先前收到的文字已冻结原会话。精确的“停止/停一下/停止当前任务”同时取消当前会话尚未提交的附件和文字；已经发生的工具动作不自动回滚。
+
+微信/QQ图片和文件下载通过独立有界队列，下载不阻塞进度/停止/新会话控制。图片作为localImage输入原生模型，文件路径带不可信资料提示；内容在data/assistant/workspace/attachments，索引在data/assistant/attachments。GET中断可在重启后恢复，已落盘文件校验hash可复用，明确失败不无限重试。语音未接入。
+
+personal MCP提供send_file/get_agent_tasks/get_conversation_history，观策仍为独立guance工具包。发送仅用户要求交付的工作区文件，固定绑定本人渠道；同一request_id绑定内容摘要/名称/类型/标题，未知最终发送不重试。微信和QQ的图片、文件四种真实发送已获用户手机正常打开确认；手机新发附件的入站→模型端到端仍待实际输入验证。
+
+恢复监督器管理观策、runtime、微信、QQ和monitor，退出才有退避重启，不因模型慢或身份不确定强制重启。Windows当前用户登录入口直接pythonw，不修改执行策略；手动停止保留paused意图，登录不清除它。停止/取消登录启动入口见SUPERVISOR.md。

@@ -90,3 +90,8 @@
 2026-12-11 通用Agent：微信/QQ仅为渠道，模型与工具循环使用原生Codex；harness接口、会话/任务存储独立，观策作为工具包。架构与替换边界见AGENT_RUNTIME.md。原生会话显式UUID续接，禁止退回每轮ephemeral或伪造历史恢复。当前默认普通会话共享，盯盘独立；原有绑定、记录、profile和样本账本保留。
 | 通道不被长任务阻塞、跨渠道续聊、取消与重启不重放、替换provider不混用原生会话 | tests/test_channel_dispatch.py + tests/test_agent_runtime_service.py；native会话和子Agent实证见AGENT_RUNTIME.md |
 | Windows服务硬退出须终止其原生子进程树；未知会话不可静默新建 | tests/test_native_codex.py 的真实子进程/硬退出及ID反例 |
+
+2026-12-11 日常助手扩展：生产codex provider使用原生app-server thread/resume + turn/steer，保持旧native ID，不以取消重跑冒充补充。通用附件工具独立于观策；私人附件和账本在data/assistant下。后台监督和登录启动见SUPERVISOR.md，暂停意图持久化，不重放旧任务、不结束其他来源进程。
+| 运行中补充接收/拒绝/未知分开，跨渠道补充可收到最终回复；旧图不串新话题、停止覆盖待下载输入 | tests/test_agent_steering.py、test_codex_appserver.py、test_channel_dispatch.py |
+| 附件按本人收发，未知发送不重试，下载崩溃可恢复，内容更换不能复用旧回执 | tests/test_attachments.py含真实子进程硬退出与四种手机实收记录 |
+| 监督器退出恢复有退避，外来端口不动，暂停与当前用户登录入口可撤销 | tests/test_supervisor.py真实进程终止恢复与隔离Shortcut读回 |

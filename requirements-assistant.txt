@@ -1,3 +1,5 @@
+-r requirements-mcp.txt
 websocket-client==1.9.2
 qrcode==8.2
 pillow==13.0.0
+cryptography==51.0.1

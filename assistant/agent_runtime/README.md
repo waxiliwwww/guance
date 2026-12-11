@@ -1,6 +1,6 @@
 # 会话与任务服务 API
 
-2026-12-11 · v1.0
+2026-12-11 · v1.1
 
 服务只管理持久会话、任务、进度与provider工厂。渠道、金融工具、提醒调度和模型账户均由现有模块负责；服务不向每轮重复注入历史，不自建模型工具循环。
 
@@ -15,7 +15,7 @@
 | GET /sessions?key=owner-default 或 ?id=... | `{session}`，不存在时null |
 | GET /sessions | `{sessions:[...]}`，含provider/model/cwd/native_session_id/config |
 | POST /sessions/update `{id,model?,config?}` | 无queued/running任务时显式更新；provider/cwd切换须新session |
-| POST /jobs `{session_id,prompt,idempotency_key?,config?,output_schema?}` | `{job}`，异步排队；schema只接受文件路径；相同session+幂等键不重复执行 |
+| POST /jobs `{session_id,prompt,idempotency_key?,config?,output_schema?,images?}` | `{job}`，异步排队；schema只接受文件路径；相同session+幂等键不重复执行 |
 | GET /jobs?id=... | `{job}`，含status/final_text/error/usage/native_session_id |
 | GET /jobs?session_id=... | `{jobs:[...]}` 最近100条，原始prompt保存在SQLite，普通状态查询不返回prompt |
 | POST /jobs/cancel `{id}` | 排队任务立即cancelled；运行任务先cancel_requested并通知adapter，实际结束后记终态 |
@@ -26,3 +26,6 @@
 ProviderRegistry注册工厂，RuntimeService只依赖contracts.RunRequest/RunResult及run/on_event/cancel_event，不按Codex写特殊分支。不同provider必须不同session，不能把Codex原生ID交给另一harness。两种fake provider用于合同测试，只证明替换边界，不宣称已支持其他真实产品。取消是请求并尽力停止，先前已完成的外部操作不会自动回滚。
 
 专属验证：`python -m unittest discover -s tests -p test_agent_runtime_service.py`。原生Codex JSONL合同另由适配器测试验证；长时低耗假适配器测试不证明真实模型长任务结果。
+
+
+POST /jobs/steer `{id,request_id,prompt,images?}`返回`{steer:{status,accepted,...}}`。status为accepted/not_accepted/unknown；同一request_id内容不变才复用，unknown禁止自动重放。images为最多8个本机绝对路径。steering表与job事件保存补充和回执，初始prompt不被修改。当前codex默认AppServerAdapter，原生thread/resume、turn/steer、turn/interrupt，CLI适配器保留但不自动fallback。

@@ -18,10 +18,11 @@ def ensure_session(key,config):
 def get_job(identity):return unwrap(request('/jobs?id='+identity),'job')
 def jobs(session_id):
  r=request('/jobs?session_id='+session_id);return r if isinstance(r,list) else r.get('jobs',[])
-def submit(prompt,key='owner-default',request_id=None,config=None,schema=None):
+def submit(prompt,key='owner-default',request_id=None,config=None,schema=None,images=None):
  session=ensure_session(key,config or {})
  body={'session_id':session['id'],'prompt':prompt,'idempotency_key':request_id or uuid.uuid4().hex,'config':config or {}}
  if schema:body['output_schema']=str(schema)
+ if images:body['images']=list(images)
  return unwrap(request('/jobs',body),'job')
 def wait(identity,timeout=None):
  start=time.monotonic()

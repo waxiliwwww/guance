@@ -21,7 +21,7 @@ def history(query='',limit=20):
  return [dict(channel=c,user=u,assistant=a,created=t) for c,u,a,t in rows][::-1]
 def status():
  result={}
- for name,folder in [('weixin','text-state'),('qq','qq-state'),('monitor_worker','monitor-state')]:
+ for name,folder in [('weixin','text-state'),('qq','qq-state'),('monitor_worker','monitor-state'),('supervisor','supervisor')]:
   p=DATA/folder/'status.json'
   result[name]=json.loads(p.read_text(encoding='utf8')) if p.exists() else {'configured':False}
   if result[name].get('updated'):

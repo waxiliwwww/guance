@@ -59,6 +59,7 @@ def make_server(service,token,port=18882):
                     if set(data)-{'id','model','config'}:raise ValueError('仅可更新model/config；更换provider/cwd请新建会话')
                     result={'session':service.store.update_session(data.get('id'),data.get('model'),data.get('config'))}
                 elif path=='/jobs':result={'job':service.submit(data)}
+                elif path=='/jobs/steer':result={'steer':service.steer(data)}
                 elif path=='/jobs/cancel':result={'job':service.cancel(data.get('id'))}
                 else:return self.reply({'error':'接口不存在'},404)
                 self.reply(result)
@@ -69,11 +70,11 @@ def make_server(service,token,port=18882):
 def main():
     from .store import RuntimeStore
     from .service import RuntimeService,ProviderRegistry
-    from .codex import CodexAdapter
+    from .codex_appserver import CodexAppServerAdapter
     from paths import DATA
     parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=18882);parser.add_argument('--workers',type=int,default=2)
     parser.add_argument('--data-dir',type=Path,default=DATA/'agent-runtime');args=parser.parse_args()
-    store=RuntimeStore(args.data_dir);registry=ProviderRegistry();registry.register('codex',CodexAdapter)
+    store=RuntimeStore(args.data_dir);registry=ProviderRegistry();registry.register('codex',CodexAppServerAdapter)
     service=RuntimeService(store,registry,args.workers);server=make_server(service,load_token(args.data_dir),args.port)
     # Bind succeeds before recovery: a second server cannot interrupt active jobs.
     service.start()
