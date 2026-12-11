@@ -10,13 +10,15 @@ def request(path,body=None):
  with urlopen(req,timeout=20) as r:return json.load(r)
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('message',nargs='?');p.add_argument('--provider');p.add_argument('--model');p.add_argument('--cwd');p.add_argument('--key',default='owner-default');p.add_argument('--history',action='store_true');p.add_argument('--after',type=int,default=0);args=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('message',nargs='?');p.add_argument('--provider');p.add_argument('--model');p.add_argument('--cwd');p.add_argument('--key');p.add_argument('--history',action='store_true');p.add_argument('--after',type=int,default=0);args=p.parse_args()
  if args.history:
   from urllib.parse import quote
-  session=request('/sessions?key='+quote(args.key))['session']
+  key=args.key or request('/active')['key']
+  session=request('/sessions?key='+quote(key))['session']
   print(json.dumps(request('/history?session_id='+session['id']+'&after='+str(args.after)),ensure_ascii=False));return
  if not args.message:p.error('message is required')
- body={'key':args.key,'prompt':args.message}
+ body={'prompt':args.message}
+ if args.key:body['key']=args.key
  for name in ('provider','model','cwd'):
   if getattr(args,name):body[name]=getattr(args,name)
  job=request('/chat',body)['job']

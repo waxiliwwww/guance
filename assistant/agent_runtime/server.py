@@ -32,6 +32,14 @@ def make_server(service,token,port=18882):
             if not self.authorized():return self.reply({'error':'需要本机运行服务凭据'},403)
             try:
                 if path=='/status':return self.reply(service.status())
+                if path=='/active':
+                    import sqlite3
+                    state=service.store.directory/'channel-state.sqlite';key='owner-default'
+                    if state.exists():
+                        with sqlite3.connect(state) as db:
+                            selected=db.execute("SELECT value FROM state WHERE key='active'").fetchone()
+                            if selected:key=selected[0]
+                    return self.reply({'key':key})
                 if path=='/context':return self.reply({'instructions':service.context_loader() if service.context_loader else '', 'skills':service.skills_loader() if service.skills_loader else []})
                 if path=='/history':
                     rows=service.store.history(q['session_id'][0],q.get('after',['0'])[0])
