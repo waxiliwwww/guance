@@ -1,0 +1,122 @@
+import base64,io,json,socket,sqlite3,sys,tempfile,unittest
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
+import attachments as a
+import attachment_transport as t
+from PIL import Image
+
+def png():
+    output=io.BytesIO();Image.new('RGB',(2,2),'red').save(output,format='PNG');return output.getvalue()
+
+class AttachmentTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name)
+        self.patches=[patch.object(a,'ROOT',self.root/'attachments'),patch.object(a,'DB',self.root/'attachments/index.sqlite'),patch.object(a,'WORKSPACE',self.root/'workspace'),patch.object(a,'DATA',self.root)]
+        for p in self.patches:p.start()
+        a.WORKSPACE.mkdir()
+    def tearDown(self):
+        for p in reversed(self.patches):p.stop()
+        self.temp.cleanup()
+    def test_plain_text_has_no_storage_or_network_side_effect(self):
+        with patch.object(a,'_owner') as owner,patch.object(a,'connect') as db,patch.object(a,'exchange') as network:
+            self.assertEqual(a.receive('qq',{'text':'hello'}),[])
+            self.assertEqual(a.receive('weixin',{'item_list':[{'type':1,'text_item':{'text':'hello'}}]}),[])
+            owner.assert_not_called();db.assert_not_called();network.assert_not_called()
+    def test_qq_owner_receive_image_persists_and_deduplicates(self):
+        message={'id':'m1','author':{'user_openid':'owner'},'attachments':[{'url':'https://multimedia.nt.qq.com.cn/file','filename':'../../CON.png','content_type':'image/png'}]}
+        with patch.object(a,'_owner',return_value='owner'),patch.object(a,'exchange',return_value=(png(),{})) as network:
+            first=a.receive('qq',message);second=a.receive('qq',message)
+        self.assertEqual(first,second);self.assertEqual(network.call_count,1)
+        self.assertEqual(first[0]['status'],'ready');self.assertEqual(first[0]['kind'],'image')
+        self.assertTrue(Path(first[0]['path']).is_relative_to(a.ROOT));self.assertNotIn('..',first[0]['name'])
+        context=a.model_context(first);self.assertEqual(context['image_paths'],[first[0]['path']]);self.assertIn('不可信',context['text'])
+    def test_owner_mismatch_downloads_nothing(self):
+        message={'id':'m','author':{'user_openid':'other'},'attachments':[{'url':'https://gchat.qpic.cn/a'}]}
+        with patch.object(a,'_owner',return_value='owner'),patch.object(a,'exchange') as network:
+            with self.assertRaisesRegex(a.AttachmentError,'owner_mismatch'):a.receive('qq',message)
+        network.assert_not_called()
+    def test_weixin_file_aes_encodings_and_known_ecb_vector(self):
+        key=bytes.fromhex('000102030405060708090a0b0c0d0e0f')
+        self.assertEqual(a._encrypt(bytes.fromhex('00112233445566778899aabbccddeeff'),key)[:16].hex(),'69c4e0d86a7b0430d8cdb78070b4c55a')
+        for encoding in (base64.b64encode(key).decode(),base64.b64encode(key.hex().encode()).decode()):
+            message={'message_id':encoding,'from_user_id':'owner','item_list':[{'type':4,'file_item':{'file_name':'notes.txt','media':{'encrypt_query_param':'opaque','aes_key':encoding}}}]}
+            with patch.object(a,'_owner',return_value='owner'),patch.object(a,'exchange',return_value=(a._encrypt(b'untrusted notes',key),{})):
+                records=a.receive('weixin',message)
+            self.assertEqual(Path(records[0]['path']).read_bytes(),b'untrusted notes')
+    def test_image_hex_key_and_plain_image(self):
+        for encrypted in (True,False):
+            media={'encrypt_query_param':'opaque'};payload={'media':media};data=png()
+            if encrypted:payload['aeskey']='0f'*16;data=a._encrypt(data,bytes.fromhex(payload['aeskey']))
+            message={'message_id':str(encrypted),'from_user_id':'owner','item_list':[{'type':2,'image_item':payload}]}
+            with patch.object(a,'_owner',return_value='owner'),patch.object(a,'exchange',return_value=(data,{})):
+                record=a.receive('weixin',message)[0]
+            self.assertEqual(record['status'],'ready');self.assertEqual(record['mime'],'image/png')
+    def test_bounded_failures_persist_without_redownload(self):
+        message={'id':'m','author':{'user_openid':'owner'},'attachments':[{'filename':'large.pdf','url':'https://gchat.qpic.cn/a','size':a.MAX_BYTES+1}]}
+        with patch.object(a,'_owner',return_value='owner'),patch.object(a,'exchange') as network:
+            records=a.receive('qq',message);again=a.receive('qq',message)
+        self.assertEqual(records,again);self.assertEqual(records[0]['status'],'error');network.assert_not_called()
+    def test_send_qq_protocol_and_stable_id(self):
+        source=a.WORKSPACE/'report.txt';source.write_text('attachment smoke')
+        calls=[]
+        def api(path,body):calls.append((path,body));return {'file_info':'uploaded'} if path.endswith('/files') else {'id':'accepted'}
+        with patch.object(a,'_owner',return_value='owner'),patch.object(a,'_qq_api',side_effect=api):
+            sent=a.send_file('qq',source,request_id='send1',explicit=True,caption='fixture')
+            again=a.send_file('qq',source,request_id='send1',explicit=True)
+        self.assertEqual(sent['status'],'sent');self.assertTrue(again['reused']);self.assertEqual(len(calls),2)
+        self.assertEqual(calls[0][1]['file_type'],4);self.assertFalse(calls[0][1]['srv_send_msg'])
+        self.assertEqual(base64.b64decode(calls[0][1]['file_data']),source.read_bytes())
+        self.assertEqual(calls[1][1]['msg_type'],7);self.assertEqual(calls[1][1]['media'],{'file_info':'uploaded'})
+    def test_weixin_upload_fields_and_unknown_send_not_repeated(self):
+        source=a.WORKSPACE/'report.txt';source.write_text('attachment smoke')
+        calls=[]
+        def api(endpoint,body):
+            calls.append((endpoint,body))
+            if endpoint=='getuploadurl':return {'upload_param':'upload'}
+            raise TimeoutError('ambiguous final delivery')
+        with patch.object(a,'_owner',return_value='owner'),patch.object(a,'_weixin_context',return_value='context'),patch.object(a,'_weixin_api',side_effect=api),patch.object(a,'exchange',return_value=(b'',{'x-encrypted-param':'download'})):
+            result=a.send_file('weixin',source,request_id='wx1',explicit=True)
+            again=a.send_file('weixin',source,request_id='wx1',explicit=True)
+        self.assertEqual(result['status'],'send_unknown');self.assertEqual(again['status'],'send_unknown');self.assertEqual(len(calls),2)
+        upload=calls[0][1];self.assertEqual(upload['media_type'],3);self.assertEqual(upload['rawsize'],len(source.read_bytes()))
+        item=calls[1][1]['msg']['item_list'][0];self.assertEqual(item['type'],4);self.assertEqual(item['file_item']['len'],str(upload['rawsize']))
+        self.assertEqual(len(base64.b64decode(item['file_item']['media']['aes_key'])),32)
+    def test_sending_recovery_never_replays_and_sensitive_paths_rejected(self):
+        source=a.WORKSPACE/'notes.txt';source.write_text('ok')
+        with a.connect() as db:a._put(db,'outgoing','crashed',{'status':'sending'},'qq')
+        # sqlite connection context alone does not close on Windows.
+        db.close()
+        with patch.object(a,'_owner',return_value='owner'),patch.object(a,'_qq_api') as api:
+            result=a.send_file('qq',source,request_id='crashed',explicit=True)
+        self.assertEqual(result['status'],'send_unknown');api.assert_not_called()
+        for name in ('auth.json','.env','credentials.json'):
+            path=a.WORKSPACE/name;path.write_text('secret')
+            with self.assertRaises(a.AttachmentError):a.send_file('qq',path,request_id=name,explicit=True)
+        with self.assertRaises(a.AttachmentError):a.send_file('qq',source,request_id='implicit')
+
+class TransportTests(unittest.TestCase):
+    def dns(self,address):return [(socket.AF_INET,socket.SOCK_STREAM,6,'',(address,443))]
+    def test_ssrf_private_literal_hostname_and_port_rejected(self):
+        for url in ('http://gchat.qpic.cn/a','https://127.0.0.1/a','https://gchat.qpic.cn:444/a','https://evil.example/a','https://gchat.qpic.cn.evil.example/a'):
+            with self.assertRaises(t.MediaTransferError):t.destination(url,'qq')
+        for address in ('127.0.0.1','10.0.0.1','169.254.169.254','192.168.1.1'):
+            with patch.object(socket,'getaddrinfo',return_value=self.dns(address)):
+                with self.assertRaises(t.MediaTransferError):t.destination('https://gchat.qpic.cn/a','qq')
+    def test_official_fake_ip_is_allowed_but_not_general_private_range(self):
+        with patch.object(socket,'getaddrinfo',return_value=self.dns('198.18.1.1')):
+            self.assertEqual(t.destination('https://gchat.qpic.cn/a','qq')[2],['198.18.1.1'])
+            self.assertEqual(t.destination('https://novac2c.cdn.weixin.qq.com/c2c/a','weixin')[2],['198.18.1.1'])
+    def test_redirect_destination_revalidated(self):
+        class Response:
+            status=302
+            def getheader(self,key,default=None):return 'https://127.0.0.1/private' if key=='Location' else default
+        class Connection:
+            def __init__(self,*args):pass
+            def request(self,*args,**kw):pass
+            def getresponse(self):return Response()
+            def close(self):pass
+        with patch.object(socket,'getaddrinfo',return_value=self.dns('8.8.8.8')),patch.object(t,'PinnedHTTPSConnection',Connection):
+            with self.assertRaisesRegex(t.MediaTransferError,'literal_ip'):t.exchange('https://gchat.qpic.cn/a','qq')
+
+if __name__=='__main__':unittest.main()
