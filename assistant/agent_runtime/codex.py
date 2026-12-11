@@ -82,6 +82,11 @@ class CodexAdapter:
             if not schema.is_file():
                 raise ValueError('Output schema file does not exist')
             args += ['--output-schema', str(schema)]
+        for image in request.images:
+            path = Path(image).resolve()
+            if not path.is_file():
+                raise ValueError('Input image file does not exist')
+            args += ['--image', str(path)]
         if request.native_session_id:
             args += ['resume', request.native_session_id]
         # stdin keeps user content out of OS process listings and command limits.

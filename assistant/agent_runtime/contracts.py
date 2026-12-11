@@ -15,6 +15,7 @@ class RunRequest:
     native_session_id: str | None = None
     config: dict[str, Any] = field(default_factory=dict)
     output_schema: str | Path | None = None
+    images: tuple[str, ...] = ()
 
 @dataclass(frozen=True)
 class RunResult:
