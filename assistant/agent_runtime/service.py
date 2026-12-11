@@ -1,7 +1,7 @@
 from contextlib import closing
 """Provider registry and bounded asynchronous execution, independent of transports."""
 import threading,time
-from .contracts import RunRequest
+from .contracts import RunRequest,RunCancellation
 
 class ProviderRegistry:
     def __init__(self):self.factories={}
@@ -57,7 +57,7 @@ class RuntimeService:
         value=self.store.cancel(identity)
         with self.lock:
             cancel=self.active.get(identity)
-            if cancel:cancel.set()
+            if cancel:cancel.request_user_cancel()
         self.wake.set();return value
     def steer(self,data):
         identity=data.get('id');record=self.store.reserve_steer(identity,data.get('request_id'),data.get('prompt'),data.get('images'))
@@ -81,14 +81,15 @@ class RuntimeService:
                 with self.lock:
                     job=None if self.draining else self.store.claim()
                     if job is not None:
-                        cancel=threading.Event();self.active[job['id']]=cancel
+                        cancel=RunCancellation();self.active[job['id']]=cancel
             except Exception as exc:
                 self.last_error=dict(at=time.time(),error=type(exc).__name__)
                 self.stop_event.wait(1);continue
             if job is None:self.wake.wait(.25);self.wake.clear();continue
             try:
                 current=self.store.job(job['id'])
-                if current['cancel_requested'] or self.stop_event.is_set():cancel.set()
+                if current['cancel_requested']:cancel.request_user_cancel()
+                elif self.stop_event.is_set():cancel.set()
                 session=self.store.session(job['session_id']);adapter=self.registry.adapter(session['provider'])
                 with self.lock:self.adapters[job['id']]=adapter
                 config={**session['config'],**(job['config'] or {})}

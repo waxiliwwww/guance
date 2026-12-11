@@ -19,7 +19,8 @@ class RPCError(Exception):
 class CodexAppServerAdapter:
     capabilities={**CodexAdapter.capabilities,'steer':True,'images':True,
                   'transport':'codex_app_server_stdio','interrupt_mode':'native_turn_interrupt_then_process_tree_fallback',
-                  'interactive_approvals':False,'provider':'codex'}
+                  'interactive_approvals':False,'provider':'codex',
+                  'goal_continuation':'opt_in_native_goal_status','goal_stop':'explicit_owner_stop_pauses_native_goal'}
     def __init__(self,executable=None,rpc_timeout=30):
         self.executable=executable or CodexAdapter().executable
         self.rpc_timeout=rpc_timeout
@@ -134,9 +135,20 @@ class CodexAppServerAdapter:
 
     def run(self,request,on_event,cancel_event):
         native=request.native_session_id;final='';usage={};owner_job=None;blocked=None;restore_archive=False
+        continue_goals=request.config.get('continue_goals',False)
         self._cancel_event=cancel_event
         if cancel_event.is_set():self._ready.set();return RunResult(native,'','cancelled','Cancelled before start')
         def emit(kind,**extra):on_event(dict(type=kind,provider='codex',native_session_id=native,**extra))
+        def goal_state():
+            value=self._rpc('thread/goal/get',{'threadId':native},allow_cancel=False).get('goal')
+            emit('goal',native_type='thread/goal/get',goal=value)
+            return value
+        def pause_for_owner_stop():
+            if continue_goals and getattr(cancel_event,'user_requested',False):
+                goal=goal_state()
+                if goal and goal.get('status')=='active':
+                    value=self._rpc('thread/goal/set',{'threadId':native,'status':'paused','origin':'user'},allow_cancel=False)
+                    emit('goal',native_type='thread/goal/set',goal=value.get('goal'))
         try:
             inputs=self.input(request.prompt,request.images,request.config.get('skills',()),request.config.get('instructions',''));args=self.command(request)
             schema=None
@@ -150,7 +162,7 @@ class CodexAppServerAdapter:
                 creationflags=(subprocess.CREATE_NO_WINDOW|CREATE_SUSPENDED) if os.name=='nt' else 0,start_new_session=os.name!='nt')
             if owner_job:owner_job.assign_and_resume(self._child)
             for stream,source in ((self._child.stdout,'stdout'),(self._child.stderr,'stderr')):threading.Thread(target=self._read,args=(stream,source),daemon=True).start()
-            self._rpc('initialize',{'clientInfo':{'name':'guance_agent_runtime','title':'Guance','version':'1.0'},'capabilities':{'experimentalApi':False}})
+            self._rpc('initialize',{'clientInfo':{'name':'guance_agent_runtime','title':'Guance','version':'1.0'},'capabilities':{'experimentalApi':continue_goals}})
             self._write({'method':'initialized'})
             params={'cwd':str(Path(request.cwd).resolve()),'model':request.model,'sandbox':'workspace-write','approvalPolicy':'never','config':CodexAdapter.native_config(request.config)}
             if request.config.get('instructions'):params['developerInstructions']=request.config['instructions']
@@ -186,6 +198,7 @@ class CodexAppServerAdapter:
             while True:
                 blocked=blocked or self._blocked
                 if (cancel_event.is_set() or blocked) and interrupt_at is None:
+                    if cancel_event.is_set():pause_for_owner_stop()
                     receipt=self.interrupt();emit('progress',native_type='turn/interrupt',receipt=receipt);interrupt_at=time.monotonic()
                 if interrupt_at is not None and time.monotonic()-interrupt_at>10:
                     emit('progress',native_type='interrupt_process_fallback',text='Native turn did not finish after interrupt; stopping owned process tree')
@@ -211,10 +224,25 @@ class CodexAppServerAdapter:
                     result=p['turn'];state=result['status']
                     for item in result.get('items',[]):
                         if item.get('type')=='agentMessage' and item.get('phase') in (None,'final_answer'):final=item.get('text',final)
-                    with self._state_lock:self._turn_id=None;self._running=False
+                    with self._state_lock:self._turn_id=None
                     if blocked:return RunResult(native,final,'failed',blocked,usage)
                     if state=='interrupted':return RunResult(native,final,'cancelled',None,usage)
                     if state!='completed':return RunResult(native,final,'failed',json.dumps(result.get('error') or state,ensure_ascii=False),usage)
+                    if continue_goals:
+                        goal=goal_state()
+                        if cancel_event.is_set():
+                            pause_for_owner_stop()
+                            return RunResult(native,final,'cancelled',None,usage)
+                        if goal and goal.get('status')=='active':
+                            # One persisted job and native session; no new user request,
+                            # no final delivery until the actual delegated goal stops.
+                            prompt='继续推进当前已获授权、尚未完成的目标。核对已完成工作，从剩余事项接续；不要重复已经完成的操作。用户插话不等于取消目标。仅在目标真正完成或确需用户决定时交还；普通进度不必播报。'
+                            params['input']=self.input(prompt,instructions=request.config.get('instructions',''))
+                            turn=self._rpc('turn/start',params)['turn']['id']
+                            with self._state_lock:self._turn_id=turn
+                            final=''
+                            emit('continuation',native_type='turn/started',turn_id=turn,goal=goal)
+                            continue
                     if not final.strip():return RunResult(native,'','failed','Native completed turn has no final response',usage)
                     return RunResult(native,final,'completed',None,usage)
                 else:emit('progress',native_type=method,data=p)

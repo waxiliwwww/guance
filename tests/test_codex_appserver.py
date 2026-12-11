@@ -10,8 +10,9 @@ from agent_runtime.contracts import RunRequest
 NATIVE='01a2652e-c6c0-7b91-85bc-0f017d846621'
 FIXTURE=r'''
 import sys,json,threading,os
+sys.stdin.reconfigure(encoding='utf8');sys.stdout.reconfigure(encoding='utf8')
 lock=threading.Lock();native='01a2652e-c6c0-7b91-85bc-0f017d846621';turn='turn-native-1';active=False
-scenario=sys.argv[1];archived=True
+scenario=sys.argv[1];archived=True;turn_count=0;goal=None
 def send(value):
  with lock:print(json.dumps(value),flush=True)
 def finish(status='completed',text='final'):
@@ -39,11 +40,22 @@ for raw in sys.stdin:
   archived=False;send({'id':identity,'result':{'thread':{'id':'different' if scenario=='archived_wrong' else native}}})
  elif method=='thread/archive':
   archived=True;send({'id':identity,'result':{}})
+ elif method=='thread/goal/get':send({'id':identity,'result':{'goal':goal}})
+ elif method=='thread/goal/set':
+  goal={**(goal or {}),**p};send({'id':identity,'result':{'goal':goal}})
+  send({'method':'fixture/goal','params':{'goal':goal}})
  elif method=='turn/start':
+  turn_count+=1;turn='turn-native-'+str(turn_count)
   active=True;send({'id':identity,'result':{'turn':{'id':turn,'status':'inProgress','items':[]}}})
   send({'method':'turn/started','params':{'threadId':native,'turn':{'id':turn,'status':'inProgress','items':[]}}})
   send({'method':'fixture/active','params':{'threadId':native,'turnId':turn,'input':p['input']}})
-  if scenario in ('complete','archived'):finish()
+  if scenario=='goal_continue':
+   goal={'objective':'finish both stages','status':'active' if turn_count==1 else 'complete'}
+   finish(text='first phase only' if turn_count==1 else 'both stages finished')
+  elif scenario=='goal_wait':goal={'objective':'owner work','status':'active'}
+  elif scenario=='goal_paused':goal={'objective':'owner work','status':'paused'};finish(text='need owner decision')
+  elif scenario=='goal_budget':goal={'objective':'owner work','status':'budgetLimited'};finish(text='budget exhausted')
+  elif scenario in ('complete','archived'):finish()
   elif scenario=='empty':finish(text='')
   elif scenario=='commentary':
    send({'method':'item/completed','params':{'threadId':native,'turnId':turn,'item':{'id':'commentary','type':'agentMessage','phase':'commentary','text':'working on it'}}});finish(text='')
@@ -86,6 +98,56 @@ class AppServerTests(unittest.TestCase):
   self.assertIn('PRIVATE_IDENTITY_SENTINEL',inputs[0]['text'])
   self.assertEqual(inputs[1],{'type':'text','text':'hello'})
   self.assertEqual(inputs[2],{'type':'skill','name':'collaboration','path':str(skill.resolve())})
+
+ def test_active_native_goal_continues_in_one_job_but_ordinary_chat_does_not(self):
+  for scenario,expected,turns in [('goal_continue','both stages finished',2),('complete','final',1),('goal_paused','need owner decision',1),('goal_budget','budget exhausted',1)]:
+   with self.subTest(scenario=scenario):
+    events=[];a=CodexAppServerAdapter('fixture')
+    with patch.object(a,'command',return_value=[sys.executable,str(self.fixture),scenario]):
+     r=a.run(RunRequest('owner delegated work',self.root,'test',NATIVE,{'continue_goals':True}),events.append,threading.Event())
+    self.assertEqual(r.status,'completed');self.assertEqual(r.final_text,expected)
+    self.assertEqual(sum(e.get('native_type')=='fixture/active' for e in events),turns)
+    self.assertEqual(r.native_session_id,NATIVE)
+    if turns==2:self.assertEqual([e['goal']['status'] for e in events if e['type']=='goal'],['active','complete'])
+
+ def test_runtime_persists_goal_and_delivers_only_final_outcome_then_restart_does_not_replay(self):
+  from agent_runtime.store import RuntimeStore
+  from agent_runtime.service import RuntimeService,ProviderRegistry
+  fixture=self.fixture
+  class Child(CodexAppServerAdapter):
+   def command(self,request):return [sys.executable,str(fixture),'goal_continue']
+  store=RuntimeStore(self.root/'runtime');registry=ProviderRegistry();registry.register('codex',Child)
+  service=RuntimeService(store,registry)
+  s=service.create_session({'key':'owner-default','provider':'codex','model':'test','cwd':str(self.root)})
+  job=service.submit({'session_id':s['id'],'prompt':'do both stages','config':{'continue_goals':True}});service.start()
+  try:
+   for _ in range(300):
+    value=store.job(job['id'])
+    if value['status'] in ('completed','failed'):break
+    time.sleep(.01)
+   self.assertEqual(value['status'],'completed',value.get('error'));self.assertEqual(value['final_text'],'both stages finished')
+   self.assertEqual(len(store.jobs()),1);self.assertEqual(store.goals()[0]['goal']['status'],'complete')
+   self.assertEqual(len(store.history(s['id'])),1)
+  finally:service.close()
+  restored=RuntimeStore(self.root/'runtime');self.assertEqual(restored.goals()[0]['goal']['status'],'complete');self.assertIsNone(restored.claim())
+
+ def test_explicit_stop_pauses_goal_but_process_shutdown_does_not_forge_user_intent(self):
+  from agent_runtime.contracts import RunCancellation
+  for owner_stop in (True,False):
+   events=[];a=CodexAppServerAdapter('fixture');cancel=RunCancellation();results=[]
+   def work():
+    with patch.object(a,'command',return_value=[sys.executable,str(self.fixture),'goal_wait']):
+     results.append(a.run(RunRequest('owner work',self.root,'test',NATIVE,{'continue_goals':True}),events.append,cancel))
+   worker=threading.Thread(target=work);worker.start()
+   for _ in range(200):
+    if a._ready.is_set():break
+    time.sleep(.01)
+   if owner_stop:cancel.request_user_cancel()
+   else:cancel.set()
+   worker.join(5);self.assertFalse(worker.is_alive());self.assertEqual(results[0].status,'cancelled')
+   mutations=[e['data']['goal'] for e in events if e.get('native_type')=='fixture/goal']
+   self.assertEqual(len(mutations),int(owner_stop))
+   if owner_stop:self.assertEqual((mutations[0]['status'],mutations[0]['origin']),('paused','user'))
 
  def test_scoped_base_refreshes_existing_native_session_without_private_argv(self):
   base=self.root/'base.md';base.write_text('PRIVATE_BASE_SENTINEL',encoding='utf8')

@@ -31,7 +31,7 @@ def send_qq(identity,text):
  from urllib.parse import quote
  content=re.sub(r'https?://[^\s)）]+','[来源链接见观策看板]',text)
  return qq.http('https://api.sgroup.qq.com/v2/users/'+quote(row[0],safe='')+'/messages',{'content':content[:1800],'msg_type':0},qq.token())
-def deliver(identity,text,channels=('weixin','qq')):
+def deliver(identity,text,channels=('weixin','qq'),history_channel='monitor'):
  result=[]
  for channel in channels:
   if channel not in ('weixin','qq'):raise ValueError('Unsupported channel')
@@ -39,6 +39,7 @@ def deliver(identity,text,channels=('weixin','qq')):
    db.execute('BEGIN IMMEDIATE')
    previous=db.execute('SELECT * FROM delivery WHERE id=? AND channel=?',(identity,channel)).fetchone()
    if previous:
+    if previous['body']!=text:raise ValueError('同一通知ID对应不同内容，请核对发送记录，不要盲目重发')
     state=previous['status']
     result.append(dict(channel=channel,status=state,reused=True,error=previous['error']));db.commit();continue
    db.execute('INSERT INTO delivery VALUES (?,?,?,?,?,?)',(identity,channel,'sending',text,None,time.time()));db.commit()
@@ -56,5 +57,5 @@ def deliver(identity,text,channels=('weixin','qq')):
    db.execute('UPDATE delivery SET status=?,error=?,updated=? WHERE id=? AND channel=?',(state,error,time.time(),identity,channel));db.commit()
   result.append(dict(channel=channel,status=state,error=error))
  if any(x['status']=='sent' and not x.get('reused') for x in result):
-  shared_history.record('monitor',identity,'[后台主动通知]',text)
+  shared_history.record(history_channel,identity,'[后台主动通知]',text)
  return result

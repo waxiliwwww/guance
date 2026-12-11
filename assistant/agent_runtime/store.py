@@ -200,6 +200,12 @@ class RuntimeStore:
     def counts(self):
         with self.connect() as db:return {r['status']:r['n'] for r in db.execute('SELECT status,COUNT(*) n FROM jobs GROUP BY status')}
 
+    def goals(self):
+        """Latest observed harness goal per logical session; no inferred completion."""
+        with self.connect() as db:
+            rows=db.execute("SELECT session_id,job_id,created,payload FROM events WHERE id IN (SELECT MAX(id) FROM events WHERE type='goal' GROUP BY session_id) ORDER BY id DESC").fetchall()
+        return [{**{k:r[k] for k in ('session_id','job_id','created')},'provider':json.loads(r['payload']).get('provider'),'goal':json.loads(r['payload']).get('goal')} for r in rows]
+
     @staticmethod
     def validate_images(images):
         images=[] if images is None else images

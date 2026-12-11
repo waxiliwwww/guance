@@ -7,6 +7,14 @@ from typing import Any, Callable, Literal, Protocol
 EventHandler = Callable[[dict[str, Any]], None]
 RunStatus = Literal['completed', 'failed', 'cancelled']
 
+class RunCancellation(Event):
+    """Distinguish an explicit owner stop from service shutdown/transport failure."""
+    user_requested = False
+
+    def request_user_cancel(self):
+        self.user_requested = True
+        self.set()
+
 @dataclass(frozen=True)
 class RunRequest:
     prompt: str

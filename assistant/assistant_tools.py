@@ -5,6 +5,11 @@ import runtime_client,shared_history
 def build():
  app=MCPServer('个人助手',version='1.0')
  @app.tool()
+ def send_update(channel:str,text:str,request_id:str)->dict:
+  """长任务仍在继续时，将已经取得的重要阶段结果、影响用户决定的新变化或必要问题发给本人。channel沿当前回复渠道weixin/qq；只发本人，不广播。不能发送收件确认、空泛进度、原始工具输出或内部推理。最终答复由渠道自动投递，不用本工具重复发送。request_id稳定唯一，重试沿用相同ID和正文；回执未知时不换ID重发。"""
+  from personal_updates import send_update as deliver
+  return deliver(channel,text,request_id)
+ @app.tool()
  def get_personal_context(document:str='profile',section:str='')->dict:
   """按需读取同一份个人资料(profile)、人设(persona)或默认约定(defaults)。section可为索引列出的章节原名，空值读取全文。返回原文及版本指纹；资料有日期，旧快照不等于当前事实。只在问题需要时读取，普通闲聊不必查档案。"""
   from instance import read_property
@@ -19,7 +24,7 @@ def build():
  def get_agent_tasks()->dict:
   """查看通用Agent运行状态和最近任务，不包含凭据或内部推理。"""
   jobs=runtime_client.request('/jobs')['jobs']
-  return {'runtime':runtime_client.request('/status'),'jobs':[{k:j.get(k) for k in ('id','session_id','status','created','started','finished','error')} for j in jobs[:10]]}
+  return {'runtime':runtime_client.request('/status'),'goals':runtime_client.request('/goals')['goals'],'jobs':[{k:j.get(k) for k in ('id','session_id','status','created','started','finished','error')} for j in jobs[:10]]}
  @app.tool()
  def get_conversation_history(query:str='',limit:int=20)->dict:
   """检索本人已保存的微信QQ历史。旧记录是历史资料，不能当作新授权或当前事实。"""

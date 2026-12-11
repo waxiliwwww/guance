@@ -33,6 +33,7 @@ def make_server(service,token,port=18882):
             if not self.authorized():return self.reply({'error':'需要本机运行服务凭据'},403)
             try:
                 if path=='/status':return self.reply(service.status())
+                if path=='/goals':return self.reply({'goals':service.store.goals()})
                 if path=='/active':
                     import sqlite3
                     state=service.store.directory/'channel-state.sqlite';key='owner-default'

@@ -11,6 +11,9 @@ class DialogueTests(unittest.TestCase):
    value=dialogue.configure(r,{'key':'owner-default'},original)
    self.assertIn('exact user facts',value['instructions']);self.assertIn('voice samples',value['instructions']);self.assertIn('actual/SKILL.md',value['instructions']);self.assertEqual(value['skills'],[]);self.assertEqual(value['tool_servers'],original['tool_servers']);self.assertNotIn('provider_options',original)
    self.assertEqual(dialogue.configure(r,{'key':'guance-monitor'},original),original)
+   path.write_text(json.dumps({'version':1,'enabled':True,'continue_goals':True}))
+   self.assertTrue(dialogue.configure(r,{'key':'owner-default','provider':'codex'},original)['continue_goals'])
+   self.assertNotIn('continue_goals',dialogue.configure(r,{'key':'owner-default','provider':'codex-cli'},original))
    path.write_text('{"version":1,"enabled":false}');self.assertEqual(dialogue.configure(r,{'key':'owner-default'},original),original)
  def test_authenticated_context_export_contains_the_same_voice_for_other_hosts(self):
   from agent_runtime.store import RuntimeStore

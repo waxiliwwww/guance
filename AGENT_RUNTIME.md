@@ -202,3 +202,13 @@ dialogue.json可设置profile_delivery=indexed。个人会话常驻人设、默�
 需要数据时调用个人MCP get_personal_context(document="profile",section="章节原名")，或认证HTTP GET /properties?document=profile&section=...。profile/persona/defaults是固定属性名，不接受文件路径；返回原文、文件位置、整个文件SHA256和选定章节。每次读取当前文件，更新不用重启。其他宿主从/context获取相同常驻内容，从/properties读取同一原文。
 
 session_context_loader在运行服务中按会话选择资料范围，优先于客户端携带的旧提示快照，之后仍合并有来源的跨harness历史。工具配置、会话身份和完整历史不受范围选择影响。此机制不承诺模型绝不复述历史中的旧资料，原始长历史仍保留；自然度要看真实对话，不以context体积下降代替验收。
+
+## 原生目标接续与阶段回报（0.10.3）
+
+dialogue.json的continue_goals=true仅对codex App Server个人会话启用。适配器在原生turn结束后读取thread/goal/get：只有已经存在且active的原生目标才接续下一轮，沿用同一个job和native thread；无目标的聊天只执行一轮。paused、blocked、complete、usageLimited、budgetLimited均不继续，不根据回复中的“接下来”推测目标，不另加完成裁判。目标是否建立、更新或真正完成仍由原生模型工具和明确用户委托负责；持续目标不是默认无限闲聊。
+
+每轮读取的goal状态和接续事件持久化到既有runtime.sqlite，GET /goals和get_agent_tasks可读取逻辑会话下最新观测状态。任务最终回复在目标停止后才由原渠道自动交付，中间final不逐条推送。重要阶段结果/必要问题可通过个人MCP send_update发给当前渠道的本人；复用原有通知账本、平台回执与历史，相同ID相同正文只发送一次，相同ID不同正文拒绝，未知发送不自动重试。普通确认和过程广播不使用此工具。
+
+运行中显式/jobs/cancel或渠道/stop会中断当前turn，并把active原生目标按user来源暂停；服务退出只中断进程，不伪造用户暂停。重启不自动重放中断的操作。维护仍用drain等待在途工作完成。原生goal RPC失败明确报错，不靠新建会话、重置目标或静默退回单轮掩盖错误。
+
+该执行能力目前在Codex App Server验证；CLI和外部harness不宣称拥有相同自动接续，CLI显式传continue_goals=true会报不支持。逻辑历史、属性和观测到的目标记录仍保留；接入别的harness需按其真实目标/任务接口实现能力映射。没有改造全局Codex宿主，也没有添加券商接口。

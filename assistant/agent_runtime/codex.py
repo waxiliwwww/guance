@@ -36,10 +36,12 @@ class CodexAdapter:
     @staticmethod
     def native_config(config: dict[str, Any]) -> dict[str, Any]:
         """Translate portable tool configuration at the provider boundary."""
-        unknown = set(config) - {'tool_servers', 'web_search', 'provider_options', 'instructions', 'skills'}
+        unknown = set(config) - {'tool_servers', 'web_search', 'provider_options', 'instructions', 'skills', 'continue_goals'}
         if unknown:
             raise ValueError('Unknown portable runtime configuration: ' + ', '.join(sorted(unknown)))
         options = dict(config.get('provider_options') or {})
+        if 'continue_goals' in config and type(config['continue_goals']) is not bool:
+            raise ValueError('continue_goals must be boolean')
         if 'instructions' in config:
             if not isinstance(config['instructions'],str):raise ValueError('instructions must be text')
             # Private profile content travels over stdin/RPC, never process argv.
@@ -62,6 +64,8 @@ class CodexAdapter:
         return options
 
     def command(self, request: RunRequest) -> list[str]:
+        if request.config.get('continue_goals'):
+            raise ValueError('Native goal continuation requires the app-server adapter; CLI does not implement it')
         if not self.executable:
             raise ValueError('Native Codex executable not found')
         if not Path(request.cwd).is_dir():

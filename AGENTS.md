@@ -114,3 +114,5 @@
 | 部署更新必须等待在途任务，不用普通停止脚本取消用户工作 | restart-assistant.ps1及service drain测试（在途完成、新消息queued、恢复后继续） |
 
 | 常驻profile索引不丢原文，具体数据可经认证接口或真实MCP按章节读最新版本；监控保留全文，旧客户端提示不得覆盖当前范围 | test_portable_instance的索引/原文热更新、test_dialogue认证properties、test_personal_property_mcp真实stdio、runtime陈旧上下文回归 |
+
+| 持续任务只跟随明确建立的原生目标接续，普通聊天不循环；显式停止暂停目标，维护退出不得伪造用户意图；阶段更新幂等且未知发送不重放 | test_codex_appserver的同会话接续/终态/停止/SQLite重启；test_personal_updates通知与历史回读；真实两阶段文件验收 |

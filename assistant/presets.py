@@ -9,5 +9,5 @@ def config(read_only=False):
          'allowed_tools':READ_TOOLS if read_only else CHAT_TOOLS,'approval':'preauthorized'}}
  if not read_only:
   servers['personal']={'command':sys.executable,'args':[str(REPO/'assistant'/'assistant_tools.py')],
-     'allowed_tools':['send_file','get_agent_tasks','get_conversation_history','get_personal_context'],'approval':'preauthorized'}
+     'allowed_tools':['send_file','send_update','get_agent_tasks','get_conversation_history','get_personal_context'],'approval':'preauthorized'}
  return {'tool_servers':servers,'web_search':True,'instructions':identity.instructions(),'skills':identity.skills() if not read_only else []}
