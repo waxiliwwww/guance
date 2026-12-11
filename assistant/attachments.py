@@ -15,11 +15,13 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
+import ssl
 import time
 import uuid
 from urllib.parse import quote
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError
+from urllib.error import URLError
 
 from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
@@ -95,6 +97,24 @@ def _json_request(url, body, headers):
         code = result.get('code') or result.get('ret') or result.get('errcode')
         raise AttachmentError('api_rejected_' + str(code))
     return result
+
+def _retry_upload(operation):
+    # Only pre-message upload preparation is retryable. A final send may have
+    # reached the server before a connection failed and is never retried here.
+    for attempt in range(3):
+        try:
+            return operation()
+        except (URLError, TimeoutError, ConnectionError, ssl.SSLError) as error:
+            if attempt == 2:
+                raise
+            time.sleep(.25 * (attempt + 1))
+
+def _error_detail(error):
+    reason = getattr(error, 'reason', error)
+    # Never stringify arbitrary server bodies/URLs, which may contain signed
+    # CDN references. Type and OS/TLS error codes suffice for safe diagnosis.
+    return dict(error_type=type(error).__name__, reason_type=type(reason).__name__,
+                errno=getattr(reason,'errno',None), tls_reason=getattr(reason,'reason',None))
 
 def _weixin_api(endpoint, body):
     account = _weixin_account()
@@ -281,14 +301,14 @@ def _weixin_context(owner):
 def _upload_weixin(data, owner, image):
     key = secrets.token_bytes(16);filekey = secrets.token_hex(16)
     encrypted = _encrypt(data, key)
-    response = _weixin_api('getuploadurl', dict(filekey=filekey, media_type=1 if image else 3, to_user_id=owner,
-        rawsize=len(data), rawfilemd5=hashlib.md5(data).hexdigest(), filesize=len(encrypted), no_need_thumb=True, aeskey=key.hex()))
+    response = _retry_upload(lambda: _weixin_api('getuploadurl', dict(filekey=filekey, media_type=1 if image else 3, to_user_id=owner,
+        rawsize=len(data), rawfilemd5=hashlib.md5(data).hexdigest(), filesize=len(encrypted), no_need_thumb=True, aeskey=key.hex())))
     url = response.get('upload_full_url')
     if not url and response.get('upload_param'):
         url = CDN+'/upload?encrypted_query_param='+quote(response['upload_param'],safe='')+'&filekey='+filekey
     if not url:
         raise AttachmentError('weixin_upload_url_missing')
-    _, headers = exchange(url, 'weixin', method='POST', data=encrypted, max_bytes=1024 * 1024)
+    _, headers = _retry_upload(lambda: exchange(url, 'weixin', method='POST', data=encrypted, max_bytes=1024 * 1024))
     if not headers.get('x-encrypted-param'):
         raise AttachmentError('weixin_upload_parameter_missing')
     media = dict(encrypt_query_param=headers['x-encrypted-param'], aes_key=base64.b64encode(key.hex().encode()).decode(), encrypt_type=1)
@@ -307,38 +327,51 @@ def send_file(channel, path, *, request_id, caption='', image=None, explicit=Fal
     source = _outbound_path(path)
     owner = _owner(channel)
     identity = str(request_id)
+    with source.open('rb') as stream:
+        data = stream.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise AttachmentError('attachment_size_limit')
+    detected = _image(data)
+    is_image = bool(detected) if image is None else bool(image)
+    if is_image and not detected:
+        raise AttachmentError('invalid_image_content')
+    intent = dict(name=_safe_name(source.name), kind='image' if is_image else 'file',
+                  sha256=hashlib.sha256(data).hexdigest(), caption=str(caption)[:500])
+    fingerprint = hashlib.sha256(json.dumps(intent,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     with closing(connect()) as db:
         db.execute('BEGIN IMMEDIATE')
         old = db.execute('SELECT record FROM outgoing WHERE id=? AND channel=?', (identity, channel)).fetchone()
         if old:
             record = json.loads(old[0])
+            matches = record.get('fingerprint') == fingerprint if record.get('fingerprint') else (
+                all(record.get(key) == intent[key] for key in ('sha256','name','kind')) and
+                intent['caption'] == record.get('caption', ''))
+            if not matches:
+                db.commit()
+                return dict(request_id=identity,channel=channel,status='rejected',error='request_id_conflict',reused=True)
             if record['status'] == 'sending':
                 record['status'] = 'send_unknown'
                 _put(db,'outgoing',identity,record,channel)
             else:
                 db.commit()
             return dict(record, reused=True)
-        data = source.read_bytes()
-        if len(data) > MAX_BYTES:
-            raise AttachmentError('attachment_size_limit')
-        detected = _image(data)
-        is_image = bool(detected) if image is None else bool(image)
-        if is_image and not detected:
-            raise AttachmentError('invalid_image_content')
         record = dict(request_id=identity, channel=channel, name=_safe_name(source.name), status='sending',
-                      size=len(data), sha256=hashlib.sha256(data).hexdigest(), created=time.time(), kind='image' if is_image else 'file')
+                      size=len(data), sha256=intent['sha256'], created=time.time(), kind=intent['kind'],
+                      caption=intent['caption'], fingerprint=fingerprint)
         _put(db, 'outgoing', identity, record, channel)
         send_entered = False
+        stage = 'upload'
         try:
             if channel == 'qq':
                 endpoint = '/v2/users/'+quote(owner,safe='')
                 body = dict(file_type=1 if is_image else 4, file_data=base64.b64encode(data).decode(), srv_send_msg=False)
                 if not is_image:
                     body['file_name'] = record['name']
-                uploaded = _qq_api(endpoint+'/files', body)
+                uploaded = _retry_upload(lambda: _qq_api(endpoint+'/files', body))
                 if not uploaded.get('file_info'):
                     raise AttachmentError('qq_upload_file_info_missing')
                 send_entered = True
+                stage = 'send'
                 _qq_api(endpoint+'/messages', dict(msg_type=7, media={'file_info':uploaded['file_info']}, content=str(caption)[:500]))
             else:
                 context = _weixin_context(owner)
@@ -348,12 +381,14 @@ def send_file(channel, path, *, request_id, caption='', image=None, explicit=Fal
                 items = ([{'type':1,'text_item':{'text':str(caption)[:500]}}] if caption else []) + [item]
                 for index, message_item in enumerate(items):
                     send_entered = True
+                    stage = 'send'
                     cid = 'guance-file-'+hashlib.sha256((identity+':'+str(index)).encode()).hexdigest()[:32]
                     _weixin_api('sendmessage', {'msg':dict(from_user_id='',to_user_id=owner,client_id=cid,message_type=2,
                         message_state=2,item_list=[message_item],context_token=context)})
             record.update(status='sent', api_accepted=True, phone_confirmed=False)
         except Exception as error:
             record.update(status='rejected' if isinstance(error,(AttachmentError,MediaTransferError)) or not send_entered else 'send_unknown',
-                          error=str(error) if isinstance(error,(AttachmentError,MediaTransferError)) else type(error).__name__)
+                          error=str(error) if isinstance(error,(AttachmentError,MediaTransferError)) else type(error).__name__,
+                          error_stage=stage, **_error_detail(error))
         _put(db, 'outgoing', identity, record, channel)
         return record

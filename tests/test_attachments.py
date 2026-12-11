@@ -1,10 +1,12 @@
 import base64,io,json,socket,sqlite3,sys,tempfile,unittest
+import hashlib
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
 import attachments as a
 import attachment_transport as t
 from PIL import Image
+from urllib.error import URLError
 
 def png():
     output=io.BytesIO();Image.new('RGB',(2,2),'red').save(output,format='PNG');return output.getvalue()
@@ -63,11 +65,22 @@ class AttachmentTests(unittest.TestCase):
         def api(path,body):calls.append((path,body));return {'file_info':'uploaded'} if path.endswith('/files') else {'id':'accepted'}
         with patch.object(a,'_owner',return_value='owner'),patch.object(a,'_qq_api',side_effect=api):
             sent=a.send_file('qq',source,request_id='send1',explicit=True,caption='fixture')
-            again=a.send_file('qq',source,request_id='send1',explicit=True)
+            again=a.send_file('qq',source,request_id='send1',explicit=True,caption='fixture')
         self.assertEqual(sent['status'],'sent');self.assertTrue(again['reused']);self.assertEqual(len(calls),2)
         self.assertEqual(calls[0][1]['file_type'],4);self.assertFalse(calls[0][1]['srv_send_msg'])
         self.assertEqual(base64.b64decode(calls[0][1]['file_data']),source.read_bytes())
         self.assertEqual(calls[1][1]['msg_type'],7);self.assertEqual(calls[1][1]['media'],{'file_info':'uploaded'})
+    def test_upload_preparation_transient_retry_does_not_repeat_final_send(self):
+        source=a.WORKSPACE/'report.txt';source.write_text('fixture')
+        calls=[]
+        def api(endpoint,body):
+            calls.append(endpoint)
+            if endpoint=='getuploadurl' and calls.count(endpoint)==1:raise URLError(TimeoutError('connect'))
+            if endpoint=='getuploadurl':return {'upload_param':'upload'}
+            return {'ret':0}
+        with patch.object(a,'_owner',return_value='owner'),patch.object(a,'_weixin_context',return_value='context'),patch.object(a,'_weixin_api',side_effect=api),patch.object(a,'exchange',return_value=(b'',{'x-encrypted-param':'download'})),patch.object(a.time,'sleep'):
+            result=a.send_file('weixin',source,request_id='retry-upload',explicit=True)
+        self.assertEqual(result['status'],'sent');self.assertEqual(calls.count('getuploadurl'),2);self.assertEqual(calls.count('sendmessage'),1)
     def test_weixin_upload_fields_and_unknown_send_not_repeated(self):
         source=a.WORKSPACE/'report.txt';source.write_text('attachment smoke')
         calls=[]
@@ -84,7 +97,7 @@ class AttachmentTests(unittest.TestCase):
         self.assertEqual(len(base64.b64decode(item['file_item']['media']['aes_key'])),32)
     def test_sending_recovery_never_replays_and_sensitive_paths_rejected(self):
         source=a.WORKSPACE/'notes.txt';source.write_text('ok')
-        with a.connect() as db:a._put(db,'outgoing','crashed',{'status':'sending'},'qq')
+        with a.connect() as db:a._put(db,'outgoing','crashed',{'status':'sending','sha256':hashlib.sha256(source.read_bytes()).hexdigest(),'name':source.name,'kind':'file'},'qq')
         # sqlite connection context alone does not close on Windows.
         db.close()
         with patch.object(a,'_owner',return_value='owner'),patch.object(a,'_qq_api') as api:
@@ -94,6 +107,18 @@ class AttachmentTests(unittest.TestCase):
             path=a.WORKSPACE/name;path.write_text('secret')
             with self.assertRaises(a.AttachmentError):a.send_file('qq',path,request_id=name,explicit=True)
         with self.assertRaises(a.AttachmentError):a.send_file('qq',source,request_id='implicit')
+    def test_same_request_changed_content_name_or_caption_is_conflict(self):
+        source=a.WORKSPACE/'report.txt';source.write_text('first')
+        with patch.object(a,'_owner',return_value='owner'),patch.object(a,'_qq_api',side_effect=[{'file_info':'info'},{'id':'sent'}]) as api:
+            first=a.send_file('qq',source,request_id='stable',caption='one',explicit=True)
+            changed_caption=a.send_file('qq',source,request_id='stable',caption='two',explicit=True)
+            alias=a.WORKSPACE/'different.txt';alias.write_text('first')
+            changed_name=a.send_file('qq',alias,request_id='stable',caption='one',explicit=True)
+            source.write_text('second')
+            changed_content=a.send_file('qq',source,request_id='stable',caption='one',explicit=True)
+        self.assertEqual(first['status'],'sent');self.assertEqual(api.call_count,2)
+        for result in (changed_caption,changed_name,changed_content):
+            self.assertEqual(result['status'],'rejected');self.assertEqual(result['error'],'request_id_conflict')
 
 class TransportTests(unittest.TestCase):
     def dns(self,address):return [(socket.AF_INET,socket.SOCK_STREAM,6,'',(address,443))]
