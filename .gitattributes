@@ -3,3 +3,5 @@ etfmonitor/research_workflow.py -text
 etfmonitor/research_protocol.py -text
 etfmonitor/research_single_adapter.py -text
 etfmonitor/research_snapshot.py -text
+etfmonitor/research_expansion.py -text
+etfmonitor/research_expansion_rules.py -text
