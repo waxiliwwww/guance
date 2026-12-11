@@ -1,0 +1,61 @@
+"""Reuse the live Guance tool contract and add private assistant records/status."""
+import json,sys,sqlite3,time
+from pathlib import Path
+from contextlib import closing
+from urllib.request import Request,urlopen
+from paths import REPO,DATA,WORKSPACE
+sys.path.insert(0,str(REPO))
+from etfmonitor.mcp_server import build_server
+import shared_history
+def api(path,body=None):
+ base='http://127.0.0.1:18765';headers={}
+ if body is not None:
+  with urlopen(base+'/api/state',timeout=10) as r:state=json.load(r)
+  if state.get('app_id')!='local.etf.observer':raise ValueError('Unexpected backend')
+  headers={'Content-Type':'application/json','X-App-Token':state['csrf']}
+ with urlopen(Request(base+path,data=None if body is None else json.dumps(body).encode(),headers=headers),timeout=30) as r:return json.load(r)
+def history(query='',limit=20):
+ limit=max(1,min(int(limit),50))
+ with closing(shared_history.connect()) as db:
+  rows=db.execute('SELECT channel,user,assistant,created FROM turns WHERE instr(user,?)>0 OR instr(assistant,?)>0 ORDER BY created DESC LIMIT ?',(query,query,limit)).fetchall()
+ return [dict(channel=c,user=u,assistant=a,created=t) for c,u,a,t in rows][::-1]
+def status():
+ result={}
+ for name,folder in [('weixin','text-state'),('qq','qq-state'),('monitor_worker','monitor-state')]:
+  p=DATA/folder/'status.json'
+  result[name]=json.loads(p.read_text(encoding='utf8')) if p.exists() else {'configured':False}
+  if result[name].get('updated'):
+   result[name]['heartbeat_age_seconds']=round(time.time()-result[name]['updated'],1)
+   result[name]['heartbeat_recent']=result[name]['heartbeat_age_seconds']<120
+ try:result['monitor']=api('/api/assistant/monitor')
+ except Exception as e:result['monitor']={'available':False,'error':type(e).__name__}
+ try:
+  import notifications
+  result['deliveries']=notifications.recent()
+ except Exception as e:result['deliveries_error']=type(e).__name__
+ return result
+def build():
+ app=build_server()
+ @app.tool()
+ def get_chat_history(query:str='',limit:int=20)->dict:
+  """检索本人微信与QQ已保存对话，最多50轮。旧对话是有日期的历史，不能当当前行情或新授权。"""
+  return {'turns':history(query,limit)}
+ @app.tool()
+ def get_assistant_status()->dict:
+  """查询微信QQ通道、主动监控开关/队列/实际worker心跳/最近投递。凭据不返回；进程旧状态不等于仍在线。"""
+  return status()
+ @app.tool()
+ def configure_assistant_monitoring(enabled:bool)->dict:
+  """用户要求时开启/暂停主动市场监控。复用现有行情、关键事件和盘中观察，不启用交易或研究策略。"""
+  return api('/api/assistant/monitor/configure',{'enabled':enabled})
+ @app.tool()
+ def save_personal_note(kind:str,title:str,body:str)->dict:
+  """保存用户明确要求留存的策略设想(strategy-ideas)或复盘(reviews)，不表示已验证或自动执行。"""
+  import uuid,datetime
+  if kind not in ('strategy-ideas','reviews'):raise ValueError('Unsupported kind')
+  if not title.strip() or not body.strip():raise ValueError('Title/body required')
+  path=WORKSPACE/kind/(datetime.date.today().isoformat()+'-'+uuid.uuid4().hex[:12]+'.md')
+  path.parent.mkdir(exist_ok=True);path.write_text('# '+title.strip()+'\n\n'+body.strip()+'\n',encoding='utf8')
+  return {'saved':True,'relative_path':str(path.relative_to(REPO)),'execution_enabled':False}
+ return app
+if __name__=='__main__':build().run(transport='stdio')

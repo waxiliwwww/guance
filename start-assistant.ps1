@@ -6,7 +6,7 @@ $privateRoot=Join-Path $repoRoot 'data/assistant'
 if(-not(Test-Path $python)){throw 'Prepare the repository Python environment first.'}
 & $python (Join-Path $repoRoot 'assistant/prepare_workspace.py')
 if($LASTEXITCODE -ne 0){throw 'Assistant workspace preparation failed.'}
-foreach($entry in @(@{Name='weixin';Port=18877;Script='text_bridge.py';State='text-state'},@{Name='qq';Port=18878;Script='qq_bridge.py';State='qq-state'})){
+foreach($entry in @(@{Name='weixin';Port=18877;Script='text_bridge.py';State='text-state'},@{Name='qq';Port=18878;Script='qq_bridge.py';State='qq-state'},@{Name='monitor';Port=18880;Script='monitor_worker.py';State='monitor-state'})){
  if($Channel -ne 'all' -and $Channel -ne $entry.Name){continue}
  $running=Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $entry.Port -State Listen -ErrorAction SilentlyContinue
  if($running){

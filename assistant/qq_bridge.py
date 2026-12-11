@@ -102,7 +102,7 @@ def gateway():
      interval=event['d']['heartbeat_interval']/1000;heartbeat=time.monotonic()+interval
      payload={'token':'QQBot '+access,'session_id':session,'seq':seq} if session else {'token':'QQBot '+access,'intents':1<<25,'shard':[0,1]}
      ws.send(json.dumps({'op':6 if session else 2,'d':payload}))
-    elif op==11:awaiting_ack=False
+    elif op==11:awaiting_ack=False;status(channel='connected',heartbeat_at=time.time())
     elif op==0:
      ingest(db,event)
      if event.get('t')=='READY':session=event['d']['session_id'];status(channel='connected',connected_at=time.time())

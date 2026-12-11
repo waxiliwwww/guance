@@ -1,0 +1,26 @@
+import sys,tempfile,unittest,json
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
+import notifications,model_runtime,monitor_worker
+class ActionsTests(unittest.TestCase):
+ def test_unknown_send_never_auto_repeated(self):
+  with tempfile.TemporaryDirectory() as t,patch.object(notifications,'DB',Path(t)/'delivery.sqlite'),patch.object(notifications,'send_qq',side_effect=TimeoutError) as send:
+   a=notifications.deliver('id','消息',('qq',));b=notifications.deliver('id','消息',('qq',))
+   self.assertEqual(a[0]['status'],'send_unknown');self.assertTrue(b[0]['reused']);send.assert_called_once()
+ def test_success_stored_once_and_channels_independent(self):
+  with tempfile.TemporaryDirectory() as t,patch.object(notifications,'DB',Path(t)/'delivery.sqlite'),patch.object(notifications,'send_qq',return_value={}) as qq,patch.object(notifications,'send_weixin',side_effect=ValueError('context_expired')),patch.object(notifications.shared_history,'record'):
+   a=notifications.deliver('id','消息');notifications.deliver('id','消息')
+   self.assertEqual([r['status'] for r in a],['rejected','sent']);qq.assert_called_once()
+ def test_readonly_automatic_tool_set_does_not_activate_strategies(self):
+  with patch.object(model_runtime.shutil,'which',return_value='codex'):
+   cmd=model_runtime.command('test',Path('out'),read_only=True)
+   config=next(x for x in cmd if x.startswith('mcp_servers.guance.enabled_tools='))
+   tools=json.loads(config.split('=',1)[1]);self.assertNotIn('save_tracking_plan',tools);self.assertNotIn('activate_strategy',tools)
+ def test_model_result_saved_before_delivery(self):
+  calls=[]
+  job={'id':'one','lease':'lease','kind':'test'}
+  with patch.object(monitor_worker,'status'),patch.object(monitor_worker,'analyse',return_value={'analysis':'测试','notify':True,'sources':[],'actions':[]}),patch.object(monitor_worker,'api',side_effect=lambda path,body:calls.append(path)),patch.object(monitor_worker.notifications,'deliver',return_value=[{'channel':'qq','status':'sent'}]) as send:
+   monitor_worker.process(job)
+  self.assertEqual(calls,['/api/assistant/monitor/complete','/api/assistant/monitor/delivery']);send.assert_called_once()
+if __name__=='__main__':unittest.main()

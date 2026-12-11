@@ -1,4 +1,8 @@
-# 本机观策只读入口
+# 观策助手工具
+
+优先使用已连接的guance MCP工具。行情/指标/自选/跟踪/讨论/标注与网页共用后端；get_chat_history检索微信QQ记录，get_assistant_status查看主动监控与通道状态，configure_assistant_monitoring开关主动监控，save_personal_note保存策略想法或复盘。写入后用对应读取工具核验。历史回测结果直接读取，不重复跑已用样本。
+
+以下脚本保留为只读诊断入口，不代表助手只具备查询能力。
 
 执行 `python guance_read.py state` 查看自选行情、数据日期及健康状态。默认工作目录是仓库的 data/assistant/workspace；Python 使用仓库 .venv 环境。
 
