@@ -172,7 +172,7 @@ instance.py不导入观策；默认从LOCALAPPDATA/PersonalAgent/instance.json�
 
 install_instance.py安装独立client与agent.cmd。client无需导入观策代码，读取同一个入口、使用私有根已有运行服务凭据。从任意目录调用agent.cmd，默认key=owner-default；--cwd只改变工作目录；--provider改变harness。未指定的属性沿当前会话，不重置成默认provider。/chat由运行服务统一加载实时profile/persona/defaults；客户端不必重复拼提示词，旧config不会覆盖现行属性。
 
-已有认证本机HTTP新增POST /chat（prompt、key可选、provider/model/cwd可选）和GET /context、GET /history?session_id=...&after=...。外部宿主可以通过独立client或HTTP接入；不注入无关宿主的所有聊天。完整历史分页保留，切换时自动传最近12轮最多60000字符的有来源记录，超量注明截断。归档、历史与用户明确新会话按原机制。
+已有认证本机HTTP提供POST /chat（prompt、key可选、provider/model/cwd可选）、GET /context、GET /history?session_id=...&after=...（完成任务分组兼容接口）和GET /transcript（公开对话事件）。外部宿主可以通过独立client或HTTP接入；不注入无关宿主的所有聊天。切换时自动传最近12个终态任务及已接收补充，最多60000字符，超量注明截断；完整原文仍保存并可分页检索。归档、历史与用户明确新会话按原机制。
 
 RuntimeStore.bind事务保留逻辑ID/key；harness_bindings按provider保存原生ID，harness_changes留切换记录。在途/排队任务禁止切换。更换目录保留原provider原生会话；更换provider只用该provider自己的原生映射，不把其他provider ID传过去。切回时补传跨harness对话，避免只恢复过时native上下文。业务工具config独立可更换。
 
@@ -228,3 +228,13 @@ NativeDialogueProbe接收调用方的RPC与harness工厂，在实例私有dialog
 只接受纯文本新输入，不接受可变图片或输出schema文件；原有工具能力不被此开发辅助改变。模型调用前测试副本已归档，适配器按既有机制临时恢复／恢复归档；结束时补核对归档回执，未知清理单独记录。调用方负责提供真实当前的有效配置和受控工作目录，普通聊天入口不自动运行这套复测。
 
 来源会话的空闲范围由调用方持有：通过idle_guard提供运行服务drain／确认来源无在途工作／恢复原调度的上下文；forkable_source只在该范围内临时恢复归档来源，并在finally恢复来源归档。有在途工作就暂缓，不取消任务；没有guard时拒绝悄悄取消来源归档。ensure_archived读取原生持久路径核实归档状态，避免已归档再次调用archive报no rollout found而中断清理。该前置失败留记录，不能冒充已经生成了新模型回复。
+
+## 完整公开历史与中途补充（0.10.5）
+
+GET /transcript?session_id=...&after=...以既有events的追加ID作cursor，覆盖原请求、补充回执、最终答复、停止与中断结果，不导出分析/工具过程。query是原文字串搜索，limit为1至100；latest=1返回最近一页，before=before_cursor向前翻页，job_id可取指定任务。尚无回执的补充单列unconfirmed_supplements，accepted=null；拒绝/未知不能当已传入模型，也不自动重放。请求先入历史、晚些完成时结果用新事件入历史，避免游标跳过运行任务之后的答复。GET /history兼容原完成任务分组，增加supplements及历史图片路径；client的--history兼容，--transcript读取完整公开事件。
+
+跨harness交接现在包含已确认接收的steering原文，失败/取消/中断保留状态说明。大任务截断优先保留最新补充，明确标记省略并提供job_id查原文，不只截取旧请求前半段。历史图片只提示数量与原文查询，不作为当前RunRequest.images自动附上。
+
+通用个人MCP get_conversation_history独立于etfmonitor与mcp_tools，检索当前逻辑会话所有入口；早期渠道记录保留在shared_history，以include_legacy显式查询或无匹配的首次搜索回查，标明未核定逻辑会话归属。翻到会话开头或查询某job失败时不悄悄填入其他渠道历史。运行服务失败会标记partial/runtime_error，不冒充完整结果。
+
+工具服务可声明logical_session_arg（个人MCP使用--session-id）。RuntimeService在每次执行前将当前逻辑ID绑定到该参数，替换旧ID且不改保存的配置；未声明的工具不变。该机制属于通用工具配置，不依赖Codex模型或观策。MCP跟随当前任务而非全局active选择，子agent继承相同工具上下文；其他harness照既有tools配置映射即可。runtime_client的地址从独立实例定位中读取，支持更换服务端口；会话ID不是凭据，profile正文仍不进argv。

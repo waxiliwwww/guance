@@ -99,6 +99,8 @@ class RuntimeService:
                     config['instructions']=properties+self.store.handover(session['id'],session['provider'],job['id'])
                 if self.skills_loader and 'skills' not in config:config['skills']=self.skills_loader()
                 if self.config_transform:config=self.config_transform(session,config)
+                from .session_tools import bind_session
+                config=bind_session(config,session['id'])
                 request=RunRequest(prompt=job['prompt'],cwd=session['cwd'],model=session['model'],native_session_id=session['native_session_id'],
                     config=config,output_schema=job['output_schema'],images=tuple(job.get('images') or ()))
                 def event(value):

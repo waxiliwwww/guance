@@ -3,7 +3,9 @@ import json,time,uuid
 from urllib.request import Request,urlopen
 from paths import DATA,WORKSPACE
 from agent_config import defaults
-BASE='http://127.0.0.1:18882'
+from instance import discover
+_instance=discover()
+BASE=(_instance or {}).get('runtime_url','http://127.0.0.1:18882')
 def request(path,body=None):
  token=(DATA/'agent-runtime'/'token').read_text(encoding='utf8').strip()
  req=Request(BASE+path,data=None if body is None else json.dumps(body,ensure_ascii=False).encode(),headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})

@@ -118,3 +118,5 @@
 | 持续任务只跟随明确建立的原生目标接续，普通聊天不循环；显式停止暂停目标，维护退出不得伪造用户意图；阶段更新幂等且未知发送不重放 | test_codex_appserver的同会话接续/终态/停止/SQLite重启；test_personal_updates通知与历史回读；真实两阶段文件验收 |
 
 | 对话复测必须核对真实native前缀，失败与未知记录也复用，不能重复跑来碰运气；清理只针对测试副本 | test_dialogue_probe的未来轮次/原ID/内容变更反例、完成/失败/中断复用与同路径base变更；真实原生截断回读 |
+
+| 已接收的中途补充进入同一逻辑历史及跨harness交接；未知/拒绝不冒称接收；历史工具独立于观策并绑定实际任务会话 | test_conversation_transcript实际SQLite/服务往返与游标、旧行为回植失败；test_personal_history_mcp真实stdio+HTTP、无业务包、错误active隔离、认证和旧记录边界 |

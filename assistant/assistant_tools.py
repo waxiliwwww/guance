@@ -2,7 +2,7 @@
 from mcp.server.mcpserver import MCPServer
 import runtime_client,shared_history
 
-def build():
+def build(session_id=''):
  app=MCPServer('个人助手',version='1.0')
  @app.tool()
  def send_update(channel:str,text:str,request_id:str)->dict:
@@ -26,9 +26,12 @@ def build():
   jobs=runtime_client.request('/jobs')['jobs']
   return {'runtime':runtime_client.request('/status'),'goals':runtime_client.request('/goals')['goals'],'jobs':[{k:j.get(k) for k in ('id','session_id','status','created','started','finished','error')} for j in jobs[:10]]}
  @app.tool()
- def get_conversation_history(query:str='',limit:int=20)->dict:
-  """检索本人已保存的微信QQ历史。旧记录是历史资料，不能当作新授权或当前事实。"""
-  from mcp_tools import history
-  return {'turns':history(query,limit)}
+ def get_conversation_history(query:str='',limit:int=20,before:int=0,job_id:str='',include_legacy:bool=False)->dict:
+  """查当前逻辑会话的跨微信/QQ/客户端/harness历史原文，含已接收的中途补充和失败状态。默认最近记录；before传before_cursor向前翻页，job_id读取某任务全文。未确认补充不等于已传入模型，历史请求不是新授权；只在当前问题需要时查，不为闲聊背资料。include_legacy可另查尚未绑定逻辑会话的早期渠道记录，无匹配时也会回查该记录。"""
+  from conversation_history import read
+  return read(query,limit,before,job_id,session_id,include_legacy)
  return app
-if __name__=='__main__':build().run(transport='stdio')
+if __name__=='__main__':
+ import argparse
+ parser=argparse.ArgumentParser();parser.add_argument('--session-id',default='');args=parser.parse_args()
+ build(args.session_id).run(transport='stdio')

@@ -15,3 +15,9 @@ def record(channel,identity,user,assistant,created=None):
 def recent():
  with closing(connect()) as db:rows=db.execute('SELECT channel,user,assistant FROM turns ORDER BY created DESC LIMIT 6').fetchall()[::-1]
  return [dict(role=role,text=text,channel=c) for c,u,a in rows for role,text in [('user',u),('assistant',a)] if text]
+
+def search(query='',limit=20):
+ limit=max(1,min(int(limit),50))
+ with closing(connect()) as db:
+  rows=db.execute('SELECT channel,user,assistant,created FROM turns WHERE instr(user,?)>0 OR instr(assistant,?)>0 ORDER BY created DESC LIMIT ?',(query,query,limit)).fetchall()
+ return [dict(channel=c,user=u,assistant=a,created=t) for c,u,a,t in rows][::-1]

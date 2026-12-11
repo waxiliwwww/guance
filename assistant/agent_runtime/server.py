@@ -55,6 +55,8 @@ def make_server(service,token,port=18882):
                 if path=='/history':
                     rows=service.store.history(q['session_id'][0],q.get('after',['0'])[0])
                     return self.reply({'turns':rows,'cursor':rows[-1]['cursor'] if rows else int(q.get('after',['0'])[0])})
+                if path=='/transcript':
+                    return self.reply(service.store.transcript(q['session_id'][0],q.get('after',['0'])[0],q.get('limit',['100'])[0],q.get('query',[''])[0],q.get('before',[None])[0],q.get('latest',['0'])[0]=='1',q.get('job_id',[None])[0]))
                 if path=='/sessions':
                     if 'key' in q:return self.reply({'session':service.store.session(key=q['key'][0])})
                     if 'id' in q:return self.reply({'session':service.store.session(q['id'][0])})

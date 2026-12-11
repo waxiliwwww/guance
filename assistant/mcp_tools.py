@@ -15,10 +15,7 @@ def api(path,body=None):
   headers={'Content-Type':'application/json','X-App-Token':state['csrf']}
  with urlopen(Request(base+path,data=None if body is None else json.dumps(body).encode(),headers=headers),timeout=30) as r:return json.load(r)
 def history(query='',limit=20):
- limit=max(1,min(int(limit),50))
- with closing(shared_history.connect()) as db:
-  rows=db.execute('SELECT channel,user,assistant,created FROM turns WHERE instr(user,?)>0 OR instr(assistant,?)>0 ORDER BY created DESC LIMIT ?',(query,query,limit)).fetchall()
- return [dict(channel=c,user=u,assistant=a,created=t) for c,u,a,t in rows][::-1]
+ return shared_history.search(query,limit)
 def status():
  result={}
  for name,folder in [('weixin','text-state'),('qq','qq-state'),('monitor_worker','monitor-state'),('supervisor','supervisor')]:
@@ -42,7 +39,7 @@ def build():
  app=build_server()
  @app.tool()
  def get_chat_history(query:str='',limit:int=20)->dict:
-  """检索本人微信与QQ已保存对话，最多50轮。旧对话是有日期的历史，不能当当前行情或新授权。"""
+  """仅检索早期微信和QQ渠道记录，最多50轮；当前完整逻辑会话（含客户端和中途补充）优先使用个人工具get_conversation_history。旧记录不是当前行情或新授权。"""
   return {'turns':history(query,limit)}
  @app.tool()
  def get_assistant_status()->dict:
