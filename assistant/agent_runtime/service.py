@@ -23,6 +23,11 @@ class RuntimeService:
         self.context_loader=context_loader
         self.skills_loader=skills_loader
         self.config_transform=config_transform
+        self.draining=False
+    def drain(self,enabled=True):
+        with self.lock:self.draining=enabled
+        self.wake.set()
+        return self.status()
     def chat(self,data):
         from agent_config import defaults
         defaults_=defaults();key=data.get('key')
@@ -71,13 +76,15 @@ class RuntimeService:
             thread=threading.Thread(target=self._worker,name='agent-runtime-'+str(index),daemon=True);thread.start();self.threads.append(thread)
     def _worker(self):
         while not self.stop_event.is_set():
-            try:job=self.store.claim()
+            try:
+                with self.lock:
+                    job=None if self.draining else self.store.claim()
+                    if job is not None:
+                        cancel=threading.Event();self.active[job['id']]=cancel
             except Exception as exc:
                 self.last_error=dict(at=time.time(),error=type(exc).__name__)
                 self.stop_event.wait(1);continue
             if job is None:self.wake.wait(.25);self.wake.clear();continue
-            cancel=threading.Event()
-            with self.lock:self.active[job['id']]=cancel
             try:
                 current=self.store.job(job['id'])
                 if current['cancel_requested'] or self.stop_event.is_set():cancel.set()
@@ -106,7 +113,7 @@ class RuntimeService:
                 self.wake.set()
     def status(self):
         with self.lock:active=list(self.active)
-        return dict(running=any(t.is_alive() for t in self.threads) and not self.stop_event.is_set(),started_at=self.started_at,max_workers=self.max_workers,
+        return dict(running=any(t.is_alive() for t in self.threads) and not self.stop_event.is_set(),draining=self.draining,started_at=self.started_at,max_workers=self.max_workers,
             worker_threads_alive=sum(t.is_alive() for t in self.threads),last_error=self.last_error,
             active_job_ids=active,counts=self.store.counts(),providers=self.registry.capabilities(),automatic_replay=False)
     def close(self):

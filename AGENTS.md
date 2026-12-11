@@ -110,3 +110,5 @@
 | 实例发现独立于cwd/观策；切换harness保留逻辑会话与完整历史、原生ID按provider隔离，最新属性由服务加载 | tests/test_portable_instance.py跨仓库子进程发现、往返harness与重启持久化；认证HTTP及真实双harness验收 |
 
 | 对话基础提示仅作用于个人会话且可关闭；按需技能不丢失入口；任务中的事实、工具与监控隔离保持 | tests/test_dialogue.py + 原生base刷新测试 + 混合聊天/工具真实验收，不能仅用禁词和字数判自然度 |
+
+| 部署更新必须等待在途任务，不用普通停止脚本取消用户工作 | restart-assistant.ps1及service drain测试（在途完成、新消息queued、恢复后继续） |

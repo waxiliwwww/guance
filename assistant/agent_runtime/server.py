@@ -73,6 +73,8 @@ def make_server(service,token,port=18882):
                 path=urlparse(self.path).path
                 if path=='/sessions':result={'session':service.create_session(data)}
                 elif path=='/chat':result={'job':service.chat(data)}
+                elif path=='/maintenance/drain':result=service.drain(True)
+                elif path=='/maintenance/resume':result=service.drain(False)
                 elif path=='/sessions/update':
                     if set(data)-{'id','model','config'}:raise ValueError('仅可更新model/config；更换provider/cwd请新建会话')
                     result={'session':service.store.update_session(data.get('id'),data.get('model'),data.get('config'))}

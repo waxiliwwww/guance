@@ -66,6 +66,18 @@ class RuntimeTests(unittest.TestCase):
         self.assertTrue(any(e['type']=='progress' for e in self.store.events(first['id'])))
         self.assertIsNotNone(self.store.session(a['id'])['native_session_id'])
         gate.set();self.wait(second['id']);self.wait(third['id'])
+    def test_maintenance_drain_preserves_active_work_and_queues_new_inputs(self):
+        gate=threading.Event();self.registry.factories['fake']=lambda:FakeHarness(self.seen,gate)
+        session=self.session();self.service.start()
+        first=self.service.submit(dict(session_id=session['id'],prompt='first'))
+        self.wait(first['id'],'running');self.service.drain()
+        second=self.service.submit(dict(session_id=session['id'],prompt='second'))
+        gate.set();self.wait(first['id']);time.sleep(.1)
+        self.assertEqual(self.store.job(second['id'])['status'],'queued')
+        self.assertFalse(self.store.job(first['id'])['cancel_requested'])
+        self.service.drain(False);self.wait(second['id'])
+        self.assertEqual(len(self.seen),2)
+
     def test_cancel_queue_and_live_without_claiming_success(self):
         gate=threading.Event();self.registry.factories['fake']=lambda:FakeHarness(self.seen,gate)
         s=self.session();self.service.start();a=self.service.submit(dict(session_id=s['id'],prompt='long'));b=self.service.submit(dict(session_id=s['id'],prompt='queued'))

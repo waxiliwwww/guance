@@ -1,9 +1,8 @@
-param([switch]$StopServices)
+param([switch]$StopServices,[switch]$Drain,[int]$DrainTimeoutSeconds=300)
 $ErrorActionPreference='Stop'
 $repoRoot=[IO.Path]::GetFullPath($PSScriptRoot)
 $state=Join-Path $repoRoot 'data/assistant/supervisor'
 New-Item -ItemType Directory -Force $state | Out-Null
-[IO.File]::WriteAllText((Join-Path $state 'intent.json'),(@{paused=$true;updated=[DateTimeOffset]::Now.ToUnixTimeSeconds()}|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
 function Get-SourceOwner([int]$Port,[string]$Script){
  $listener=Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
  if(-not $listener){return $null}
@@ -13,6 +12,27 @@ function Get-SourceOwner([int]$Port,[string]$Script){
  if($owner.CommandLine -notmatch $pattern){throw "Port $Port belongs to a different source; nothing there was stopped."}
  return $owner
 }
+# Maintenance drains active turns before touching intake/supervision. New inputs
+# remain durably queued until the replacement runtime starts.
+if($StopServices -and $Drain){
+ $drainOwner=Get-SourceOwner 18882 'assistant/agent_runtime/server.py'
+ if($drainOwner){
+  $drainSecret=[IO.File]::ReadAllText((Join-Path $repoRoot 'data/assistant/agent-runtime/token')).Trim()
+  $drainHeaders=@{Authorization='Bearer '+$drainSecret}
+  Invoke-RestMethod 'http://127.0.0.1:18882/maintenance/drain' -Method Post -Headers $drainHeaders -ContentType 'application/json' -Body '{}' -TimeoutSec 5 | Out-Null
+  $drained=$false
+  for($attempt=0;$attempt -lt $DrainTimeoutSeconds;$attempt++){
+   $drainStatus=Invoke-RestMethod 'http://127.0.0.1:18882/status' -Headers $drainHeaders -TimeoutSec 5
+   if(-not $drainStatus.active_job_ids.Count){$drained=$true;break}
+   Start-Sleep -Seconds 1
+  }
+  if(-not $drained){
+   Invoke-RestMethod 'http://127.0.0.1:18882/maintenance/resume' -Method Post -Headers $drainHeaders -ContentType 'application/json' -Body '{}' -TimeoutSec 5 | Out-Null
+   throw 'Active work is still running. Maintenance was not performed; no task was cancelled.'
+  }
+ }
+}
+[IO.File]::WriteAllText((Join-Path $state 'intent.json'),(@{paused=$true;updated=[DateTimeOffset]::Now.ToUnixTimeSeconds()}|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
 $supervisor=Get-SourceOwner 18883 'assistant/supervisor.py'
 if($supervisor){Stop-Process -Id $supervisor.ProcessId}
 $statusPath=Join-Path $state 'status.json'
@@ -34,7 +54,7 @@ if($runtime){
  $secret=[IO.File]::ReadAllText((Join-Path $repoRoot 'data/assistant/agent-runtime/token')).Trim()
  $headers=@{Authorization='Bearer '+$secret}
  $jobs=(Invoke-RestMethod 'http://127.0.0.1:18882/jobs' -Headers $headers -TimeoutSec 5).jobs
- foreach($job in $jobs | Where-Object {$_.status -in @('running','queued')}){
+ foreach($job in $jobs | Where-Object {-not $Drain -and $_.status -in @('running','queued')}){
   Invoke-RestMethod 'http://127.0.0.1:18882/jobs/cancel' -Method Post -Headers $headers -ContentType 'application/json' -Body (@{id=$job.id}|ConvertTo-Json) -TimeoutSec 5 | Out-Null
  }
  for($attempt=0;$attempt -lt 30;$attempt++){
