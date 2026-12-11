@@ -20,6 +20,8 @@ class Proactive:
                 CREATE TABLE IF NOT EXISTS assistant_meta(key TEXT PRIMARY KEY,value TEXT);''')
     def enabled(self):return self.store.setting('assistant:monitor',{}).get('enabled',False)
     def configure(self,d):
+        with self.m.lock:return self._configure(d)
+    def _configure(self,d):
         if type(d.get('enabled')) is not bool:raise ValueError('enabled必须为布尔值')
         was_enabled=self.enabled()
         self.store.set_setting('assistant:monitor',dict(enabled=d['enabled'],updated=now_cn().isoformat()))
@@ -28,7 +30,8 @@ class Proactive:
                 maximum=db.execute('SELECT COALESCE(MAX(id),0) FROM events').fetchone()[0]
                 db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('event_cursor',?)",(str(maximum),))
         if not d['enabled']:
-            with self.store.connect() as db:db.execute("UPDATE assistant_jobs SET status='cancelled',error='主动监控已暂停' WHERE status='pending'")
+            with self.store.connect() as db:
+                db.execute("UPDATE assistant_jobs SET status='cancelled',error='主动监控已暂停',finished=? WHERE status IN ('pending','running')",(now_cn().isoformat(),))
         return self.snapshot()
     def facts(self,now):
         rows=[]
@@ -64,11 +67,53 @@ class Proactive:
         identity=uuid.uuid4().hex
         db.execute('INSERT OR IGNORE INTO assistant_jobs(id,unique_key,kind,created,expires,status,payload) VALUES (?,?,?,?,?,?,?)',
             (identity,key,kind,now.isoformat(),(now+timedelta(seconds=seconds)).isoformat(),'pending',dumps(payload)))
+    def source_health(self,db,now):
+        """Observe repeated source attempts, including favorites without rule alerts.
+
+        A five-second queue poll is not another quote attempt. Two independently
+        timestamped failures spanning a minute are needed; no per-tick notices.
+        """
+        if session(now)!='intraday':return
+        for watch in self.store.watches():
+            code=watch['code'];cache=self.store.cache(code)
+            error=cache.get('quote_error') or (cache.get('message') if cache.get('health')=='数据异常' else '')
+            checked=(cache.get('quote_checked') if cache.get('quote_error') else cache.get('checked')) if error else (cache.get('quote_checked') or cache.get('checked'))
+            try:
+                stamp=datetime.fromisoformat(checked)
+                if not -60<=(now-stamp).total_seconds()<=180:continue
+            except (ValueError,TypeError):continue
+            key='source_health:'+code;row=db.execute('SELECT value FROM assistant_meta WHERE key=?',(key,)).fetchone()
+            state=json.loads(row['value']) if row else {}
+            if state.get('checked')==checked:continue
+            if error:
+                if not state.get('failing'):
+                    state=dict(failing=True,first_failure=checked,attempts=0,notified=False)
+                state.update(checked=checked,error=str(error)[:500],attempts=state.get('attempts',0)+1)
+                duration=(stamp-datetime.fromisoformat(state['first_failure'])).total_seconds()
+                if state['attempts']>=2 and duration>=60 and not state['notified']:
+                    # Existing rule checks may have already recorded this source
+                    # failure. Preserve that identity instead of double-alerting.
+                    existing=db.execute("SELECT id FROM events WHERE code=? AND kind='数据异常' AND created>=? LIMIT 1",(code,state['first_failure'])).fetchone()
+                    if not existing:
+                        body=watch['name']+' '+code+'\n连续行情/数据检查异常，至少两次独立检查跨越60秒。\n'+state['error']+'\n首次失败：'+state['first_failure']+'\n最近检查：'+checked+'\n保留旧行情；本次不能据此生成交易信号。'
+                        db.execute('INSERT OR IGNORE INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)',(code,'数据异常',now.isoformat(),body,'仅记录','assistant:source-error:'+code+':'+now.date().isoformat()))
+                    state['notified']=True
+            else:
+                quote=cache.get('quote')
+                try:ready=bool(quote) and quote_ready(quote,now)[0]
+                except (ValueError,TypeError,KeyError):ready=False
+                if not ready:continue
+                if state.get('failing') and state.get('notified'):
+                    body=watch['name']+' '+code+'\n行情读取恢复，最近报价时间：'+quote['timestamp']+'\n恢复是数据状态，不是买卖信号。'
+                    db.execute('INSERT OR IGNORE INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)',(code,'数据恢复',now.isoformat(),body,'仅记录','assistant:source-recovery:'+code+':'+now.date().isoformat()))
+                state=dict(failing=False,checked=checked,attempts=0,notified=False)
+            db.execute('INSERT OR REPLACE INTO assistant_meta VALUES (?,?)',(key,dumps(state)))
     def tick(self,clock=None):
         now=clock or now_cn()
         with self.m.lock,self.store.connect() as db:
             db.execute("UPDATE assistant_jobs SET status='expired',error='超过有效时间，未补发旧研判' WHERE status IN ('pending','running') AND expires<?",(now.isoformat(),))
             if not self.enabled():return
+            self.source_health(db,now)
             last=db.execute("SELECT value FROM assistant_meta WHERE key='event_cursor'").fetchone()
             # Turning this feature on never replays the monitor's old history.
             if last is None:
@@ -141,7 +186,7 @@ class Proactive:
                 note=dict(id=note_id,title='助手验收' if row['kind']=='test' else '自动观察研判',body=body,codes=codes,kind='commentary',source='本机观策智能体',created=now.isoformat(),updated=now.isoformat(),revision=1,assistant_job_id=row['id'],source_event_id=event['id'] if event else None)
                 db.execute('INSERT OR REPLACE INTO settings VALUES (?,?)',('workbench:notes',dumps([note]+notes)))
             event_ids=[]
-            if row['kind']!='test':
+            if row['kind']!='test' and (notify or row['kind'] in ('event','manual')):
                 for code in codes:
                     key='assistant:'+row['id']+':'+code
                     db.execute("INSERT OR IGNORE INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)",(code,'智能体研判',now.isoformat(),body,'仅记录',key))
@@ -162,6 +207,7 @@ class Proactive:
         if not isinstance(delivery,dict) or set(delivery)-{'weixin','qq'} or len(dumps(delivery))>3000:raise ValueError('投递回执格式无效')
         for receipt in delivery.values():
             if not isinstance(receipt,dict) or not isinstance(receipt.get('status'),str) or not 1<=len(receipt['status'])<=40:raise ValueError('渠道status格式无效')
+            if receipt.get('error') is None:receipt['error']=''
             if not isinstance(receipt.get('error',''),str) or len(receipt.get('error',''))>500:raise ValueError('渠道error格式无效')
         with self.store.connect() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -181,4 +227,5 @@ class Proactive:
                 jobs.append(value)
             last=db.execute("SELECT value FROM assistant_meta WHERE key='last_tick'").fetchone()
             worker={r['key'].removeprefix('worker_'):json.loads(r['value']) for r in db.execute("SELECT key,value FROM assistant_meta WHERE key LIKE 'worker_%'")}
-        return dict(enabled=self.enabled(),phase=session(now_cn()),periodic_seconds=1800,event_scan_seconds=5,event_max_age_seconds=180,job_ttl_seconds=900,lease_seconds=360,last_tick=last['value'] if last else None,loop_error=self.store.setting('assistant:loop_error'),benchmark_loop_error=self.store.setting('assistant:benchmark_loop_error'),worker=worker,counts=counts,jobs=jobs,external_news_collection=False,model_worker_required=True)
+            sources={r['key'].removeprefix('source_health:'):json.loads(r['value']) for r in db.execute("SELECT key,value FROM assistant_meta WHERE key LIKE 'source_health:%'")}
+        return dict(enabled=self.enabled(),phase=session(now_cn()),periodic_seconds=1800,event_scan_seconds=5,event_max_age_seconds=180,job_ttl_seconds=900,lease_seconds=360,last_tick=last['value'] if last else None,loop_error=self.store.setting('assistant:loop_error'),benchmark_loop_error=self.store.setting('assistant:benchmark_loop_error'),source_health=sources,worker=worker,counts=counts,jobs=jobs,external_news_collection=False,model_worker_required=True)

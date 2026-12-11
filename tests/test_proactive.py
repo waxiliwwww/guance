@@ -73,5 +73,34 @@ class Tests(unittest.TestCase):
             self.assertEqual(result['status'],'complete')
             self.assertEqual(json.load(urllib.request.urlopen(base+'/api/assistant/monitor'))['counts']['complete'],1)
         finally:server.shutdown();server.server_close();thread.join(2)
+    def test_source_failure_needs_repeated_attempts_and_recovers_once(self):
+        cache=self.m.store.cache('159516')
+        cache.update(quote_error='受控连接失败',quote_checked=self.now.isoformat())
+        self.m.store.put_cache('159516',cache);self.p.tick(self.now)
+        self.p.tick(self.now+timedelta(seconds=60))
+        self.assertFalse(self.m.store.events()) # same attempt, not two failures
+        later=self.now+timedelta(seconds=61);cache['quote_checked']=later.isoformat()
+        self.m.store.put_cache('159516',cache);self.p.tick(later);self.p.tick(later)
+        errors=[e for e in self.m.store.events() if e['kind']=='数据异常'];self.assertEqual(len(errors),1)
+        self.assertFalse(self.m.store.watches()[0]['enabled']) # favorites also covered
+        self.assertEqual(self.p.snapshot()['counts'].get('pending'),1) # no stale periodic job
+        restored=later+timedelta(seconds=31);cache.update(quote_error='',quote_checked=restored.isoformat(),quote={**cache['quote'],'timestamp':restored.isoformat()})
+        self.m.store.put_cache('159516',cache);self.p.tick(restored);self.p.tick(restored)
+        self.assertEqual(len([e for e in self.m.store.events() if e['kind']=='数据恢复']),1)
+        self.assertFalse(self.p.snapshot()['source_health']['159516']['failing'])
+    def test_pause_rejects_inflight_result_and_quiet_observation_has_no_popup_event(self):
+        self.p.tick(self.now)
+        with patch('etfmonitor.proactive.now_cn',return_value=self.now):
+            job=self.p.claim({'worker':'test'})['job']
+            self.assertEqual(job['kind'],'observation')
+            result=dict(id=job['id'],lease=job['lease'],result=dict(analysis='无重要变化',notify=False,sources=[],actions=[]))
+            done=self.p.complete(result)
+            self.assertEqual(done['result']['event_ids'],[]);self.assertFalse(self.m.store.events())
+            self.p.delivery(dict(id=job['id'],delivery={'qq':{'status':'skipped','error':None}}))
+            self.p.request({'kind':'manual','question':'核对'})
+            next_job=self.p.claim({'worker':'test'})['job']
+            self.p.configure({'enabled':False})
+            with self.assertRaises(ValueError):self.p.complete({**result,'id':next_job['id'],'lease':next_job['lease']})
+            self.assertEqual(self.p.snapshot()['counts'].get('cancelled'),1)
 
 if __name__=='__main__':unittest.main()
