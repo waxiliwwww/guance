@@ -59,3 +59,5 @@
 | 断源不能抹掉成功数据；按代码/周期/复权保存，刷新重启可恢复且旧数据不当新信号；标注与消息不改变行情 | tests/test_read_cache.py、test_annotations.py；cache_browser.py真实后台重启断源恢复；annotations_browser.py实际MCP画区间/点击消息/过滤时间线 |
 
 | 指数卡片与自选小图共用sparks.js及/api/intraday，不另建取数、缓存或绘图逻辑 | tests/cache_browser.py核对同代码双挂载去重、四指数走势、断源重启恢复、颜色与手机布局 |
+
+| 主图/小图与研究/看盘的供应商解析共用market.minute_samples/daily_bars，研究标的来自Research.capabilities | tests/test_shared_market.py拒绝同一异常数据；research能力只读测试及真实MCP/研究页回读 |

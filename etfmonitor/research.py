@@ -7,7 +7,8 @@ from .market import now_cn, symbol_for, validate_prices
 from .strategy import specification, replay, advance
 from .rules import analyze
 
-PROFILES={'159516':True,'518880':False,'518850':False,'513120':False}
+INSTRUMENTS={'159516':dict(name='半导体设备ETF国泰',t_plus_one=True),'518880':dict(name='黄金ETF华安',t_plus_one=False),'518850':dict(name='黄金ETF华夏',t_plus_one=False),'513120':dict(name='港股创新药ETF广发',t_plus_one=False)}
+PROFILES={code:v['t_plus_one'] for code,v in INSTRUMENTS.items()}
 ENGINE_LOCK=threading.Lock()
 
 def digest(value):
@@ -66,6 +67,16 @@ def engine_run(bars,config,code,start):
 
 class Research:
     def __init__(self,monitor):self.monitor=monitor;self.lock=threading.Lock()
+    def capabilities(self):
+        datasets=[]
+        with self.monitor.store.connect() as db:
+            for r in db.execute('SELECT code,value FROM cache'):
+                bars=json.loads(r['value']).get('bars',[])
+                if bars:datasets.append(dict(code=r['code'],kind='monitor_daily',count=len(bars),start=bars[0]['date'],end=bars[-1]['date'],basis=sorted({b.get('price_basis','unknown') for b in bars})))
+            for r in db.execute('SELECT key,payload FROM display_cache'):
+                d=json.loads(r['payload']);bars=d.get('bars',[]);points=d.get('points',[])
+                if bars or points:datasets.append(dict(code=r['key'].split(':')[1],kind='display',key=r['key'],count=len(bars or points),start=bars[0]['date'] if bars else d.get('date'),end=bars[-1]['date'] if bars else d.get('data_as_of'),adjust=d.get('adjust')))
+        return dict(instruments=[dict(code=c,**v) for c,v in INSTRUMENTS.items()],defaults=specification(),engine='AKQuant 0.4.19',min_complete_daily_bars=120,local_datasets=datasets,saved_runs=self.monitor.store.research_list(),new_run_data='online_complete_daily_only',offline='可读取已保存研究快照；新回测目前要求在线取数，不自动采用展示缓存。',arbitrary_strategy_code=False)
     def compare(self,code,values=None):
         symbol_for(code)
         if code not in PROFILES:raise ValueError('此版研究标的：159516、518880、518850、513120。')

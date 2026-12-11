@@ -39,6 +39,7 @@ def make_server(monitor,port=18765):
             if path=='/api/benchmarks':
                 from .market import INDEXES
                 return self.reply([dict(code=c,name=n,kind='index') for c,n in INDEXES.items()])
+            if path=='/api/research/capabilities':return self.reply(monitor.research.capabilities())
             if path=='/api/market-context':return self.reply(monitor.context.get())
             if path=='/api/movements':return self.reply(monitor.movements.get())
             if path=='/api/workbench/revision':

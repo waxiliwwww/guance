@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 from statistics import mean,pstdev,median
 from .auction import fetch_tdx
 from .read_cache import ReadCache
-from .market import CN,now_cn,get_text,symbol_for,validate_prices,quote_ready,session
+from .market import CN,now_cn,get_text,symbol_for,validate_prices,quote_ready,session,minute_samples,daily_bars
 
 PERIODS=('intraday','1','5','15','30','60','day','week','month','year')
 INDICATORS=('MA','BOLL','VOL','MACD','RSI','KDJ','ATR','CCI','ROC','OBV')
@@ -109,23 +109,22 @@ class Desk:
         key=(code,period,adjust)
         actual=adjust;rows=[]
         if period=='intraday':
-            data=json.loads(get_text('https://web.ifzq.gtimg.cn/appstock/app/minute/query?code='+symbol))['data'][symbol]['data'];day=data['date'];day=day[:4]+'-'+day[4:6]+'-'+day[6:] if '-' not in day else day
+            data=minute_samples(code,get_text);day=data['date']
             lastvol=0;lastprice=None
-            for raw in data.get('data',[]):
-                f=raw.split();price=float(f[1]);total=float(f[2]);stamp=day+'T'+f[0][:2]+':'+f[0][2:]+':00+08:00'
-                rows.append(dict(date=stamp[:16],timestamp=int(datetime.fromisoformat(stamp).timestamp()*1000),open=price if lastprice is None else lastprice,close=price,high=max(price,lastprice or price),low=min(price,lastprice or price),volume=max(0,total-lastvol),average=float(f[3])/(total*100) if len(f)>3 and total else None))
+            for p in data['points']:
+                price=p['price'];total=p['total_volume'];stamp=day+'T'+p['time']+':00+08:00'
+                rows.append(dict(date=stamp[:16],timestamp=int(datetime.fromisoformat(stamp).timestamp()*1000),open=price if lastprice is None else lastprice,close=price,high=max(price,lastprice or price),low=min(price,lastprice or price),volume=max(0,total-lastvol),average=p['amount']/(total*100) if p['amount'] is not None and total else None))
                 lastvol=total;lastprice=price
             actual='none';kind='分时采样（非分钟OHLC）'
         else:
             if period.isdigit():
                 field='m'+period;raw=json.loads(get_text('https://ifzq.gtimg.cn/appstock/app/kline/mkline?param='+symbol+','+field+',,320'))['data'][symbol];source=raw.get(field,[]);actual='none';kind=period+'分钟K'
             else:
-                suffix='' if adjust=='none' else adjust
-                raw=json.loads(get_text('https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param='+symbol+',day,,,640,'+suffix))['data'][symbol];field=suffix+'day' if suffix and raw.get(suffix+'day') else 'day';source=raw.get(field,[]);actual=adjust if field!='day' else 'none';kind={'day':'日K','week':'周K','month':'月K','year':'年K'}[period]
+                source=daily_bars(code,adjust,640,get_text);actual=adjust if source[0]['price_basis']!='day' else 'none';kind={'day':'日K','week':'周K','month':'月K','year':'年K'}[period]
             for f in source:
-                date=f[0]
+                date=f[0] if period.isdigit() else f['date']
                 stamp=datetime.strptime(date,'%Y%m%d%H%M').replace(tzinfo=CN) if period.isdigit() else datetime.strptime(date,'%Y-%m-%d').replace(hour=15,tzinfo=CN)
-                row=dict(date=stamp.isoformat()[:16],timestamp=int(stamp.timestamp()*1000),open=float(f[1]),close=float(f[2]),high=float(f[3]),low=float(f[4]),volume=float(f[5]));validate_prices(row);rows.append(row)
+                row=dict(date=stamp.isoformat()[:16],timestamp=int(stamp.timestamp()*1000),**({k:f[k] for k in ('open','close','high','low','volume')} if not period.isdigit() else dict(open=float(f[1]),close=float(f[2]),high=float(f[3]),low=float(f[4]),volume=float(f[5]))));validate_prices(row);rows.append(row)
             if period in ('day','week','month','year') and actual in ('qfq','none'):
                 q=self.monitor.store.cache(code).get('quote')
                 prior=[b for b in rows if q and b['date'][:10]<q['date']]

@@ -129,26 +129,31 @@ def build_server(port=18765,mcp_port=18766):
         from urllib.parse import urlencode
         return request('/api/chart?'+urlencode(dict(code=code,period=period,adjust=adjust)))
     @app.tool()
-    def get_interval_statistics(code:str,start:str,end:str,adjust:str='qfq')->dict:
+    def get_interval_statistics(code:str,start:str,end:str,adjust:str='qfq',period:str='day')->dict:
         """指定日期区间涨幅/收盘最大回撤/成交量。首根收盘至末根收盘口径；返回实际覆盖范围。"""
         from urllib.parse import urlencode
-        return request('/api/interval?'+urlencode(dict(code=code,start=start,end=end,adjust=adjust)))
+        return request('/api/interval?'+urlencode(dict(code=code,start=start,end=end,adjust=adjust,period=period)))
     @app.tool()
     def get_watchlist()->dict:
         """查询关注ETF、策略订阅、提醒和最近研究。不返回凭据。"""
         s=request('/api/state')
         return {k:s[k] for k in ('watches','subscriptions','research_runs','events','wechat_configured','groups','metadata','brief','briefs','price_alerts')}
     @app.tool()
-    def compare_etf_strategies(code:str,mode:str='pullback',band_atr:float=.5,
-                              confirm_days:int=3,hold_days:int=10,target_atr:float=2.)->dict:
-        """回测接近支撑与企稳确认两方案，保存不可变记录。胜率为历史统计，不是预测概率。"""
-        return compact(request('/api/research/compare',dict(code=code,config=dict(mode=mode,
-            band_atr=band_atr,confirm_days=confirm_days,hold_days=hold_days,target_atr=target_atr))))
+    def get_research_capabilities()->dict:
+        """查询可回测ETF、策略默认参数、数据要求、本机历史数据目录和已保存研究编号；不会取行情或启动回测。新回测需在线，断网可读取旧快照。"""
+        return request('/api/research/capabilities')
     @app.tool()
-    def get_research(run_id:str)->dict:
-        """读取一次已保存研究的参数、数据指纹、交易记录和验证结果。"""
+    def compare_etf_strategies(code:str,mode:str='pullback',band_atr:float=.5,
+                              confirm_days:int=3,hold_days:int=10,target_atr:float=2.,commission:float=.0003,slippage:float=.0002)->dict:
+        """在线日线回测接近支撑与企稳确认两方案，保存不可变记录。标的范围见get_research_capabilities；不支持任意公式。commission/slippage为小数比例（.0003=万3），与网页同口径。胜率为历史统计，不是预测概率。"""
+        return compact(request('/api/research/compare',dict(code=code,config=dict(mode=mode,
+            band_atr=band_atr,confirm_days=confirm_days,hold_days=hold_days,target_atr=target_atr,commission=commission,slippage=slippage))))
+    @app.tool()
+    def get_research(run_id:str,include_data:bool=False)->dict:
+        """读取已保存研究的参数、数据指纹、交易和验证结果，无需在线行情。include_data=True返回完整原始日线/净值/信号，默认精简。"""
         if not run_id.isalnum():raise ValueError('研究编号无效。')
-        return compact(request('/api/research/run?id='+run_id))
+        run=request('/api/research/run?id='+run_id)
+        return run if include_data else compact(run)
     @app.tool()
     def activate_strategy(run_id:str,variant:str)->dict:
         """用户明确选定已回测方案后启用监控；替换该ETF订阅。variant=near或confirmed。不会下单。"""

@@ -3,8 +3,11 @@ $ErrorActionPreference = 'Stop'
 $appRoot = [IO.Path]::GetFullPath($PSScriptRoot)
 $appUrl = 'http://127.0.0.1:18765'
 $openUrl = if ($Research) { "$appUrl/research" } else { $appUrl }
+$versionSource = Get-Content -LiteralPath (Join-Path $appRoot 'etfmonitor\__init__.py') -Raw
+$appVersion = [regex]::Match($versionSource, "__version__\s*=\s*'([^']+)'").Groups[1].Value
+if (-not $appVersion) { throw 'Application version is missing.' }
 function Test-Identity($state) {
-    return ($state.app_id -eq 'local.etf.observer' -and $state.source_root -eq $appRoot -and $state.data_dir -eq (Join-Path $appRoot 'data') -and $state.version -eq '0.8.1')
+    return ($state.app_id -eq 'local.etf.observer' -and $state.source_root -eq $appRoot -and $state.data_dir -eq (Join-Path $appRoot 'data') -and $state.version -eq $appVersion)
 }
 try {
     $existing = $null

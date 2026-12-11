@@ -38,6 +38,40 @@ def get_text(url, encoding='utf-8'):
         raw = response.read(4_000_000)
     return raw.decode(encoding)
 
+def minute_samples(code,fetch=None):
+    """One validated provider contract for main charts and compact charts."""
+    symbol=symbol_for(code)
+    payload=json.loads((fetch or get_text)('https://web.ifzq.gtimg.cn/appstock/app/minute/query?code='+symbol))
+    item=payload.get('data',{}).get(symbol,{}).get('data',{})
+    day=item.get('date','')
+    if re.fullmatch(r'\d{8}',day):day=day[:4]+'-'+day[4:6]+'-'+day[6:]
+    datetime.strptime(day,'%Y-%m-%d');points=[]
+    for raw in item.get('data',[]):
+        f=raw.split();tm=datetime.strptime(f[0],'%H%M').strftime('%H:%M');price=float(f[1]);total=float(f[2])
+        amount=float(f[3]) if len(f)>3 else None
+        if not math.isfinite(price) or price<=0 or not math.isfinite(total) or total<0 or (amount is not None and (not math.isfinite(amount) or amount<0)):raise ValueError('分时价格或成交量异常。')
+        if points and tm<=points[-1]['time']:raise ValueError('分时时间重复或顺序异常。')
+        points.append(dict(time=tm,price=price,total_volume=total,amount=amount))
+    if not points:raise ValueError('暂无分时数据。')
+    return dict(date=day,points=points)
+
+def daily_bars(code,adjust='qfq',count=320,fetch=None):
+    """Shared normalization, adjustment identity and validation; caller owns freshness policy."""
+    symbol=symbol_for(code)
+    if adjust not in ('qfq','hfq','none'):raise ValueError('复权参数无效。')
+    suffix='' if adjust=='none' else adjust
+    payload=json.loads((fetch or get_text)('https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param='+symbol+',day,,,'+str(count)+','+suffix))
+    data=payload.get('data',{}).get(symbol,{})
+    field=suffix+'day' if suffix and data.get(suffix+'day') else 'day'
+    bars=[]
+    for row in data.get(field,[]):
+        bar=dict(date=row[0],open=float(row[1]),close=float(row[2]),high=float(row[3]),low=float(row[4]),volume=float(row[5]),price_basis=field)
+        datetime.strptime(bar['date'],'%Y-%m-%d');validate_prices(bar);bars.append(bar)
+    if not bars:raise ValueError('历史行情不可用，暂不判断形态。')
+    dates=[b['date'] for b in bars]
+    if dates!=sorted(set(dates)):raise ValueError('历史行情日期异常。')
+    return bars
+
 class TencentMarket:
     name = '腾讯公开行情'
 
@@ -62,18 +96,7 @@ class TencentMarket:
         return found
 
     def intraday(self,code):
-        symbol=symbol_for(code)
-        payload=json.loads(get_text('https://web.ifzq.gtimg.cn/appstock/app/minute/query?code='+symbol))
-        item=payload.get('data',{}).get(symbol,{}).get('data',{})
-        date=item.get('date','');points=[]
-        if re.fullmatch(r'\d{8}',date):date=date[:4]+'-'+date[4:6]+'-'+date[6:]
-        datetime.strptime(date,'%Y-%m-%d')
-        for line in item.get('data',[]):
-            values=line.split();price=float(values[1])
-            if not math.isfinite(price) or price<=0:raise ValueError('分时价格异常。')
-            points.append(dict(time=values[0][:2]+':'+values[0][2:],price=price))
-        if not points:raise ValueError('暂无分时数据。')
-        return dict(date=date,points=points,source=self.name)
+        return {**minute_samples(code), 'source':self.name}
 
     def quote(self, code):
         symbol = symbol_for(code)
@@ -110,28 +133,8 @@ class TencentMarket:
         return q
 
     def history(self, code):
-        symbol = symbol_for(code)
-        url = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=' + symbol + ',day,,,320,qfq'
-        payload = json.loads(get_text(url))
-        data = payload.get('data', {}).get(symbol, {})
-        # Tencent can return day for a qfq request (also handled by AKShare's
-        # stock_hist_tx). Preserve that distinction instead of claiming qfqday.
-        field = 'qfqday' if data.get('qfqday') else 'day'
-        rows = data.get(field)
-        if not rows:
-            raise ValueError('前复权历史行情不可用，暂不判断形态。')
-        bars = []
-        for row in rows:
-            bar = dict(date=row[0], open=float(row[1]), close=float(row[2]),
-                       high=float(row[3]), low=float(row[4]), volume=float(row[5]),price_basis=field)
-            if min(bar[k] for k in ('open', 'close', 'high', 'low')) <= 0:
-                raise ValueError('历史数据包含无效价格。')
-            datetime.strptime(bar['date'],'%Y-%m-%d')
-            validate_prices(bar)
-            bars.append(bar)
-        if bars != sorted(bars, key=lambda b: b['date']) or len({b['date'] for b in bars}) != len(bars):
-            raise ValueError('历史行情日期异常。')
-        return bars
+        return daily_bars(code)
+
 
 def session(now):
     if now.weekday() >= 5:

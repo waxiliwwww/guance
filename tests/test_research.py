@@ -66,6 +66,17 @@ class ResearchTests(unittest.TestCase):
             with self.assertRaises(ValueError):specification(values)
         with self.assertRaises(ValueError):checked_bars(self.bars[:60])
         with self.assertRaises(ValueError):checked_bars(self.bars+[self.bars[-1]])
+    def test_capabilities_read_saved_data_offline_without_starting_research(self):
+        self.store.put_cache('159516',dict(bars=self.bars))
+        self.monitor.desk.display.save('chart:159516:day:qfq',dict(bars=self.bars,adjust='qfq'))
+        self.store.save_research(dict(id='saved',code='159516',created='2026-01-01',bars=self.bars))
+        d=self.monitor.research.capabilities()
+        self.assertEqual(len(d['instruments']),4)
+        self.assertEqual(d['new_run_data'],'online_complete_daily_only')
+        self.assertEqual([r['count'] for r in d['local_datasets']],[180,180])
+        self.assertEqual(d['saved_runs'][0]['id'],'saved')
+        self.assertEqual(len(self.store.research_list()),1)
+        self.assertFalse(d['arbitrary_strategy_code'])
     def test_snapshot_immutable_and_activation_flat(self):
         self.store.add('159516','ETF',enabled=True)
         run=dict(id='example',code='159516',created='now',bars=self.bars,
