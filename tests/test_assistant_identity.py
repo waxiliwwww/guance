@@ -8,6 +8,8 @@ class IdentityTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as folder,patch.object(identity,'WORKSPACE',Path(folder)):
    root=Path(folder);(root/'PROFILE.md').write_text('investment priority',encoding='utf8');(root/'ASSISTANT_PROFILE.md').write_text('gentle persona',encoding='utf8')
    first=identity.instructions();self.assertIn('investment priority',first);self.assertIn('gentle persona',first)
+   (root/'DEFAULTS.md').write_text('stable owner-default conversation',encoding='utf8')
+   self.assertIn('stable owner-default conversation',identity.instructions())
    (root/'ASSISTANT_PROFILE.md').write_text('updated persona',encoding='utf8');second=identity.instructions()
    self.assertNotIn('gentle persona',second);self.assertIn('updated persona',second);self.assertIn('investment priority',second)
  def test_skill_config_uses_actual_entry_and_missing_entry_is_visible(self):
