@@ -91,7 +91,7 @@ def make_server(monitor,port=18765):
                    '/daily.js':('daily.js','text/javascript; charset=utf-8'),'/daily.css':('daily.css','text/css; charset=utf-8')}
             files.update({'/context.js':('context.js','text/javascript; charset=utf-8'),'/context.css':('context.css','text/css; charset=utf-8')})
             files.update({'/profile-research.js':('profile-research.js','text/javascript; charset=utf-8'),'/unified.js':('unified.js','text/javascript; charset=utf-8'),'/unified.css':('unified.css','text/css; charset=utf-8')})
-            files.update({'/annotations.js':('annotations.js','text/javascript; charset=utf-8'),'/annotations.css':('annotations.css','text/css; charset=utf-8')})
+            files.update({'/annotations.js':('annotations.js','text/javascript; charset=utf-8'),'/annotations.css':('annotations.css','text/css; charset=utf-8'),'/immediate-alerts.js':('immediate-alerts.js','text/javascript; charset=utf-8')})
             files.update({'/workbench.js':('workbench.js','text/javascript; charset=utf-8'),'/workbench.css':('workbench.css','text/css; charset=utf-8')})
             files.update({'/sparks.js':('sparks.js','text/javascript; charset=utf-8'),'/desk.js':('desk.js','text/javascript; charset=utf-8'),'/desk.css':('desk.css','text/css; charset=utf-8')})
             files.update({'/research':('research.html','text/html; charset=utf-8'),
