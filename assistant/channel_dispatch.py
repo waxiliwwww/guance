@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 DOWNLOADS=ThreadPoolExecutor(max_workers=2,thread_name_prefix="attachments")
 import runtime_client,model_runtime,shared_history
 from paths import DATA
+GENERATION_FAILED='刚才没能回复出来，聊天记录还在。'
 CONTROL={'进度','停止','停一下','暂停当前任务','/status','任务进度','/stop','停止当前任务','/new','新建会话','/sessions','会话列表'}
 def migrate(db):
  columns={r[1] for r in db.execute('PRAGMA table_info(inbox)')}

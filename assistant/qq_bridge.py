@@ -64,7 +64,7 @@ def process(db,row,prepared_reply=None,prepared_error=None):
   elif row['reply']:reply=row['reply']
   elif m.get('_pairing'):reply='已连接你的通用助手。QQ和微信共用会话，观策作为工具使用。'
   else:reply=base.generate(db,{'item_list':[{'type':1,'text_item':{'text':text}}]})
- except Exception as e:err=type(e).__name__;reply='消息已收到，但本机模型暂时未能完成回复。任务记录已保留。'
+ except Exception as e:err=type(e).__name__;reply=channel_dispatch.GENERATION_FAILED
  reply=channel_dispatch.clip(reply,row,1800)
  db.execute("UPDATE inbox SET status='sending',reply=?,error=? WHERE id=?",(reply,err,identity));db.commit()
  if 'ack_status' in row.keys() and row['ack_status']:m['_reply_seq']=2

@@ -81,7 +81,7 @@ def process(db,a,row,prepared_reply=None,prepared_error=None):
  except Exception as e:
   model_error=type(e).__name__
   db.execute('UPDATE inbox SET status=?,error=? WHERE id=?',('model_failed',model_error,identity));db.commit()
-  reply='我收到了这条消息，但本机模型暂时未能完成回复；任务记录已保留。'
+  reply=channel_dispatch.GENERATION_FAILED
  reply=channel_dispatch.clip(reply,row,3500)
  cid=row['client_id'] or 'guance-'+uuid.uuid4().hex
  # Persist the final text/client id before sending. Crash after this point is
