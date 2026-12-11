@@ -1,0 +1,75 @@
+"""Provider registry and bounded asynchronous execution, independent of transports."""
+import threading,time
+from .contracts import RunRequest
+
+class ProviderRegistry:
+    def __init__(self):self.factories={}
+    def register(self,provider,factory):
+        if not isinstance(provider,str) or not provider or not callable(factory):raise ValueError('provider注册无效')
+        if provider in self.factories:raise ValueError('provider已注册')
+        self.factories[provider]=factory
+    def adapter(self,provider):
+        if provider not in self.factories:raise ValueError('未安装provider: '+str(provider))
+        return self.factories[provider]()
+    def capabilities(self):return {name:self.adapter(name).capabilities for name in self.factories}
+
+class RuntimeService:
+    def __init__(self,store,registry,max_workers=2):
+        if type(max_workers) is not int or not 1<=max_workers<=8:raise ValueError('max_workers须为1至8')
+        self.store=store;self.registry=registry;self.max_workers=max_workers
+        self.stop_event=threading.Event();self.wake=threading.Event();self.lock=threading.Lock();self.active={};self.threads=[]
+        self.started_at=None;self.last_error=None
+    def create_session(self,data):
+        self.registry.adapter(data.get('provider','codex'))
+        return self.store.create_session(data.get('key'),data.get('provider','codex'),data.get('model'),data.get('cwd'),data.get('config'))
+    def submit(self,data):
+        value=self.store.submit(data.get('session_id'),data.get('prompt'),data.get('idempotency_key'),data.get('config'),data.get('output_schema'))
+        self.wake.set();return value
+    def cancel(self,identity):
+        value=self.store.cancel(identity)
+        with self.lock:
+            cancel=self.active.get(identity)
+            if cancel:cancel.set()
+        self.wake.set();return value
+    def start(self):
+        if self.threads:raise ValueError('运行服务已启动')
+        self.store.recover_interrupted();self.started_at=time.time()
+        for index in range(self.max_workers):
+            thread=threading.Thread(target=self._worker,name='agent-runtime-'+str(index),daemon=True);thread.start();self.threads.append(thread)
+    def _worker(self):
+        while not self.stop_event.is_set():
+            try:job=self.store.claim()
+            except Exception as exc:
+                self.last_error=dict(at=time.time(),error=type(exc).__name__)
+                self.stop_event.wait(1);continue
+            if job is None:self.wake.wait(.25);self.wake.clear();continue
+            cancel=threading.Event()
+            with self.lock:self.active[job['id']]=cancel
+            try:
+                current=self.store.job(job['id'])
+                if current['cancel_requested'] or self.stop_event.is_set():cancel.set()
+                session=self.store.session(job['session_id']);adapter=self.registry.adapter(session['provider'])
+                request=RunRequest(prompt=job['prompt'],cwd=session['cwd'],model=session['model'],native_session_id=session['native_session_id'],
+                    config={**session['config'],**(job['config'] or {})},output_schema=job['output_schema'])
+                def event(value):
+                    if value.get('provider') not in (None,session['provider']):raise ValueError('运行事件provider与绑定会话不符')
+                    self.store.append_event(job['id'],value)
+                result=adapter.run(request,event,cancel)
+                status=result.status if result.status in ('completed','failed','cancelled','interrupted') else 'failed'
+                if cancel.is_set():status='cancelled'
+                self.store.finish(job['id'],status,result.final_text,result.error,result.usage,result.native_session_id)
+            except Exception as exc:
+                self.store.finish(job['id'],'cancelled' if cancel.is_set() else 'failed',error=type(exc).__name__+': '+str(exc)[:1000])
+            finally:
+                with self.lock:self.active.pop(job['id'],None)
+                self.wake.set()
+    def status(self):
+        with self.lock:active=list(self.active)
+        return dict(running=any(t.is_alive() for t in self.threads) and not self.stop_event.is_set(),started_at=self.started_at,max_workers=self.max_workers,
+            worker_threads_alive=sum(t.is_alive() for t in self.threads),last_error=self.last_error,
+            active_job_ids=active,counts=self.store.counts(),providers=self.registry.capabilities(),automatic_replay=False)
+    def close(self):
+        self.stop_event.set();self.wake.set()
+        with self.lock:
+            for cancel in self.active.values():cancel.set()
+        for thread in self.threads:thread.join(5)
