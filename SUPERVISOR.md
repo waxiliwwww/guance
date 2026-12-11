@@ -16,13 +16,13 @@
 
 ```powershell
 # 启动或接管整套后台；不打开浏览器。
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\start-supervisor.ps1 -NoBrowser
+.\start-supervisor.ps1 -NoBrowser
 
 # 停整套后台：先停监督器与输入/调度，再请求取消任务，停止runtime，关闭观策。
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\stop-supervisor.ps1 -StopServices
+.\stop-supervisor.ps1 -StopServices
 
 # 仅停止异常恢复，保留各服务继续运行。
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\stop-supervisor.ps1
+.\stop-supervisor.ps1
 ```
 
 停止脚本只处理本仓库同源端口进程，身份不符立即报错。任务取消会保留会话、消息和绑定；已完成的外部操作不会自动回滚。runtime取消等待最长30轮，然后停止其本仓库进程。单独从任务管理器终止子服务会被视为异常退出并拉起；需要主动停机时使用上述完整停止入口。
@@ -31,18 +31,18 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\stop-supervisor.
 
 ```powershell
 # 先预览，不改变登录设置。
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install-login-startup.ps1 -Preview
+.\install-login-startup.ps1 -Preview
 
 # 安装当前用户Startup快捷方式，不要求管理员、不创建桌面Codex automation。
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install-login-startup.ps1
+.\install-login-startup.ps1
 
 # 取消登录启动；已运行的后台不受影响。
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install-login-startup.ps1 -Remove
+.\install-login-startup.ps1 -Remove
 ```
 
-快捷方式仅指向本仓库启动脚本，程序和日志不复制到Startup。它在登录后生效，不代表关机后仍运行；电脑须联网且不休眠。安装验证过的只是当前用户快捷方式的创建、读取与删除，实际注销/重新登录仍需现场核验。
+快捷方式直接指向仓库`.venv/Scripts/pythonw.exe`及`assistant/supervisor.py`，无需PowerShell启动，也不改变执行策略。程序和日志不复制到Startup。登录启动尊重持久paused意图，不会把手动停机当成异常；显式运行start-supervisor.ps1才恢复。它在登录后生效，不代表关机后仍运行；电脑须联网且不休眠。安装验证过的只是当前用户快捷方式的创建、读取与删除，实际注销/重新登录仍需现场核验。
 
-本机Windows PowerShell默认限制运行脚本，因此快捷方式仅对该次PowerShell使用RemoteSigned；没有修改系统/用户永久执行策略。若组织策略强制禁用脚本，脚本会报错，不会自动修改组织设置。安装时保存可用codex/node可执行文件位置到tools.json，供登录环境补充PATH，不复制账号令牌或桌面管道。软件升级导致旧程序路径失效时需重新运行启动/安装脚本更新路径。
+安装/停止脚本在已有权限的PowerShell会话运行；如果该宿主策略禁用脚本，明确报错，不自动降低策略。安装时保存可用codex/node可执行文件位置到tools.json，供登录环境补充PATH，不复制账号令牌或桌面管道。软件升级导致旧程序路径失效时需重新运行启动/安装脚本更新路径。pythonw启动失败写入data/assistant/supervisor/startup-error.log。
 
 ## 验证边界
 

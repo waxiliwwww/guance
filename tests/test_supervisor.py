@@ -1,5 +1,5 @@
 """Controlled real-process recovery; never starts production services or models."""
-import json,os,socket,sqlite3,subprocess,sys,tempfile,time,unittest
+import json,os,shutil,socket,sqlite3,subprocess,sys,tempfile,time,unittest
 from contextlib import closing
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
@@ -77,16 +77,17 @@ class SupervisorTests(unittest.TestCase):
         self.assertFalse(s.children);self.assertTrue(json.loads((self.root/'supervisor/status.json').read_text())['paused'])
     @unittest.skipUnless(os.name=='nt','Windows current-user shortcut integration in isolated directory')
     def test_login_install_and_remove_in_isolated_startup_directory(self):
-        startup=self.root/'isolated-startup';shell=Path(os.environ['WINDIR'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
+        startup=self.root/'isolated-startup';shell=shutil.which('pwsh')
+        if not shell:self.skipTest('Existing authorized pwsh host unavailable; no policy override attempted')
         script=REPO/'install-login-startup.ps1'
-        def call(*args):return subprocess.run([str(shell),'-NoProfile','-NonInteractive','-ExecutionPolicy','RemoteSigned','-File',str(script),'-StartupDirectory',str(startup),'-Python',sys.executable,*args],capture_output=True,text=True,timeout=20)
+        def call(*args):return subprocess.run([str(shell),'-NoProfile','-NonInteractive','-File',str(script),'-StartupDirectory',str(startup),'-Python',sys.executable,*args],capture_output=True,text=True,timeout=20)
         result=call();self.assertEqual(result.returncode,0,result.stderr)
         link=startup/'Guance Assistant.lnk';self.assertTrue(link.is_file())
         quoted="'"+str(link).replace("'","''")+"'"
         command='$s=(New-Object -ComObject WScript.Shell).CreateShortcut('+quoted+');@{target=$s.TargetPath;arguments=$s.Arguments;cwd=$s.WorkingDirectory}|ConvertTo-Json -Compress'
         inspect=subprocess.run([str(shell),'-NoProfile','-NonInteractive','-Command',command],capture_output=True,text=True,timeout=10)
         self.assertEqual(inspect.returncode,0,inspect.stderr);value=json.loads(inspect.stdout)
-        self.assertIn(str(REPO/'start-supervisor.ps1'),value['arguments']);self.assertIn('-NoBrowser',value['arguments']);self.assertEqual(Path(value['cwd']),REPO)
+        self.assertIn(str(REPO/'assistant/supervisor.py'),value['arguments']);self.assertNotIn('ExecutionPolicy',value['arguments']);self.assertEqual(Path(value['target']).name,'pythonw.exe');self.assertEqual(Path(value['cwd']),REPO)
         result=call('-Remove');self.assertEqual(result.returncode,0,result.stderr);self.assertFalse(link.exists())
         result=call('-Preview');self.assertEqual(result.returncode,0,result.stderr);self.assertFalse(link.exists())
 

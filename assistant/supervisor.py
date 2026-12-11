@@ -201,4 +201,11 @@ def main():
     except KeyboardInterrupt:pass
     finally:supervisor.close();instance.close()
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    try:main()
+    except Exception:
+        # pythonw at login has no terminal; preserve its startup failure locally.
+        import traceback
+        path=DATA/'supervisor/startup-error.log';path.parent.mkdir(parents=True,exist_ok=True)
+        with path.open('a',encoding='utf8') as log:log.write(time.strftime('%Y-%m-%d %H:%M:%S')+'\n'+traceback.format_exc()+'\n')
+        raise SystemExit(1)
