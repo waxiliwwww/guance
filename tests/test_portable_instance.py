@@ -3,7 +3,7 @@ import sys,json,tempfile,threading,time,os,subprocess,unittest
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
-from instance import discover,context
+from instance import discover,context,read_property
 from install_instance import install
 from agent_runtime.store import RuntimeStore
 from agent_runtime.service import RuntimeService,ProviderRegistry
@@ -20,13 +20,30 @@ class PortableTests(unittest.TestCase):
     core=r/'different-host';core.mkdir();shutil.copy2(Path(__file__).resolve().parents[1]/'assistant/instance.py',core/'instance.py')
     for name in ['repo-a','repo-b']:
      cwd=r/name;cwd.mkdir()
-     code="import sys;sys.path.insert(0,"+repr(str(core))+");from instance import discover,context;i=discover(True);print(i['data_root']);print(context(i['data_root']))"
+     code="import sys;sys.path.insert(0,"+repr(str(core))+");from instance import discover,context,read_property;i=discover(True);print(i['data_root']);print(context(i['data_root']))"
      p=subprocess.run([sys.executable,'-X','utf8','-c',code],cwd=cwd,capture_output=True,text=True,encoding='utf8',check=True)
      self.assertIn(str(data.resolve()),p.stdout);self.assertIn('PROFILE.md UNIQUE',p.stdout)
     with self.assertRaises(ValueError):
      other=r/'other';(other/'workspace').mkdir(parents=True)
      for n in ['DEFAULTS.md','PROFILE.md','ASSISTANT_PROFILE.md']:(other/'workspace'/n).write_text('other')
      install(other,r)
+ def test_indexed_profile_keeps_direction_and_exact_live_property_available(self):
+  import dialogue
+  with tempfile.TemporaryDirectory() as t:
+   r=Path(t);(r/'workspace').mkdir();(r/'agent-runtime').mkdir()
+   for n in ['DEFAULTS.md','ASSISTANT_PROFILE.md']:(r/'workspace'/n).write_text('stable '+n,encoding='utf8')
+   p=r/'workspace/PROFILE.md';p.write_text('# User\nVersion dated 2026-12-12\n\n## 助手的主要协作方向\nPrimary interest and plain speaking.\n\n## 已确认持仓\nHoldings 123456 units.\n',encoding='utf8')
+   (r/'agent-runtime/dialogue.json').write_text(json.dumps({'version':1,'enabled':True,'profile_delivery':'indexed'}))
+   brief=dialogue.context_for_session(r,{'key':'owner-default'})
+   self.assertIn('Primary interest',brief);self.assertIn('已确认持仓',brief);self.assertNotIn('123456 units',brief)
+   exact=read_property(r,'profile','已确认持仓');self.assertIn('123456 units',exact['text']);self.assertNotIn('Primary interest',exact['text'])
+   self.assertIn('123456 units',dialogue.context_for_session(r,{'key':'guance-monitor'}))
+   p.write_text(p.read_text(encoding='utf8').replace('123456','654321'),encoding='utf8')
+   updated=read_property(r,'profile','已确认持仓');self.assertIn('654321 units',updated['text']);self.assertNotEqual(exact['sha256'],updated['sha256'])
+   self.assertIn(updated['sha256'],dialogue.context_for_session(r,{'key':'owner-default'}))
+   with self.assertRaises(ValueError):read_property(r,'../credentials')
+   with self.assertRaises(ValueError):read_property(r,'profile','missing')
+
  def test_harness_switch_preserves_logical_id_history_and_each_native_mapping(self):
   with tempfile.TemporaryDirectory() as t:
    r=Path(t);a=r/'a';b=r/'b';a.mkdir();b.mkdir();store=RuntimeStore(r/'state');seen=[]

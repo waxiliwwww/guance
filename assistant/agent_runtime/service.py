@@ -15,7 +15,7 @@ class ProviderRegistry:
     def capabilities(self):return {name:self.adapter(name).capabilities for name in self.factories}
 
 class RuntimeService:
-    def __init__(self,store,registry,max_workers=2,context_loader=None,skills_loader=None,config_transform=None):
+    def __init__(self,store,registry,max_workers=2,context_loader=None,skills_loader=None,config_transform=None,session_context_loader=None):
         if type(max_workers) is not int or not 1<=max_workers<=8:raise ValueError('max_workers须为1至8')
         self.store=store;self.registry=registry;self.max_workers=max_workers
         self.stop_event=threading.Event();self.wake=threading.Event();self.lock=threading.Lock();self.active={};self.adapters={};self.threads=[]
@@ -23,6 +23,7 @@ class RuntimeService:
         self.context_loader=context_loader
         self.skills_loader=skills_loader
         self.config_transform=config_transform
+        self.session_context_loader=session_context_loader
         self.draining=False
     def drain(self,enabled=True):
         with self.lock:self.draining=enabled
@@ -91,9 +92,10 @@ class RuntimeService:
                 session=self.store.session(job['session_id']);adapter=self.registry.adapter(session['provider'])
                 with self.lock:self.adapters[job['id']]=adapter
                 config={**session['config'],**(job['config'] or {})}
-                if self.context_loader:
+                if self.context_loader or self.session_context_loader:
                     # Trusted instance properties win over stale client snapshots.
-                    config['instructions']=self.context_loader()+self.store.handover(session['id'],session['provider'],job['id'])
+                    properties=self.session_context_loader(session) if self.session_context_loader else self.context_loader()
+                    config['instructions']=properties+self.store.handover(session['id'],session['provider'],job['id'])
                 if self.skills_loader and 'skills' not in config:config['skills']=self.skills_loader()
                 if self.config_transform:config=self.config_transform(session,config)
                 request=RunRequest(prompt=job['prompt'],cwd=session['cwd'],model=session['model'],native_session_id=session['native_session_id'],

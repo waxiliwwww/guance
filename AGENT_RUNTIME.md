@@ -1,6 +1,6 @@
 # 通用助手运行时
 
-版本 2.1 · 2026-12-11
+版本 2.2 · 2026-12-11
 
 微信、QQ是消息入口，观策是可调用的业务能力。助手的会话和任务由独立运行服务保存，原生Codex负责模型、工具和子智能体执行。渠道不直接拼接每次临时提示词来代替长期会话；每轮加载独立的用户profile与助手人设，以投资为主要协作方向，通用任务也正常处理。
 
@@ -194,3 +194,11 @@ GET /context返回同一变换后的instructions、skills和base_instructions正
 
 ## 不打断任务的维护更新
 更新使用restart-assistant.ps1：先让运行服务进入drain，阻止新任务开始、继续持久化新消息队列；等在途任务完成后才停止并替换服务，新服务继续处理队列。超时恢复调度并退出，不取消工作。stop-supervisor.ps1 -StopServices -Drain为同一机制；显式普通停止仍可取消任务，不用于日常部署更新。tests/test_agent_runtime_service.py验证在途不取消、新输入保留queued、恢复后只执行一次。
+
+## 按需个人资料（0.10.2）
+
+dialogue.json可设置profile_delivery=indexed。个人会话常驻人设、默认约定、用户profile的来源/版本、协作方向与章节索引；资金、风险数值和持仓原文不逐轮重复注入。资料并未删减，仍保存在唯一PROFILE.md；没有可识别章节的旧格式沿用全文，防止误丢用户资料。监控会话继续使用完整profile。
+
+需要数据时调用个人MCP get_personal_context(document="profile",section="章节原名")，或认证HTTP GET /properties?document=profile&section=...。profile/persona/defaults是固定属性名，不接受文件路径；返回原文、文件位置、整个文件SHA256和选定章节。每次读取当前文件，更新不用重启。其他宿主从/context获取相同常驻内容，从/properties读取同一原文。
+
+session_context_loader在运行服务中按会话选择资料范围，优先于客户端携带的旧提示快照，之后仍合并有来源的跨harness历史。工具配置、会话身份和完整历史不受范围选择影响。此机制不承诺模型绝不复述历史中的旧资料，原始长历史仍保留；自然度要看真实对话，不以context体积下降代替验收。

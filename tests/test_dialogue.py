@@ -32,6 +32,27 @@ class DialogueTests(unittest.TestCase):
     self.assertEqual(export['base_instructions'],'scoped conversation base');self.assertIn('user facts',export['instructions']);self.assertIn('actual voice examples',export['instructions'])
    finally:server.shutdown();server.server_close();thread.join()
 
+ def test_properties_api_is_authenticated_and_does_not_allow_arbitrary_paths(self):
+  from agent_runtime.store import RuntimeStore
+  from agent_runtime.service import RuntimeService,ProviderRegistry
+  from agent_runtime.server import make_server
+  from urllib.request import Request,urlopen
+  from urllib.error import HTTPError
+  import threading
+  with tempfile.TemporaryDirectory() as t:
+   r=Path(t);(r/'workspace').mkdir();(r/'workspace/PROFILE.md').write_text('# User\n## Snapshot\nExactly 765432 dated 2026-12-12',encoding='utf8')
+   service=RuntimeService(RuntimeStore(r/'agent-runtime'),ProviderRegistry())
+   server=make_server(service,'private-test-token',0);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+   try:
+    url='http://127.0.0.1:'+str(server.server_port)+'/properties?document=profile&section=Snapshot'
+    with self.assertRaises(HTTPError) as denied:urlopen(url)
+    self.assertEqual(denied.exception.code,403)
+    with urlopen(Request(url,headers={'Authorization':'Bearer private-test-token'})) as response:value=json.load(response)
+    self.assertIn('Exactly 765432',value['text']);self.assertEqual(value['section'],'Snapshot');self.assertEqual(len(value['sha256']),64)
+    with self.assertRaises(HTTPError) as invalid:urlopen(Request(url.replace('document=profile','document=credentials'),headers={'Authorization':'Bearer private-test-token'}))
+    self.assertEqual(invalid.exception.code,400)
+   finally:server.shutdown();server.server_close();thread.join()
+
  def test_missing_or_external_file_is_visible_not_silently_ignored(self):
   with tempfile.TemporaryDirectory() as t:
    r=Path(t);(r/'agent-runtime').mkdir();p=r/'agent-runtime/dialogue.json'

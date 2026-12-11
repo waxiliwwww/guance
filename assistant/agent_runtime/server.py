@@ -42,10 +42,15 @@ def make_server(service,token,port=18882):
                             if selected:key=selected[0]
                     return self.reply({'key':key})
                 if path=='/context':
-                    config={'instructions':service.context_loader() if service.context_loader else '', 'skills':service.skills_loader() if service.skills_loader else []}
+                    session={'key':q.get('key',['owner-default'])[0]}
+                    properties=service.session_context_loader(session) if service.session_context_loader else service.context_loader() if service.context_loader else ''
+                    config={'instructions':properties, 'skills':service.skills_loader() if service.skills_loader else []}
                     if service.config_transform:config=service.config_transform({'key':q.get('key',['owner-default'])[0]},config)
                     base=config.get('provider_options',{}).get('model_instructions_file')
                     return self.reply({**config,'base_instructions':Path(base).read_text(encoding='utf-8-sig') if base else None})
+                if path=='/properties':
+                    from instance import read_property
+                    return self.reply(read_property(service.store.directory.parent,q.get('document',['profile'])[0],q.get('section',[''])[0]))
                 if path=='/history':
                     rows=service.store.history(q['session_id'][0],q.get('after',['0'])[0])
                     return self.reply({'turns':rows,'cursor':rows[-1]['cursor'] if rows else int(q.get('after',['0'])[0])})
@@ -106,7 +111,7 @@ def main():
         for provider,spec in json.loads(plugins.read_text(encoding='utf8')).items():
             module,name=spec['factory'].rsplit(':',1)
             registry.register(provider,getattr(importlib.import_module(module),name))
-    service=RuntimeService(store,registry,args.workers,context_loader=lambda:context(args.data_dir.parent),skills_loader=identity.skills,config_transform=lambda session,config:dialogue.configure(args.data_dir.parent,session,config));server=make_server(service,load_token(args.data_dir),args.port)
+    service=RuntimeService(store,registry,args.workers,context_loader=lambda:context(args.data_dir.parent),skills_loader=identity.skills,config_transform=lambda session,config:dialogue.configure(args.data_dir.parent,session,config),session_context_loader=lambda session:dialogue.context_for_session(args.data_dir.parent,session));server=make_server(service,load_token(args.data_dir),args.port)
     # Bind succeeds before recovery: a second server cannot interrupt active jobs.
     service.start()
     try:server.serve_forever(poll_interval=.25)

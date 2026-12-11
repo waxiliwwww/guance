@@ -43,6 +43,16 @@ class RuntimeTests(unittest.TestCase):
             if job['status'] in ('failed','cancelled','interrupted') and job['status']!=status:self.fail(str(job))
             time.sleep(.01)
         self.fail('任务未达到'+status+': '+str(self.store.job(identity)))
+    def test_session_context_replaces_stale_client_properties_without_resetting_tools(self):
+        self.service.session_context_loader=lambda session:'current '+session['key']+' property index'
+        session=self.session();self.service.start()
+        job=self.service.submit(dict(session_id=session['id'],prompt='hello',config={'instructions':'stale private snapshot','tool_servers':{'tool':{'command':'existing'}}}))
+        self.wait(job['id'])
+        received=self.seen[0].config
+        self.assertIn('current default property index',received['instructions'])
+        self.assertNotIn('stale private snapshot',received['instructions'])
+        self.assertEqual(received['tool_servers'],{'tool':{'command':'existing'}})
+
     def test_registry_replace_resume_and_idempotent_submit(self):
         session=self.session();self.service.start()
         one=self.service.submit(dict(session_id=session['id'],prompt='first',idempotency_key='wx:1'))

@@ -112,3 +112,5 @@
 | 对话基础提示仅作用于个人会话且可关闭；按需技能不丢失入口；任务中的事实、工具与监控隔离保持 | tests/test_dialogue.py + 原生base刷新测试 + 混合聊天/工具真实验收，不能仅用禁词和字数判自然度 |
 
 | 部署更新必须等待在途任务，不用普通停止脚本取消用户工作 | restart-assistant.ps1及service drain测试（在途完成、新消息queued、恢复后继续） |
+
+| 常驻profile索引不丢原文，具体数据可经认证接口或真实MCP按章节读最新版本；监控保留全文，旧客户端提示不得覆盖当前范围 | test_portable_instance的索引/原文热更新、test_dialogue认证properties、test_personal_property_mcp真实stdio、runtime陈旧上下文回归 |

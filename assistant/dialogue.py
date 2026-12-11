@@ -15,6 +15,8 @@ def load(root):
   if not file.is_relative_to(root) or not file.is_file():raise ValueError('Dialogue file missing or outside private instance: '+key)
   result[key]=file
  result['eager_skills']=settings.get('eager_skills',True)
+ result['profile_delivery']=settings.get('profile_delivery','full')
+ if result['profile_delivery'] not in ('full','indexed'):raise ValueError('Invalid profile delivery mode')
  return result
 
 def configure(root,session,config):
@@ -31,3 +33,9 @@ def configure(root,session,config):
    result['instructions']=result.get('instructions','')+'\n\n可按需使用的技能入口（任务需要时读取真实SKILL.md；普通闲聊不用先读）：\n'+'\n'.join(x['name']+': '+x['path'] for x in selected)
   result['skills']=[]
  return result
+
+def context_for_session(root,session):
+ from instance import context
+ settings=load(root)
+ mode='full' if session['key'].startswith('guance-monitor') else settings.get('profile_delivery','full')
+ return context(root,profile_mode=mode)
