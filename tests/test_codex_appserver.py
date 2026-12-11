@@ -151,13 +151,16 @@ class AppServerTests(unittest.TestCase):
 
  def test_scoped_base_refreshes_existing_native_session_without_private_argv(self):
   base=self.root/'base.md';base.write_text('PRIVATE_BASE_SENTINEL',encoding='utf8')
-  request=RunRequest('hello',self.root,'test',NATIVE,{'provider_options':{'model_instructions_file':str(base)}})
+  request=RunRequest('hello',self.root,'test',NATIVE,{'provider_options':{'model_instructions_file':str(base)},'instructions':'CURRENT_PRIVATE_PROPERTY_SENTINEL'})
   adapter=CodexAppServerAdapter('fixture');self.assertNotIn('PRIVATE_BASE_SENTINEL',' '.join(adapter.command(request)))
   with patch.object(adapter,'command',return_value=[sys.executable,str(self.fixture),'complete']):
    result=adapter.run(request,self.events.append,threading.Event())
   self.assertEqual(result.status,'completed');self.assertEqual(result.native_session_id,NATIVE)
   start=next(e['data']['params'] for e in self.events if e.get('native_type')=='fixture/request')
-  self.assertEqual(start['baseInstructions'],'PRIVATE_BASE_SENTINEL')
+  self.assertIn('PRIVATE_BASE_SENTINEL',start['baseInstructions']);self.assertIn('CURRENT_PRIVATE_PROPERTY_SENTINEL',start['baseInstructions'])
+  self.assertNotIn('developerInstructions',start)
+  inputs=next(e['data']['input'] for e in self.events if e.get('native_type')=='fixture/active')
+  self.assertEqual(inputs,[{'type':'text','text':'hello'}])
 
  def test_existing_cli_session_resumes_and_active_turn_steers_without_restart(self):
   adapter,cancel,result,thread=self.start();image=self.root/'image.png';image.write_bytes(b'fixture-path-only')

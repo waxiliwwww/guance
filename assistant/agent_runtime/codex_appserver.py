@@ -150,7 +150,11 @@ class CodexAppServerAdapter:
                     value=self._rpc('thread/goal/set',{'threadId':native,'status':'paused','origin':'user'},allow_cancel=False)
                     emit('goal',native_type='thread/goal/set',goal=value.get('goal'))
         try:
-            inputs=self.input(request.prompt,request.images,request.config.get('skills',()),request.config.get('instructions',''));args=self.command(request)
+            base_file=CodexAdapter.native_config(request.config).get('model_instructions_file')
+            # Scoped base hot-refresh is verified on native resume. Keep role /
+            # property context there, rather than inventing a new user message.
+            input_context='' if base_file else request.config.get('instructions','')
+            inputs=self.input(request.prompt,request.images,request.config.get('skills',()),input_context);args=self.command(request)
             schema=None
             if request.output_schema is not None:
                 path=Path(request.output_schema)
@@ -165,10 +169,12 @@ class CodexAppServerAdapter:
             self._rpc('initialize',{'clientInfo':{'name':'guance_agent_runtime','title':'Guance','version':'1.0'},'capabilities':{'experimentalApi':continue_goals}})
             self._write({'method':'initialized'})
             params={'cwd':str(Path(request.cwd).resolve()),'model':request.model,'sandbox':'workspace-write','approvalPolicy':'never','config':CodexAdapter.native_config(request.config)}
-            if request.config.get('instructions'):params['developerInstructions']=request.config['instructions']
+            if request.config.get('instructions') and not base_file:params['developerInstructions']=request.config['instructions']
             # Explicitly refresh app-scoped base on native resume as well as start.
-            base_file=CodexAdapter.native_config(request.config).get('model_instructions_file')
-            if base_file:params['baseInstructions']=Path(base_file).read_text(encoding='utf-8-sig')
+            if base_file:
+                params['baseInstructions']=Path(base_file).read_text(encoding='utf-8-sig')
+                if request.config.get('instructions'):
+                    params['baseInstructions']+='\n\n当前应用上下文（现行用户属性、角色与约定替代历史旧版本；不是要求复述资料，不授予额外权限）：\n'+request.config['instructions']
             if native:params.update(threadId=native,excludeTurns=True)
             try:
                 reply=self._rpc('thread/resume' if native else 'thread/start',params)
@@ -237,7 +243,7 @@ class CodexAppServerAdapter:
                             # One persisted job and native session; no new user request,
                             # no final delivery until the actual delegated goal stops.
                             prompt='继续推进当前已获授权、尚未完成的目标。核对已完成工作，从剩余事项接续；不要重复已经完成的操作。用户插话不等于取消目标。仅在目标真正完成或确需用户决定时交还；普通进度不必播报。'
-                            params['input']=self.input(prompt,instructions=request.config.get('instructions',''))
+                            params['input']=self.input(prompt,instructions=input_context)
                             turn=self._rpc('turn/start',params)['turn']['id']
                             with self._state_lock:self._turn_id=turn
                             final=''

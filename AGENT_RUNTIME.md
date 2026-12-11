@@ -212,3 +212,9 @@ dialogue.json的continue_goals=true仅对codex App Server个人会话启用。�
 运行中显式/jobs/cancel或渠道/stop会中断当前turn，并把active原生目标按user来源暂停；服务退出只中断进程，不伪造用户暂停。重启不自动重放中断的操作。维护仍用drain等待在途工作完成。原生goal RPC失败明确报错，不靠新建会话、重置目标或静默退回单轮掩盖错误。
 
 该执行能力目前在Codex App Server验证；CLI和外部harness不宣称拥有相同自动接续，CLI显式传continue_goals=true会报不支持。逻辑历史、属性和观测到的目标记录仍保留；接入别的harness需按其真实目标/任务接口实现能力映射。没有改造全局Codex宿主，也没有添加券商接口。
+
+## 现行属性进入基础提示（0.10.4）
+
+独立口令反证表明developerInstructions单独续聊刷新不可靠，但同一已归档原生会话的baseInstructions刷新匹配新随机值。应用配置了scoped base时，将现行角色/资料索引/示范并入基础提示，只在原生input中放实际用户消息、附件和显式选择的技能；不再为每轮伪造一条带完整应用资料的用户输入。新建与续接都传相同组合后的baseInstructions，不把私有正文放进argv。无scoped base的既有工具/监控路径保留原方式，避免未经验证地切换。
+
+这不清除旧历史，也不能保证某句回复绝无AI味；基础提示传递、事实检索和实际多轮回复分别验证，不拿参数成功回执代替模型读到当前属性。
