@@ -139,6 +139,41 @@ def build_server(port=18765,mcp_port=18766):
         s=request('/api/state')
         return {k:s[k] for k in ('watches','subscriptions','research_runs','events','wechat_configured','groups','metadata','brief','briefs','price_alerts')}
     @app.tool()
+    def refresh_research_data()->dict:
+        """用户触发整池已收盘原始数据更新，不运行策略或修改样本暴露。异步返回refresh_id；只有updated切换独立新快照。公司行动待核、断源、历史改写、无新完整日线均保留旧版，不假装成功；不接受任意代码/路径。"""
+        return request('/api/research/jobs/refresh',{})
+    @app.tool()
+    def get_research_data_refresh(refresh_id:str)->dict:
+        """读取整池更新真实状态和issues。needs_action_review/source_unavailable/history_revision/no_completed_bars等不表示更新成功，active_snapshot_changed标明是否切换。"""
+        import re
+        if not re.fullmatch('[0-9a-f]{32}',refresh_id):raise ValueError('数据更新编号无效')
+        return request('/api/research/jobs/refresh?id='+refresh_id)
+    @app.tool()
+    def get_research_job_capabilities()->dict:
+        """查询固定ETF研究任务的29策略/4对照、样本池、截止日、模式及数据包状态。只读，不开始回测或消费新样本。"""
+        return request('/api/research/jobs/capabilities')
+    @app.tool()
+    def plan_research_job(request_config:dict)->dict:
+        """数据质量及任务量检查，无收益计算。配置mode=research/applicability/reproduction/confirmation，profile见capabilities，start/end为日期，capital_per_pair每组预算；非confirmation的strategies='all'或固定ID列表。confirmation只传程序selection_id，不传strategies，且须新时间段。"""
+        return request('/api/research/jobs/plan',dict(request=request_config))
+    @app.tool()
+    def submit_research_job(request_config:dict,workers:int=4)->dict:
+        """同源后台提交固定研究任务，返回job_id和真实状态。沿用plan_research_job配置；同一冻结任务重复提交不重算。不会启用订阅、发送通知或下单。workers=1..4；get_research_jobs读取进度与摘要。"""
+        return request('/api/research/jobs/submit',dict(request=request_config,workers=workers))
+    @app.tool()
+    def get_research_jobs(job_id:str='')->dict:
+        """空编号列任务；传job_id读取冻结请求、进度、真实错误、摘要与选择封存。历史门槛通过不等于已做新时间确认或未来收益。"""
+        if job_id:
+            from .strategy_pool import sha
+            sha(job_id,'研究任务编号')
+        return request('/api/research/jobs/job?id='+job_id if job_id else '/api/research/jobs')
+    @app.tool()
+    def export_research_job(job_id:str)->dict:
+        """导出冻结计划、质量检查、状态、摘要、结果和程序选择封存JSON，不启用策略。"""
+        from .strategy_pool import sha
+        sha(job_id,'研究任务编号')
+        return request('/api/research/jobs/export?id='+job_id)
+    @app.tool()
     def get_strategy_pool(record_id:str='')->dict:
         """读取只读机器验证记录与固定六门槛。空编号返回列表及导入schema/policy；指定编号返回完整指标、A/B区间、逐项证据与blocked_reason。来源未独立复算，signals=null不表示无信号；不改变旧研究订阅。"""
         if record_id:

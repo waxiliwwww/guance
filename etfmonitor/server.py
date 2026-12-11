@@ -40,6 +40,16 @@ def make_server(monitor,port=18765):
                 from .market import BENCHMARKS
                 return self.reply([dict(code=c,name=n,kind='index') for c,n in BENCHMARKS.items()])
             if path=='/api/research/capabilities':return self.reply(monitor.research.capabilities())
+            if path=='/api/research/jobs/capabilities':return self.reply(monitor.research.jobs.capabilities())
+            if path=='/api/research/jobs/refresh':
+                try:return self.reply(monitor.research.jobs.get_refresh(parse_qs(urlparse(self.path).query).get('id',[''])[0]))
+                except (ValueError,OSError,KeyError) as exc:return self.reply({'error':str(exc)},400)
+            if path in ('/api/research/jobs','/api/research/jobs/job','/api/research/jobs/export'):
+                try:
+                    job_id=parse_qs(urlparse(self.path).query).get('id',[''])[0]
+                    if path=='/api/research/jobs':return self.reply(monitor.research.jobs.list())
+                    return self.reply(monitor.research.jobs.export(job_id) if path.endswith('/export') else monitor.research.jobs.get(job_id))
+                except (ValueError,OSError,KeyError) as exc:return self.reply({'error':str(exc)},400)
             if path=='/api/research/pool':
                 query=parse_qs(urlparse(self.path).query)
                 try:return self.reply(monitor.research.pool.get(query['id'][0]) if 'id' in query else monitor.research.pool.list())
@@ -83,6 +93,7 @@ def make_server(monitor,port=18765):
             files.update({'/research':('research.html','text/html; charset=utf-8'),
                 '/research.js':('research.js','text/javascript; charset=utf-8'),
                 '/pool.js':('pool.js','text/javascript; charset=utf-8'),
+                '/jobs.js':('jobs.js','text/javascript; charset=utf-8'),
                 '/research.css':('research.css','text/css; charset=utf-8'),
                 '/vendor/klinecharts.js':('vendor/klinecharts.js','text/javascript; charset=utf-8')})
             if path in files:
@@ -117,6 +128,15 @@ def make_server(monitor,port=18765):
                 elif path=='/api/price-alert':
                     with monitor.lock:result=monitor.desk.set_alert(data)
                 elif path=='/api/research/compare':result=monitor.research.compare(str(data.get('code','')),data.get('config'),data.get('data_mode','auto'))
+                elif path=='/api/research/jobs/plan':
+                    if set(data)-{'request'}:raise ValueError('研究预检只接受request，不接受数据路径或账本覆盖')
+                    result=monitor.research.jobs.plan(data.get('request'))
+                elif path=='/api/research/jobs/refresh':
+                    if data:raise ValueError('整池更新不接受代码、路径、来源或账本覆盖参数')
+                    result=monitor.research.jobs.refresh_data()
+                elif path=='/api/research/jobs/submit':
+                    if set(data)-{'request','workers'}:raise ValueError('研究提交只接受request/workers，不接受数据路径或账本覆盖')
+                    result=monitor.research.jobs.submit(data.get('request'),data.get('workers',4))
                 elif path=='/api/research/pool/import':result=monitor.research.pool.import_record(data.get('record'))
                 elif path=='/api/research/pool/activate':result=monitor.research.pool.activate(data.get('record_id',''))
                 elif path=='/api/research/activate':result=monitor.research.activate(str(data.get('run_id','')),str(data.get('variant','')))

@@ -8,6 +8,7 @@ from .strategy import specification, replay, advance
 from .rules import analyze
 from .datasets import DailyDatasets
 from .strategy_pool import StrategyPool
+from .research_jobs import ResearchJobs
 
 INSTRUMENTS={'159516':dict(name='半导体设备ETF国泰',t_plus_one=True),'518880':dict(name='黄金ETF华安',t_plus_one=False),'518850':dict(name='黄金ETF华夏',t_plus_one=False),'513120':dict(name='港股创新药ETF广发',t_plus_one=False)}
 PROFILES={code:v['t_plus_one'] for code,v in INSTRUMENTS.items()}
@@ -71,6 +72,7 @@ class Research:
     def __init__(self,monitor,dataset_dir=None):
         self.monitor=monitor;self.lock=threading.Lock();self.datasets=DailyDatasets(dataset_dir or monitor.store.directory/'datasets')
         self.pool=StrategyPool(monitor.store)
+        self.jobs=ResearchJobs(monitor.store.directory/'research_jobs')
     def capabilities(self):
         datasets=[]
         with self.monitor.store.connect() as db:

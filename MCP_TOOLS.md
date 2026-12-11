@@ -1,6 +1,6 @@
 # MCP工具清单
 
-0.9.1。共32个工具（原29个加策略池3个）。参数以连接时返回的JSON Schema为准。
+0.9.2。共39个工具（原29个、策略池3个、研究任务及数据更新7个）。参数以连接时返回的JSON Schema为准。
 
 流程见[智能体工作台](WORKBENCH.md)，数据见[离线日线数据](datasets/README.md)。
 
@@ -31,6 +31,13 @@
 | `get_interval_statistics` | 指定日期区间涨幅/收盘最大回撤/成交量 |
 | `get_watchlist` | 查询关注ETF、策略订阅、提醒和最近研究 |
 | `get_research_capabilities` | 查询可回测ETF、默认参数、本机缓存、仓库离线数据集及已保存研究；不会取行情或启动回测 |
+| `get_research_job_capabilities` | 查询29套固定策略/4个对照、实际样本池、截止日、阶段和数据包状态 |
+| `refresh_research_data` | 用户单次触发全池已收盘原始数据更新；只有完整updated才切换独立新快照 |
+| `get_research_data_refresh` | 读取更新真实状态与issues；行动待核、断源、历史修订、无新完整日线均不假装成功 |
+| `plan_research_job` | 数据与任务量预检，不计算收益、不写样本暴露 |
+| `submit_research_job` | 同源后台执行冻结任务；同一已运行/完成任务重复提交不重算 |
+| `get_research_jobs` | 列任务；传job_id读真实进度、错误、摘要及程序封存 |
+| `export_research_job` | 导出冻结计划、质量、状态、摘要、结果和选择封存；不启用交易 |
 | `get_strategy_pool` | 列出只读机器验证记录/固定资格口径；传record_id取完整指标、A/B评估和证据 |
 | `import_strategy_pool_record` | 导入不可变JSON，服务端重算六门槛；不注册执行器或发送通知 |
 | `activate_pool_strategy` | 独立池启用入口；当前无经验证执行适配器，明确拒绝，原研究订阅不受影响 |
