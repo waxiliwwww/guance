@@ -735,7 +735,7 @@ activate/pause/archive控制方案；check立即异步检查，get_workbench读�
 <details>
 <summary>get_quote 参数与说明</summary>
 
-查询任意支持标的当前报价、涨跌基准、五档、量额和源时间，不要求先收藏。
+查询任意支持标的当前报价、涨跌基准、五档、量额和源时间，不要求先收藏；stale=True为保留报价，查看timestamp/data_as_of，不当成新行情。
 
 ```json
 {
@@ -788,7 +788,7 @@ activate/pause/archive控制方案；check立即异步检查，get_workbench读�
 <details>
 <summary>get_market_context 参数与说明</summary>
 
-主要指数、市场涨跌家数、行业强弱。分项返回来源、可用性、日期精度；行业源未提供行情时间，不冒充实时。
+主要指数、市场涨跌家数、行业强弱。分项返回来源、可用性、日期精度；行业源未提供行情时间，不冒充实时；分项stale=True时为已保存记录。
 
 ```json
 {
