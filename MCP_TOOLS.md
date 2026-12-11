@@ -1,6 +1,6 @@
 # MCP工具清单
 
-0.9.0。由真实stdio MCP tools/list生成，共29个工具。参数以连接时返回的JSON Schema为准。
+0.9.1。共32个工具（原29个加策略池3个）。参数以连接时返回的JSON Schema为准。
 
 流程见[智能体工作台](WORKBENCH.md)，数据见[离线日线数据](datasets/README.md)。
 
@@ -31,6 +31,9 @@
 | `get_interval_statistics` | 指定日期区间涨幅/收盘最大回撤/成交量 |
 | `get_watchlist` | 查询关注ETF、策略订阅、提醒和最近研究 |
 | `get_research_capabilities` | 查询可回测ETF、默认参数、本机缓存、仓库离线数据集及已保存研究；不会取行情或启动回测 |
+| `get_strategy_pool` | 列出只读机器验证记录/固定资格口径；传record_id取完整指标、A/B评估和证据 |
+| `import_strategy_pool_record` | 导入不可变JSON，服务端重算六门槛；不注册执行器或发送通知 |
+| `activate_pool_strategy` | 独立池启用入口；当前无经验证执行适配器，明确拒绝，原研究订阅不受影响 |
 | `compare_etf_strategies` | 日线回测接近支撑与企稳确认两方案 |
 | `get_research` | 读取已保存研究的参数、数据指纹、交易和验证结果，无需在线行情 |
 | `activate_strategy` | 用户明确选定已回测方案后启用监控；替换该ETF订阅 |

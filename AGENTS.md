@@ -64,3 +64,5 @@
 
 2026-12-11用户明确授权真实日线保存到私有仓库datasets/，用于离线回测；data/个人运行数据库/凭据仍不提交。顶部指数来源统一BENCHMARKS，上证/创业板/科创50/北证50；沪深成交额单独按上证+深证计算。
 | datasets日线与显示缓存分开；离线新回测不取公网、数据校验失败停止 | tests/test_datasets.py；offline_research_browser.py禁止公网后真实MCP与网页创建新回测，不读取生产SQLite |
+
+| 机器验证策略池只读导入；不相信自报passed，B未评估不合格；无固定执行器不能启用，不改变旧研究订阅 | tests/test_strategy_pool.py 固定六门槛/不可变回读/HTTP与真实stdio MCP；tests/pool_browser.py实际导入、导出、刷新与手机入口 |

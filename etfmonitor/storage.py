@@ -15,6 +15,7 @@ class Store:
             CREATE TABLE IF NOT EXISTS watch_groups(name TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS watch_meta(code TEXT PRIMARY KEY,group_name TEXT NOT NULL DEFAULT '',pinned INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS research(id TEXT PRIMARY KEY,created TEXT NOT NULL,code TEXT NOT NULL,payload TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS strategy_pool(id TEXT PRIMARY KEY,imported_at TEXT NOT NULL,payload TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS watch(code TEXT PRIMARY KEY,name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,mode TEXT NOT NULL DEFAULT 'both');
             CREATE TABLE IF NOT EXISTS cache(code TEXT PRIMARY KEY,value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS episodes(id INTEGER PRIMARY KEY,code TEXT NOT NULL,date TEXT NOT NULL,status TEXT NOT NULL,payload TEXT NOT NULL);
@@ -40,6 +41,17 @@ class Store:
             db.executemany('INSERT OR REPLACE INTO settings VALUES (?,?)',[(key,json.dumps(value,ensure_ascii=False,allow_nan=False)) for key,value in values.items()])
     def watches(self):
         with self.connect() as db:return [dict(r) for r in db.execute('SELECT * FROM watch ORDER BY rowid')]
+    def save_pool_record(self, record):
+        with self.connect() as db:
+            db.execute('INSERT OR IGNORE INTO strategy_pool VALUES (?,?,?)',
+                (record['id'],record['imported_at'],json.dumps(record,ensure_ascii=False,allow_nan=False)))
+    def pool_record(self, record_id):
+        with self.connect() as db:
+            row=db.execute('SELECT payload FROM strategy_pool WHERE id=?',(record_id,)).fetchone()
+            return json.loads(row[0]) if row else None
+    def pool_records(self):
+        with self.connect() as db:
+            return [json.loads(r[0]) for r in db.execute('SELECT payload FROM strategy_pool ORDER BY imported_at DESC')]
     def add(self,code,name,enabled=False):
         with self.connect() as db:
             if db.execute('SELECT COUNT(*) FROM watch').fetchone()[0]>=30:raise ValueError('首版最多监控 30 只 ETF。')

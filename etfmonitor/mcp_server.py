@@ -139,6 +139,21 @@ def build_server(port=18765,mcp_port=18766):
         s=request('/api/state')
         return {k:s[k] for k in ('watches','subscriptions','research_runs','events','wechat_configured','groups','metadata','brief','briefs','price_alerts')}
     @app.tool()
+    def get_strategy_pool(record_id:str='')->dict:
+        """读取只读机器验证记录与固定六门槛。空编号返回列表及导入schema/policy；指定编号返回完整指标、A/B区间、逐项证据与blocked_reason。来源未独立复算，signals=null不表示无信号；不改变旧研究订阅。"""
+        if record_id:
+            from .strategy_pool import sha
+            sha(record_id,'记录编号')
+        return request('/api/research/pool'+('?id='+record_id if record_id else ''))
+    @app.tool()
+    def import_strategy_pool_record(record:dict)->dict:
+        """保存strategy-pool-record-1机器验证JSON为不可变只读记录；与网页同一服务端policy重算六门槛，不相信自报passed。缺B评估不能通过；导入不会启用、通知或执行任意规则/AI文本。完整schema见STRATEGY_POOL.md。"""
+        return request('/api/research/pool/import',dict(record=record))
+    @app.tool()
+    def activate_pool_strategy(record_id:str)->dict:
+        """独立策略池启用入口。当前尚无经验证固定执行适配器，会明确拒绝；即使导入门槛算术通过也不启用，不改变原有策略订阅。"""
+        return request('/api/research/pool/activate',dict(record_id=record_id))
+    @app.tool()
     def get_research_capabilities()->dict:
         """查询可回测ETF、默认参数、本机缓存、仓库离线数据集及已保存研究；不会取行情或启动回测。data_modes说明auto/local/online选法。"""
         return request('/api/research/capabilities')

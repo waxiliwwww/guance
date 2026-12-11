@@ -7,6 +7,7 @@ from .market import now_cn, symbol_for, validate_prices
 from .strategy import specification, replay, advance
 from .rules import analyze
 from .datasets import DailyDatasets
+from .strategy_pool import StrategyPool
 
 INSTRUMENTS={'159516':dict(name='半导体设备ETF国泰',t_plus_one=True),'518880':dict(name='黄金ETF华安',t_plus_one=False),'518850':dict(name='黄金ETF华夏',t_plus_one=False),'513120':dict(name='港股创新药ETF广发',t_plus_one=False)}
 PROFILES={code:v['t_plus_one'] for code,v in INSTRUMENTS.items()}
@@ -67,7 +68,9 @@ def engine_run(bars,config,code,start):
         open_position=bool(final_state.get('position')),initial_cash=capital,pending=final_state.get('pending'))
 
 class Research:
-    def __init__(self,monitor,dataset_dir=None):self.monitor=monitor;self.lock=threading.Lock();self.datasets=DailyDatasets(dataset_dir or monitor.store.directory/'datasets')
+    def __init__(self,monitor,dataset_dir=None):
+        self.monitor=monitor;self.lock=threading.Lock();self.datasets=DailyDatasets(dataset_dir or monitor.store.directory/'datasets')
+        self.pool=StrategyPool(monitor.store)
     def capabilities(self):
         datasets=[]
         with self.monitor.store.connect() as db:

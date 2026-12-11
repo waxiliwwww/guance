@@ -40,6 +40,10 @@ def make_server(monitor,port=18765):
                 from .market import BENCHMARKS
                 return self.reply([dict(code=c,name=n,kind='index') for c,n in BENCHMARKS.items()])
             if path=='/api/research/capabilities':return self.reply(monitor.research.capabilities())
+            if path=='/api/research/pool':
+                query=parse_qs(urlparse(self.path).query)
+                try:return self.reply(monitor.research.pool.get(query['id'][0]) if 'id' in query else monitor.research.pool.list())
+                except ValueError as exc:return self.reply({'error':str(exc)},400)
             if path=='/api/market-context':return self.reply(monitor.context.get())
             if path=='/api/movements':return self.reply(monitor.movements.get())
             if path=='/api/workbench/revision':
@@ -78,6 +82,7 @@ def make_server(monitor,port=18765):
             files.update({'/sparks.js':('sparks.js','text/javascript; charset=utf-8'),'/desk.js':('desk.js','text/javascript; charset=utf-8'),'/desk.css':('desk.css','text/css; charset=utf-8')})
             files.update({'/research':('research.html','text/html; charset=utf-8'),
                 '/research.js':('research.js','text/javascript; charset=utf-8'),
+                '/pool.js':('pool.js','text/javascript; charset=utf-8'),
                 '/research.css':('research.css','text/css; charset=utf-8'),
                 '/vendor/klinecharts.js':('vendor/klinecharts.js','text/javascript; charset=utf-8')})
             if path in files:
@@ -112,6 +117,8 @@ def make_server(monitor,port=18765):
                 elif path=='/api/price-alert':
                     with monitor.lock:result=monitor.desk.set_alert(data)
                 elif path=='/api/research/compare':result=monitor.research.compare(str(data.get('code','')),data.get('config'),data.get('data_mode','auto'))
+                elif path=='/api/research/pool/import':result=monitor.research.pool.import_record(data.get('record'))
+                elif path=='/api/research/pool/activate':result=monitor.research.pool.activate(data.get('record_id',''))
                 elif path=='/api/research/activate':result=monitor.research.activate(str(data.get('run_id','')),str(data.get('variant','')))
                 elif path=='/api/research/pause':
                     code=str(data.get('code',''))
