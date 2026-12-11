@@ -1,3 +1,4 @@
+from contextlib import closing
 """Authenticated loopback API for reusable native agent sessions and jobs."""
 import argparse,json,secrets,sys
 from pathlib import Path
@@ -36,7 +37,7 @@ def make_server(service,token,port=18882):
                     import sqlite3
                     state=service.store.directory/'channel-state.sqlite';key='owner-default'
                     if state.exists():
-                        with sqlite3.connect(state) as db:
+                        with closing(sqlite3.connect(state)) as db:
                             selected=db.execute("SELECT value FROM state WHERE key='active'").fetchone()
                             if selected:key=selected[0]
                     return self.reply({'key':key})

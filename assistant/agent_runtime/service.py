@@ -1,3 +1,4 @@
+from contextlib import closing
 """Provider registry and bounded asynchronous execution, independent of transports."""
 import threading,time
 from .contracts import RunRequest
@@ -29,7 +30,7 @@ class RuntimeService:
             path=self.store.directory/'channel-state.sqlite'
             key='owner-default'
             if path.exists():
-                with sqlite3.connect(path) as db:
+                with closing(sqlite3.connect(path)) as db:
                     selected=db.execute("SELECT value FROM state WHERE key='active'").fetchone()
                     if selected:key=selected[0]
         session=self.store.session(key=key)

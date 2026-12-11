@@ -1,3 +1,4 @@
+from contextlib import closing
 import sys,json,tempfile,threading,time,os,subprocess,unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -51,6 +52,13 @@ class PortableTests(unittest.TestCase):
     self.assertIn('PERSONA_B',seen[1][1].config['instructions']);self.assertIn('ALPHA',seen[1][1].config['instructions'])
     back=turn('continue','one',a);self.assertEqual(seen[2][1].native_session_id,'one-native');self.assertIn('recall it',seen[2][1].config['instructions'])
     self.assertEqual(len(store.history(one['session_id'])),3);self.assertEqual(back['session_id'],one['session_id'])
+    with self.assertRaises(ValueError):service.chat({'key':'owner-default','prompt':'bad','provider':'missing'})
+    self.assertEqual(store.session(key='owner-default')['provider'],'one')
+    import sqlite3
+    with closing(sqlite3.connect(store.directory/'channel-state.sqlite')) as db:
+     db.execute('CREATE TABLE state(key TEXT PRIMARY KEY,value TEXT)');db.execute("INSERT INTO state VALUES ('active','shared-selection')");db.commit()
+    selected=service.chat({'prompt':'use active','provider':'two','model':'test','cwd':str(b)})
+    self.assertEqual(store.session(selected['session_id'])['key'],'shared-selection')
     with store.connect() as db:self.assertEqual(db.execute('SELECT count(*) FROM harness_bindings').fetchone()[0],2)
    finally:service.close()
    reopened=RuntimeStore(r/'state');self.assertEqual(len(reopened.history(one['session_id'])),3);self.assertEqual(reopened.session(key='owner-default')['id'],one['session_id'])
