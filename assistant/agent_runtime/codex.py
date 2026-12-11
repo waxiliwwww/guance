@@ -25,6 +25,7 @@ class CodexAdapter:
         'interrupt_mode': 'native_process_tree_termination',
         'owner_exit_cleanup': 'windows_job_kill_on_close' if os.name == 'nt' else 'not_guaranteed_on_parent_sigkill',
         'streaming': True, 'interactive_approvals': False,
+        'images': True, 'steer': False,
         'subagents': True,
         'subagents_status': 'native_spawn_and_wait_verified; event_detail_depends_on_native_jsonl',
     }
