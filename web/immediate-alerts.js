@@ -22,7 +22,7 @@ function consumeImmediate(){
 }
 $('immediate-dismiss').onclick=()=>{immediateQueue.shift();showImmediate()};
 $('immediate-view').onclick=async()=>{const e=immediateQueue[0];if(!e?.code)return;const w=state.watches.find(w=>w.code===e.code);if(!w){toast('标的已不在当前清单');return}selected=e.code;document.querySelector('[data-workspace="quote"]').click();renderList();renderDetail();await plot();showImmediateDetail(e)};
-klinecharts.registerOverlay({name:'immediateEvent',totalStep:2,needDefaultPointFigure:false,needDefaultXAxisFigure:false,needDefaultYAxisFigure:false,createPointFigures:({coordinates,overlay})=>{if(!coordinates.length)return [];const p=coordinates[0];return [{type:'text',attrs:{x:p.x,y:p.y-18,text:'● '+overlay.extendData.title,baseline:'bottom'},styles:{color:'#ffd18c',size:12,backgroundColor:'#172331',paddingLeft:3,paddingRight:3}}]}});
+klinecharts.registerOverlay({name:'immediateEvent',totalStep:2,needDefaultPointFigure:false,needDefaultXAxisFigure:false,needDefaultYAxisFigure:false,createPointFigures:({coordinates,overlay,bounding})=>{if(!coordinates.length)return [];const p=coordinates[0];return [{type:'text',attrs:{x:Math.max(8,Math.min(bounding.width-130,p.x)),y:p.y-18,text:'● '+overlay.extendData.title,baseline:'bottom'},styles:{color:'#ffd18c',size:12,backgroundColor:'#172331',paddingLeft:3,paddingRight:3}}]}});
 function drawImmediateEvents(){if(!state)return;for(const [code,row] of deskCharts){row.c.removeOverlay({groupId:'immediate-events'});const bars=row.data.bars.filter(b=>!b.placeholder&&!b.auction);if(!bars.length)continue;
  const entries=alertEvents().filter(e=>e.code===code&&e.kind!=='数据异常').slice(0,12);
  for(const e of entries){const time=Date.parse(e.created),day=e.created.slice(0,10);let bar;
