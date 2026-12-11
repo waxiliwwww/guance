@@ -66,3 +66,6 @@
 | datasets日线与显示缓存分开；离线新回测不取公网、数据校验失败停止 | tests/test_datasets.py；offline_research_browser.py禁止公网后真实MCP与网页创建新回测，不读取生产SQLite |
 
 | 机器验证策略池只读导入；不相信自报passed，B未评估不合格；无固定执行器不能启用，不改变旧研究订阅 | tests/test_strategy_pool.py 固定六门槛/不可变回读/HTTP与真实stdio MCP；tests/pool_browser.py实际导入、导出、刷新与手机入口 |
+
+固定离线研究任务入口与范围见RESEARCH_WORKFLOW.md。策略池导入是收件，不替代研究执行器；目前工作流只开放研究、适用性和复现，独立确认未接入。
+| 研究矩阵不能删亏损标的，配置/代码/数据变化不能复用旧缓存，既有B不能重标未见，未知缺数不能当停牌 | tests/test_research_workflow.py；真实四持仓160格、全缓存复用及原引擎订单对齐验证 |
