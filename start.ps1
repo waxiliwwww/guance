@@ -39,8 +39,7 @@ try {
     New-Item -ItemType Directory -Force -Path $logDir | Out-Null
     $launchId = [Guid]::NewGuid().ToString('N')
     $errorLog = Join-Path $logDir "startup-$launchId.log"
-    $outputLog = Join-Path $logDir "startup-$launchId.stdout.log"
-    $child = Start-Process -FilePath $pythonExe -ArgumentList @('-m','etfmonitor.server') -WorkingDirectory $appRoot -WindowStyle Hidden -RedirectStandardOutput $outputLog -RedirectStandardError $errorLog -PassThru
+    $child = Start-Process -FilePath $pythonExe -ArgumentList @('-m','etfmonitor.server') -WorkingDirectory $appRoot -WindowStyle Hidden -RedirectStandardError $errorLog -PassThru
     for ($attempt=0; $attempt -lt 40; $attempt++) {
         Start-Sleep -Milliseconds 500
         $ready = $null
