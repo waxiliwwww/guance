@@ -46,6 +46,8 @@ class Tests(unittest.TestCase):
             self.assertEqual(len(self.m.workbench.records('notes')),1)
             self.assertEqual(len([e for e in self.m.store.events() if e['kind']=='智能体研判']),1)
             self.assertEqual(self.m.workbench.records('notes')[0]['source_event_id'],claim['payload']['event']['id'])
+            source=next(j for j in self.p.snapshot()['jobs'] if j['id']==claim['id'])['source_event']
+            self.assertEqual(source,dict(id=claim['payload']['event']['id'],code='159516',kind='确认',body='事实',created=self.now.isoformat()))
             self.p.delivery(dict(id=claim['id'],delivery={'qq':{'status':'sent','error':''}}))
             self.p.delivery(dict(id=claim['id'],delivery={'qq':{'status':'sent','error':''}}))
             saved=next(j for j in self.p.snapshot()['jobs'] if j['id']==claim['id'])

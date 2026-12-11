@@ -223,6 +223,7 @@ class Proactive:
             for r in db.execute('SELECT id,kind,created,expires,status,worker,lease_until,result,error,finished,payload FROM assistant_jobs ORDER BY created DESC LIMIT 30'):
                 value=dict(r);payload=json.loads(value.pop('payload'));event=payload.get('event')
                 value.update(result=json.loads(r['result']) if r['result'] else None,source_event_id=event['id'] if event else None,
+                    source_event={key:event.get(key) for key in ('id','code','kind','body','created')} if event else None,
                     codes=[event['code']] if event and event.get('code') else [w['code'] for w in payload.get('watches',[])])
                 jobs.append(value)
             last=db.execute("SELECT value FROM assistant_meta WHERE key='last_tick'").fetchone()
