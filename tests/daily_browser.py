@@ -44,12 +44,14 @@ with tempfile.TemporaryDirectory(dir=out) as folder:
             wait(page,'state.metadata["510300"]?.group_name==="宽基观察"')
             click_secondary(page,'#pin');wait(page,'state.metadata["510300"]?.pinned===1')
             page.reload();wait(page,'state && state.metadata["510300"]?.pinned===1')
-            page.locator('[data-group="宽基观察"]').click();assert page.locator('#watchlist .watch').count()==1
+            page.locator('#watch-group').select_option('宽基观察');assert page.locator('#watchlist .watch').count()==1
             click_secondary(page,'#alert-open');page.locator('#alert-mode').select_option('pullback');page.locator('#enable-alert').click()
             wait(page,'state.watches[0].enabled===1 && state.watches[0].mode==="pullback"')
             click_secondary(page,'#alert-open');page.locator('#disable-alert').click();wait(page,'state.watches[0].enabled===0')
             for period in ['5','day','week','month','intraday']:
-                page.locator('#desk-period').select_option(period)
+                if period in ['day','week','month','intraday']:page.locator(f'[data-period-shortcut="{period}"]').click()
+                else:
+                    page.locator('.period-more summary').click();page.locator('#desk-period').select_option(period);page.locator('.period-more summary').click()
                 wait(page,f"deskCharts.get(selected)?.data.period==='{period}'",90)
             page.locator('#desk-settings-open').click()
             for box in page.locator('#indicator-options input').all():box.check()

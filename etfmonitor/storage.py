@@ -52,10 +52,13 @@ class Store:
     def pool_records(self):
         with self.connect() as db:
             return [json.loads(r[0]) for r in db.execute('SELECT payload FROM strategy_pool ORDER BY imported_at DESC')]
-    def add(self,code,name,enabled=False):
+    def add(self,code,name,enabled=False,group=None):
         with self.connect() as db:
+            if group is not None and (not isinstance(group,str) or (group and not db.execute('SELECT 1 FROM watch_groups WHERE name=?',(group,)).fetchone())):
+                raise ValueError('分组不存在或格式无效。')
             if db.execute('SELECT COUNT(*) FROM watch').fetchone()[0]>=30:raise ValueError('首版最多监控 30 只 ETF。')
-            db.execute('INSERT OR IGNORE INTO watch(code,name,enabled) VALUES (?,?,?)',(code,name,int(enabled)))
+            added=db.execute('INSERT OR IGNORE INTO watch(code,name,enabled) VALUES (?,?,?)',(code,name,int(enabled))).rowcount
+            if added and group is not None:db.execute('INSERT INTO watch_meta VALUES (?,?,0)',(code,group))
     def update_watch(self,code,enabled,mode):
         with self.connect() as db:
             db.execute('UPDATE watch SET enabled=?,mode=? WHERE code=?',(int(enabled),mode,code))

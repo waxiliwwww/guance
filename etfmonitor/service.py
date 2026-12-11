@@ -43,11 +43,11 @@ class Monitor:
                     research_runs=self.store.research_list(),subscriptions=self.research.subscriptions(),
                     price_alerts=self.desk.alerts(),groups=self.store.groups(),metadata=self.store.metadata(),brief=overview(self),
                     briefs={p:self.store.setting('brief:'+now_cn().date().isoformat()+':'+p) for p in ('盘前','盘中','盘后')})
-    def add(self,code):
+    def add(self,code,group=None):
         if instrument_type(code)=='index':raise ValueError('指数从大盘入口查看，无需加入收藏')
         quote=self.market.quote(code)
         with self.lock:
-            self.store.add(code,quote['name'],enabled=False)
+            self.store.add(code,quote['name'],enabled=False,group=group)
             self.store.put_cache(code,{**self.store.cache(code),'quote':quote,'quote_checked':now_cn().isoformat(),'quote_error':''})
         self.launch_check()
         return quote

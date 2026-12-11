@@ -87,6 +87,7 @@ def make_server(monitor,port=18765):
             files={'/':('daily.html','text/html; charset=utf-8'),'/monitor':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),
                    '/daily.js':('daily.js','text/javascript; charset=utf-8'),'/daily.css':('daily.css','text/css; charset=utf-8')}
             files.update({'/context.js':('context.js','text/javascript; charset=utf-8'),'/context.css':('context.css','text/css; charset=utf-8')})
+            files.update({'/unified.js':('unified.js','text/javascript; charset=utf-8'),'/unified.css':('unified.css','text/css; charset=utf-8')})
             files.update({'/annotations.js':('annotations.js','text/javascript; charset=utf-8'),'/annotations.css':('annotations.css','text/css; charset=utf-8')})
             files.update({'/workbench.js':('workbench.js','text/javascript; charset=utf-8'),'/workbench.css':('workbench.css','text/css; charset=utf-8')})
             files.update({'/sparks.js':('sparks.js','text/javascript; charset=utf-8'),'/desk.js':('desk.js','text/javascript; charset=utf-8'),'/desk.css':('desk.css','text/css; charset=utf-8')})
@@ -111,7 +112,7 @@ def make_server(monitor,port=18765):
                 data=json.loads(self.rfile.read(size))
                 if not isinstance(data,dict):raise ValueError('请求格式错误')
                 path=urlparse(self.path).path
-                if path=='/api/watch/add':result=monitor.add(str(data.get('code','')).strip())
+                if path=='/api/watch/add':result=monitor.add(str(data.get('code','')).strip(),group=data.get('group'))
                 elif path=='/api/watch/update':
                     if data.get('mode') not in ('both','range','pullback') or type(data.get('enabled')) is not bool:raise ValueError('监控设置无效')
                     with monitor.lock:monitor.store.update_watch(str(data['code']),data['enabled'],data['mode'])

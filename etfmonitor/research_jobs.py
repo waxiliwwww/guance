@@ -3,6 +3,8 @@ import json
 import re
 import threading
 import uuid
+import shutil
+import tempfile
 from pathlib import Path
 from . import research_workflow as workflow
 from . import research_snapshot
@@ -55,7 +57,9 @@ class ResearchJobs:
             single.validate_runtime(self.snapshot_root,manifest)
             result.update(available=True,cutoff=manifest['cutoff'],
                 asset_count=len(manifest['assets']),
+                instruments=[dict(code=c,name=a.get('name',c),kind='etf') for c,a in manifest['assets'].items() if c!=manifest['bond'] and a['type']=='ETF'],
                 data_kind='synthetic' if manifest.get('synthetic') else 'market',
+                costs=workflow.read(self.snapshot_root/'runtime/protocol.json')['execution'],
                 profiles=[dict(id=k,title=PROFILE_TITLES.get(k,k),codes=v,count=len(v)) for k,v in manifest['profiles'].items()])
             result['defaults']['end']=manifest['cutoff']
         except (OSError,ValueError,KeyError,TypeError) as error:
@@ -71,6 +75,36 @@ class ResearchJobs:
         root=self.snapshot_root
         try:manifest=workflow.snapshot(root)
         except OSError as error:raise ValueError('研究快照不可用：'+str(error)) from None
+        if 'codes' in request:
+            codes=request.pop('codes')
+            if not isinstance(codes,list) or not codes or any(not isinstance(c,str) for c in codes) or len(codes)!=len(set(codes)):
+                raise ValueError('请选择不重复的标的代码')
+            codes=sorted(codes)
+            for code in codes:
+                if code not in manifest['assets'] or code==manifest['bond'] or manifest['assets'][code]['type']!='ETF':
+                    raise ValueError(code+' 尚无本执行器可用的ETF行情及公司行动快照；不会替换为其他标的')
+            if request.get('profile') not in (None,'custom'):raise ValueError('指定代码和预设样本池不能同时提交')
+            # Freeze selection as data, without changing any reviewed calculation code.
+            identity=workflow.digest(dict(parent=workflow.digest(manifest),codes=codes))
+            target=self.directory/'inputs'/identity
+            with self.lock:
+                if not target.exists():
+                    target.parent.mkdir(parents=True,exist_ok=True)
+                    with tempfile.TemporaryDirectory(dir=target.parent) as folder:
+                        staged=Path(folder)/'snapshot';staged.mkdir()
+                        for name in manifest['files']:
+                            source=workflow.child(root,name);dest=workflow.child(staged,name)
+                            dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(source,dest)
+                        selected=json.loads(json.dumps(manifest))
+                        selected['selection_parent_sha256']=workflow.digest(manifest)
+                        selected['profiles']['custom']=codes
+                        workflow.write(staged/'manifest.json',selected)
+                        workflow.snapshot(staged)
+                        staged.rename(target)
+                selected=workflow.snapshot(target)
+                if selected.get('selection_parent_sha256')!=workflow.digest(manifest) or selected['profiles'].get('custom')!=codes:
+                    raise ValueError('自选回测输入与冻结快照不一致')
+            root=target;manifest=selected;request['profile']='custom'
         defaults=dict(mode='research',profile='holdings' if request.get('mode')=='applicability' else 'representative',start='2024-01-01',end=manifest['cutoff'],capital_per_pair=100000)
         normalized={**defaults,**request}
         if normalized['mode']!='confirmation':normalized.setdefault('strategies','all')
