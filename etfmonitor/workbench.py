@@ -48,7 +48,7 @@ class Workbench:
                 cached=self.m.store.cache(q['code'])
                 if cached.get('quote'):q.update(cached['quote'])
                 q['quote_error']=cached.get('quote_error','')
-        return dict(notifications=dict(enabled=self.m.store.setting('enabled',True),configured=self.m.notifier.configured()),view=view,notes=self.records('notes'),plans=self.records('plans'),capabilities=dict(fields=sorted(FIELDS),operators=['>=','<='],combine='AND',max_active=5,full_market_min_interval=900,scope=['all','watchlist','group','codes'],field_units={'amount':'元，其余pct字段单位百分数；均线/BOLL距离=(现价/前一完成交易日指标-1)*100','rsi14':'前一完成日线RSI14，0到100','macd_hist':'前一完成日线MACD柱，价格单位'},execution='AND条件，不支持任意代码或自然语言直接执行；全市场逐批行情不是同一瞬间快照'))
+        return dict(annotations=self.m.annotations.list(),notifications=dict(enabled=self.m.store.setting('enabled',True),configured=self.m.notifier.configured()),view=view,notes=self.records('notes'),plans=self.records('plans'),capabilities=dict(fields=sorted(FIELDS),operators=['>=','<='],combine='AND',max_active=5,full_market_min_interval=900,scope=['all','watchlist','group','codes'],field_units={'amount':'元，其余pct字段单位百分数；均线/BOLL距离=(现价/前一完成交易日指标-1)*100','rsi14':'前一完成日线RSI14，0到100','macd_hist':'前一完成日线MACD柱，价格单位'},execution='AND条件，不支持任意代码或自然语言直接执行；全市场逐批行情不是同一瞬间快照'))
     def revision(self,kind,id,revision):
         if kind not in ('plan','note') or not isinstance(id,str) or len(id)!=32 or any(c not in '0123456789abcdef' for c in id) or type(revision) is not int or revision<1:raise ValueError('版本查询参数无效')
         value=self.m.store.setting('workbench:'+kind+'-history:'+id+':'+str(revision))
@@ -65,7 +65,7 @@ class Workbench:
         if period not in PERIODS or d.get('adjust','qfq') not in ('qfq','hfq','none') or d.get('axis','percent') not in ('percent','price'):raise ValueError('周期/坐标参数无效')
         if not isinstance(inds,list) or len(inds)>(10 if mode=='single' else 3) or any(i not in INDICATORS for i in inds):raise ValueError('指标选择无效')
         # View-only instruments are ephemeral in the browser; never auto-favorite.
-        instruments=[self.m.market.quote(c) for c in codes]
+        instruments=[self.m.desk.quote(c) for c in codes]
         v=dict(id=uuid.uuid4().hex,mode=mode,codes=codes,instruments=instruments,period=period,indicators=inds,adjust=d.get('adjust','qfq'),axis=d.get('axis','percent'),created=now_cn().isoformat())
         for key,allowed in [('list_sort',('default','asc','desc')),('list_filter',('all','alerts','changes','stocks','etfs','auto:strong','auto:retreat','auto:rebound'))]:
             if key in d:
@@ -75,7 +75,8 @@ class Workbench:
             if d['list_group'] not in ['', '__none']+self.m.store.groups():raise ValueError('展示分组不存在')
             v['list_group']=d['list_group']
         with self.m.lock:
-            for q in instruments:self.m.store.put_cache(q['code'],{**self.m.store.cache(q['code']),'quote':q,'quote_error':'','quote_checked':now_cn().isoformat()})
+            for q in instruments:
+                if not q.get('stale'):self.m.store.put_cache(q['code'],{**self.m.store.cache(q['code']),'quote':q,'quote_error':'','quote_checked':now_cn().isoformat()})
             self.m.store.set_setting('workbench:view',v)
         return v
     def note(self,d):

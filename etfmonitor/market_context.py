@@ -2,6 +2,7 @@
 import json, re, math, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from .market import get_text, now_cn, INDEXES
+from .read_cache import ReadCache
 
 
 def indices(include_activity=True):
@@ -55,18 +56,28 @@ def sectors():
     return dict(leaders=rows[:5],laggards=rows[-5:][::-1],count=len(rows),source='新浪行业分类',scope='新浪行业平均涨跌幅，不等于行业指数收益',timestamp_precision='unavailable')
 
 class MarketContext:
-    def __init__(self):self.lock=threading.Lock();self.cached=None;self.at=0;self.quote_lock=threading.Lock();self.quote_cache=None;self.quote_at=0
+    def __init__(self,store=None):self.display=ReadCache(store);self.lock=threading.Lock();self.cached=None;self.at=0;self.quote_lock=threading.Lock();self.quote_cache=None;self.quote_at=0
+    def saved_quotes(self):
+        if not self.display.store:return None
+        rows=[];known=False
+        for code,name in INDEXES.items():
+            q=self.display.store.cache(code).get('quote',{})
+            try:
+                if min(q['price'],q['previous'])<=0:raise ValueError('bad quote')
+                rows.append(dict(symbol=code,name=name,price=q['price'],change_pct=(q['price']/q['previous']-1)*100,timestamp=q['timestamp']));known=True
+            except (KeyError,TypeError,ValueError):rows.append(dict(symbol=code,name=name,price=None,change_pct=None,timestamp=''))
+        return dict(rows=rows,source='本机已保存指数报价',data_as_of=max(r['timestamp'] for r in rows),partial=True) if known else None
     def quotes(self):
         with self.quote_lock:
             if self.quote_cache and time.monotonic()-self.quote_at<30:return self.quote_cache
-            result=indices(False);self.quote_cache=result;self.quote_at=time.monotonic();return result
+            result=self.display.fetch('benchmark-quotes',lambda:indices(False),fallback=self.saved_quotes);self.quote_cache=result;self.quote_at=time.monotonic();return result
     def get(self):
         with self.lock:
             if self.cached and time.monotonic()-self.at<60:return self.cached
             result={'fetched_at':now_cn().isoformat(),'sections':{}}
             def read(item):
                 name,fn=item
-                try:return name,dict(available=True,**fn())
+                try:return name,dict(available=True,**self.display.fetch('context:'+name,fn,60))
                 except Exception as e:return name,dict(available=False,error=str(e))
             with ThreadPoolExecutor(max_workers=3) as pool:
                 for name,value in pool.map(read,[('indices',indices),('breadth',breadth),('sectors',sectors)]):result['sections'][name]=value

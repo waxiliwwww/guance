@@ -39,6 +39,12 @@ def build_server(port=18765,mcp_port=18766):
         """设置/删除日内涨跌幅提醒。先收藏；direction=above/below，value百分数，expires=YYYY-MM-DD。不自动开启形态提醒。"""
         return request('/api/price-alert',dict(code=code,value=value,direction=direction,expires=expires,id=id,delete=delete))
     @app.tool()
+    def save_chart_annotation(code:str,kind:str,title:str,body:str,basis:str='change_pct',low:float|None=None,high:float|None=None,reference_date:str|None=None,expires:str|None=None,source:str='外部智能体',source_url:str|None=None,published_at:str|None=None,id:str|None=None,delete:bool=False,impact:str='unknown')->dict:
+        """主图写入/修改/删除买入关注区entry_zone、退出参考区exit_zone、支撑support、压力resistance、关联消息news。区间low/high，basis=change_pct（相对reference_date已核验昨收，百分数）或price；expires有效日。必须写具体条件和依据到body，标注不自动创建提醒/交易。news仅写重要且直接相关消息，必须含来源URL和带时区发布时间；impact=positive/negative/neutral/unknown为影响研判（不是事实保证），写明已核验的事实与推断，不能把时间相近包装成确定涨跌原因。get_workbench读取标注；传id更新或delete。"""
+        data=dict(code=code,kind=kind,title=title,body=body,basis=basis,source=source,id=id,delete=delete,impact=impact)
+        data.update({k:v for k,v in dict(low=low,high=high,reference_date=reference_date,expires=expires,source_url=source_url,published_at=published_at).items() if v is not None})
+        return request('/api/annotations',data)
+    @app.tool()
     def get_workbench()->dict:
         """查看方案、执行进度/错误/命中、点评讨论及展示命令。capabilities列出可执行条件。不要将未完成或unknown称没有机会。"""
         return request('/api/workbench')
@@ -79,7 +85,7 @@ def build_server(port=18765,mcp_port=18766):
         return request('/api/settings',data)
     @app.tool()
     def get_quote(code:str)->dict:
-        """查询任意支持标的当前报价、涨跌基准、五档、量额和源时间，不要求先收藏。"""
+        """查询任意支持标的当前报价、涨跌基准、五档、量额和源时间，不要求先收藏；stale=True为保留报价，查看timestamp/data_as_of，不当成新行情。"""
         from urllib.parse import urlencode
         return request('/api/quote?'+urlencode(dict(code=code)))
     @app.tool()
@@ -92,7 +98,7 @@ def build_server(port=18765,mcp_port=18766):
         return request('/api/benchmarks')
     @app.tool()
     def get_market_context()->dict:
-        """主要指数、市场涨跌家数、行业强弱。分项返回来源、可用性、日期精度；行业源未提供行情时间，不冒充实时。"""
+        """主要指数、市场涨跌家数、行业强弱。分项返回来源、可用性、日期精度；行业源未提供行情时间，不冒充实时；分项stale=True时为已保存记录。"""
         return request('/api/market-context')
     @app.tool()
     def get_watchlist_movements()->dict:
@@ -119,7 +125,7 @@ def build_server(port=18765,mcp_port=18766):
         return request('/api/auction?'+urlencode(dict(code=code)))
     @app.tool()
     def get_chart(code:str,period:str='day',adjust:str='qfq')->dict:
-        """真实K线及10种指标，带时间/复权/来源。period=intraday,1,5,15,30,60,day,week,month,year。未完成K线不可冒充收盘信号。"""
+        """真实K线及10种指标，带时间/复权/来源。period=intraday,1,5,15,30,60,day,week,month,year。含stale、data_as_of与refresh_error；断源返回上次成功缓存，旧数据仅供查看，不当成新行情触发。未完成K线不可冒充收盘信号。"""
         from urllib.parse import urlencode
         return request('/api/chart?'+urlencode(dict(code=code,period=period,adjust=adjust)))
     @app.tool()

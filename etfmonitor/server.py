@@ -45,12 +45,13 @@ def make_server(monitor,port=18765):
                 q=parse_qs(urlparse(self.path).query)
                 try:return self.reply(monitor.workbench.revision(q.get('kind',[''])[0],q.get('id',[''])[0],int(q.get('revision',['0'])[0])))
                 except (ValueError,TypeError) as e:return self.reply({'error':str(e)},400)
+            if path=='/api/annotations':return self.reply(monitor.annotations.list())
             if path=='/api/workbench':return self.reply(monitor.workbench.snapshot())
             if path=='/api/demo':return self.reply(monitor.demo())
             if path in ('/api/search','/api/intraday','/api/quote'):
                 query=parse_qs(urlparse(self.path).query)
                 try:
-                    result=monitor.market.search(query.get('q',[''])[0]) if path=='/api/search' else (monitor.market.quote(query.get('code',[''])[0]) if path=='/api/quote' else monitor.market.intraday(query.get('code',[''])[0]))
+                    result=monitor.market.search(query.get('q',[''])[0]) if path=='/api/search' else (monitor.desk.quote(query.get('code',[''])[0]) if path=='/api/quote' else monitor.desk.intraday(query.get('code',[''])[0]))
                     return self.reply(result)
                 except ValueError as exc:return self.reply({'error':str(exc)},400)
                 except Exception:return self.reply({'error':'行情服务暂不可用，请稍后重试。'},502)
@@ -64,13 +65,14 @@ def make_server(monitor,port=18765):
                     if path=='/api/chart':return self.reply(monitor.desk.bars(arg('code',''),arg('period','day'),arg('adjust','qfq')))
                     return self.reply(monitor.desk.interval(arg('code',''),arg('period','day'),arg('adjust','qfq'),arg('start'),arg('end')))
                 except ValueError as exc:return self.reply({'error':str(exc)},400)
-                except Exception as exc:return self.reply({'error':('竞价源连接失败：'+str(exc)) if path=='/api/auction' else '该周期行情暂不可用，未使用旧数据替代。'},502)
+                except Exception as exc:return self.reply({'error':('竞价源连接失败：'+str(exc)) if path=='/api/auction' else '当前取数失败，尚无这个周期的本机历史记录。'},502)
             if path=='/api/research/run':
                 run=monitor.store.research_run(parse_qs(urlparse(self.path).query).get('id',[''])[0])
                 return self.reply(run if run else {'error':'研究记录不存在'},200 if run else 404)
             files={'/':('daily.html','text/html; charset=utf-8'),'/monitor':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),
                    '/daily.js':('daily.js','text/javascript; charset=utf-8'),'/daily.css':('daily.css','text/css; charset=utf-8')}
             files.update({'/context.js':('context.js','text/javascript; charset=utf-8'),'/context.css':('context.css','text/css; charset=utf-8')})
+            files.update({'/annotations.js':('annotations.js','text/javascript; charset=utf-8'),'/annotations.css':('annotations.css','text/css; charset=utf-8')})
             files.update({'/workbench.js':('workbench.js','text/javascript; charset=utf-8'),'/workbench.css':('workbench.css','text/css; charset=utf-8')})
             files.update({'/desk.js':('desk.js','text/javascript; charset=utf-8'),'/desk.css':('desk.css','text/css; charset=utf-8')})
             files.update({'/research':('research.html','text/html; charset=utf-8'),
@@ -119,6 +121,7 @@ def make_server(monitor,port=18765):
                         with monitor.store.connect() as db:
                             db.execute("UPDATE events SET delivery='已取消',detail='策略已暂停' WHERE code=? AND kind LIKE '策略%' AND delivery='等待发送'",(code,))
                     result={'ok':True}
+                elif path=='/api/annotations':result=monitor.annotations.save(data)
                 elif path=='/api/workbench/view':result=monitor.workbench.view(data)
                 elif path=='/api/workbench/note':result=monitor.workbench.note(data)
                 elif path=='/api/workbench/plan':result=monitor.workbench.plan(data)

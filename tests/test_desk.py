@@ -1,7 +1,7 @@
 import tempfile,unittest
 from datetime import datetime,timedelta
 from unittest.mock import patch
-from etfmonitor.desk import aggregate,indicators,statistics
+from etfmonitor.desk import aggregate,indicators,statistics,Desk
 from etfmonitor.storage import Store
 from etfmonitor.service import Monitor
 from etfmonitor.market import CN
@@ -42,6 +42,6 @@ class DeskTests(unittest.TestCase):
      with patch('etfmonitor.desk.get_text',return_value=json.dumps(payload)):
          d=self.m.desk.bars('510300','day');self.assertEqual(d['bars'][-1]['close'],.626);self.assertEqual(d['bars'][-1]['volume'],123)
          w=self.m.desk.bars('510300','week');self.assertEqual(w['bars'][0]['close'],.626);self.assertEqual(w['bars'][0]['volume'],223)
-     self.m.desk.cache.clear();payload['data']['sh510300']['qfqday'][0][2]='.580'
+     self.m.desk=Desk(self.m);payload['data']['sh510300']['qfqday'][0][2]='.580'
      with patch('etfmonitor.desk.get_text',return_value=json.dumps(payload)):
          self.assertEqual(self.m.desk.bars('510300')['bars'][-1]['close'],.63)

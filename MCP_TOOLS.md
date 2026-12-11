@@ -1,6 +1,6 @@
 # MCP工具清单
 
-0.7.0。由真实stdio MCP tools/list生成，共27个工具。参数以连接时返回的JSON Schema为准。
+0.8.0。由真实stdio MCP tools/list生成，共28个工具。参数以连接时返回的JSON Schema为准。
 
 流程与执行边界见[智能体工作台](WORKBENCH.md)。
 
@@ -9,6 +9,7 @@
 | `manage_watchlist` | 收藏(add)、移除(remove)、开关形态提醒(update)、分组置顶(organize) |
 | `manage_group` | 创建、重命名或移除手动分组，移除分组保留自选 |
 | `manage_price_alert` | 设置/删除日内涨跌幅提醒 |
+| `save_chart_annotation` | 主图写入/修改/删除买入关注区entry_zone、退出参考区exit_zone、支撑support、压力resistance、关联消息news |
 | `get_workbench` | 查看方案、执行进度/错误/命中、点评讨论及展示命令 |
 | `get_saved_revision` | 读取plan/note的已保存版本，核对旧条件、讨论原文与执行结果 |
 | `set_dashboard_view` | 联动已打开看板，约15秒内切换标的、周期和指标 |
@@ -186,6 +187,148 @@
   ],
   "type": "object",
   "title": "manage_price_alertArguments"
+}
+```
+
+</details>
+
+<details>
+<summary>save_chart_annotation 参数与说明</summary>
+
+主图写入/修改/删除买入关注区entry_zone、退出参考区exit_zone、支撑support、压力resistance、关联消息news。区间low/high，basis=change_pct（相对reference_date已核验昨收，百分数）或price；expires有效日。必须写具体条件和依据到body，标注不自动创建提醒/交易。news仅写重要且直接相关消息，必须含来源URL和带时区发布时间；impact=positive/negative/neutral/unknown为影响研判（不是事实保证），写明已核验的事实与推断，不能把时间相近包装成确定涨跌原因。get_workbench读取标注；传id更新或delete。
+
+```json
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "body": {
+      "title": "Body",
+      "type": "string"
+    },
+    "basis": {
+      "default": "change_pct",
+      "title": "Basis",
+      "type": "string"
+    },
+    "low": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Low"
+    },
+    "high": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "High"
+    },
+    "reference_date": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reference Date"
+    },
+    "expires": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expires"
+    },
+    "source": {
+      "default": "外部智能体",
+      "title": "Source",
+      "type": "string"
+    },
+    "source_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Url"
+    },
+    "published_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Published At"
+    },
+    "id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "delete": {
+      "default": false,
+      "title": "Delete",
+      "type": "boolean"
+    },
+    "impact": {
+      "default": "unknown",
+      "title": "Impact",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code",
+    "kind",
+    "title",
+    "body"
+  ],
+  "type": "object",
+  "title": "save_chart_annotationArguments"
 }
 ```
 
@@ -775,7 +918,7 @@ ETF当日竞价参考价；保留原始采样时刻、来源、失败原因与�
 <details>
 <summary>get_chart 参数与说明</summary>
 
-真实K线及10种指标，带时间/复权/来源。period=intraday,1,5,15,30,60,day,week,month,year。未完成K线不可冒充收盘信号。
+真实K线及10种指标，带时间/复权/来源。period=intraday,1,5,15,30,60,day,week,month,year。含stale、data_as_of与refresh_error；断源返回上次成功缓存，旧数据仅供查看，不当成新行情触发。未完成K线不可冒充收盘信号。
 
 ```json
 {

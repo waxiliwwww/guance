@@ -13,6 +13,7 @@ from .desk import Desk
 from .market_context import MarketContext
 from .movements import Movements
 from .workbench import Workbench
+from .annotations import Annotations
 
 CANDIDATES=[{'code':'159516','name':'半导体设备ETF国泰'},{'code':'518880','name':'黄金ETF华安'},{'code':'513120','name':'港股创新药ETF广发'}]
 
@@ -25,9 +26,9 @@ class Monitor:
         self.reconciled_dates={}
         self.research=Research(self)
         self.desk=Desk(self)
-        self.context=MarketContext();self.movements=Movements(store)
+        self.context=MarketContext(store);self.movements=Movements(store)
         self.quote_worker=None
-        self.workbench=Workbench(self);self.plan_worker=None
+        self.workbench=Workbench(self);self.annotations=Annotations(self);self.plan_worker=None
         # A crashed in-flight send is ambiguous: never blindly repeat an external message.
         for e in store.pending_deliveries():
             if e['delivery'] in ('待发送','发送中'):store.delivery(e['id'],'结果未知','上次发送时运行中断，请核对微信，不自动重复发送')
