@@ -75,3 +75,6 @@
 2026-12-11 用户更正：固定回测步骤，不固定标的/策略；样本池仅为预设。行情/回测/讨论同页，设置弹窗；分组置于自选标题上，独立搜索中选择新增分组；分时/日/周/月常显。低频操作收起不影响高频直达。验收见 tests/unified_browser.py 与 tests/test_selected_backtest.py。
 
 个人适配扩展见 PROFILE_RESEARCH.md：41候选/18ETF，新增规则只在研究区；原执行器与封存不改，已有历史滚动验证不得称为新的独立OOS。逐标的失败和现金空档必须显示；未通过独立确认及个人风险适配不生成实盘仓位。HTTP/MCP/同页只读结果同源。
+
+后续扩展与独立证据见 INDEPENDENT_RESEARCH.md：49候选；跨标的盲测与未来时间验证分开。10只新标的按预声明名单完整保留；同一确认只复用原冻结结果，失败不重开。未来封存候选不是交易建议。
+| 新标的不能冒充新时间OOS；旧样本不能重标未见；未达固定未来截止日不打开收益 | tests/test_research_blind.py、原test_research_protocol.py；tests/profile_browser.py实际同页展开10只结果、29笔失败原因及stdio读回 |

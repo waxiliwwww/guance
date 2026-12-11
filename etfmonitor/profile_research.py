@@ -16,7 +16,8 @@ def read(directory):
     if status.get('status')!='completed' or p.filehash(folder/'result.json')!=status.get('result_sha256'):raise ValueError('研究结果未完成或校验失败')
     result=p.load(folder/'result.json')
     if result.get('plan_id')!=identity or result.get('execution_allowed') is not False or result.get('independent_oos') is not False:raise ValueError('研究声明与本入口不一致')
-    return dict(available=True,plan=plan,result=result,execution_allowed=False)
+    from .independent_research import read as read_independent
+    return dict(available=True,plan=plan,result=result,independent=read_independent(directory),execution_allowed=False)
 
 def publish(directory,source):
     source=Path(source);plan=p.load(source/'plan.json');identity=plan['id']
@@ -42,7 +43,7 @@ def compact(value,code='holdings'):
     if not value.get('available'):return value
     r=value['result'];codes=value['plan']['core_plan']['codes']
     if code not in codes and code not in r['groups']:raise ValueError('未知比较范围')
-    common=dict(available=True,plan_id=r['plan_id'],claim=r['claim'],execution_allowed=False,independent_oos=False,total_strategies=r['total_strategies'],new_count=r['new_count'],risk_sizing=r['risk_sizing'])
+    common=dict(available=True,plan_id=r['plan_id'],claim=r['claim'],execution_allowed=False,independent_oos=False,total_strategies=r['total_strategies'],new_count=r['new_count'],risk_sizing=r['risk_sizing'],independent=value.get('independent',dict(available=False)))
     if code in codes:return dict(common,code=code,rows=[x for x in r['per_asset'] if x['code']==code],walk_forward=r['walk_forward']['per_asset'][code],selections=[x for x in r['walk_forward']['selections'] if x['code']==code])
     return dict(common,scope=code,rows=[dict(strategy=x['strategy'],new=x['new'],control=x['control'],checks=x['checks'],metrics=x['metrics']['full/True']) for x in r['groups'][code]])
 

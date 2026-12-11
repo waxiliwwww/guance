@@ -1,0 +1,53 @@
+{
+  "version": "1.0-frozen",
+  "cutoff": "2026-12-10",
+  "A": [
+    "512690",
+    "512480",
+    "512170",
+    "512200",
+    "515030",
+    "512890",
+    "512100",
+    "515210"
+  ],
+  "bond": "511010",
+  "B": "sealed: no data loading or strategy evaluation",
+  "rules": {
+    "dual_positive": "every5 bars: stock mom60>0 and mom120>0 => 100%stock, else 100%bond",
+    "ma200_daily": "daily: stock close>MA200 =>100%stock, else100%bond",
+    "vol_target": "every5 bars: stock close>MA200 =>stock=min(.5,.10/vol60annual), remainder bond; else100%bond",
+    "relative_momentum": "every5 bars: higher stock/bond mom60 if positive wins100%, elsecash; tie goes bond",
+    "two_of_three": "every5 bars: at least2 of stock close>EMA40,mom60>0,mom120>0 =>20%stock80%bond, else100%bond"
+  },
+  "controls": {
+    "stock_hold": "100%stock, initial next-open buy only",
+    "bond_hold": "100%bond, initial next-open buy only",
+    "static20_80": "every5 bars rebalance20%stock80%bond; comparison, never eligible alpha"
+  },
+  "indicators": "Causal total-return synthetic OHLC from raw prices plus known splits and ex-date cash dividends. MA200 simple; EMA40 adjust=False; momN=close/close[-N]-1; vol60=sample std of60 daily total-return observations*sqrt252. No future action enters earlier data.",
+  "cadence": "Bond full tradingcalendar is master: all A stock actual quote dates verified subset. Missing stock session uses previous rawclose valuation, volume0, carries existing indicators without adding synthetic indicator sample; split event remains on true effective next session. Signal indexi counts this full pair calendar from stock listing; every5 means i%5==0. Daily rule signals everyclose. Earliest signal on common eligible start. Execute target following trading open only; any suspended asset postpones whole pair target; new complete target always supersedes old pending. Calendar correction fixed before any strategy calculation; no result-guided selection.",
+  "period": "A common start=max(each A stock and bond raw bar[200].date), cutoff fixed; yearly2021..2026 folds reset cash100000 perpair, use preyear indicator history, first signal first eligible yearclose.",
+  "execution": {
+    "capital_per_pair": 100000,
+    "buy_lot": 100,
+    "commission_each_side": 8.5e-05,
+    "base_slippage": "max(.0002,.0005/raw_price)",
+    "stress_slippage": "max(.001,.001/raw_price)",
+    "sells": "sell before buy; complete exit may sell oddlot, partial sale floor100; only prior-day shares sellable; no leverage/short",
+    "target": "Total raw open NAV including receivables; allocate sell then buy to desired weights; buys limited by cash and lot size; re-evaluate unchanged targets on scheduled rebalance, no unscheduled drift trades",
+    "terminal": "Mark all holdings at raw finalclose minus estimated sell commission/slippage. Keep shares and receivables. No liquidation orders, no forced complete episodes; estimated terminal deduction separately reported."
+  },
+  "corporate_actions": "Use raw shares, apply provider split ratios and rounding at effective session; entitlement from shares held entering exdate; payable dividend accrues receivable, becomes cash on paydate; same-exdate buys do not earn old dividend. Indicator adjustment only, never adjusted-price portfolio valuation.",
+  "episodes": "Perpair perasset share balance0->positive->0; aggregate all buys, partial sells, accrued dividends into original episode; only natural zero closes count, never partial rebalance or terminal mark. Episodes leftopen excluded from PF/tradecount, included mark NAV. Zero grosslosses with positive grossprofits => PF infinite and passes >1; JSON represents this with profit_factor_infinite flag plus grossprofits/grosslosses, never nonfinite values.",
+  "qualification": [
+    "base_total_return>0",
+    "stress_total_return>0",
+    "stress_natural_profit_factor>1",
+    "strictly_more_than_half_A_pairs_stress_positive",
+    "strictly_more_than_half_2021_2026_stress_folds_positive",
+    "stress_natural_completed_episodes>=30"
+  ],
+  "attribution": "Controls not eligible alpha. Report gross raw stock/bond price P&L, cashdividends, commissions, slippage, terminal estimates; compare net strategy versus bondhold and static20_80. Positive bond carry or mixed-asset return is not timing alpha.",
+  "selection": "Five fixed hypotheses only; no tuning, B remains sealed. All gates unchanged. A pass is research qualification only."
+}

@@ -1,0 +1,136 @@
+{
+  "511010": {
+    "source": "https://fundf10.eastmoney.com/fhsp_511010.html",
+    "dividends": [
+      {
+        "record": "2026-09-17",
+        "ex": "2026-09-18",
+        "cash_per_share": 0.6204,
+        "pay": "2026-09-23"
+      },
+      {
+        "record": "2026-06-24",
+        "ex": "2026-06-25",
+        "cash_per_share": 0.8144,
+        "pay": "2026-06-30"
+      },
+      {
+        "record": "2026-03-24",
+        "ex": "2026-03-25",
+        "cash_per_share": 0.5715,
+        "pay": "2026-03-30"
+      },
+      {
+        "record": "2025-12-25",
+        "ex": "2025-12-26",
+        "cash_per_share": 0.6542,
+        "pay": "2025-12-31"
+      },
+      {
+        "record": "2025-09-22",
+        "ex": "2025-09-23",
+        "cash_per_share": 1.45,
+        "pay": "2025-09-26"
+      },
+      {
+        "record": "2015-10-08",
+        "ex": "2015-10-09",
+        "cash_per_share": 1.0,
+        "pay": "2015-10-14"
+      },
+      {
+        "record": "2013-05-31",
+        "ex": "2013-06-03",
+        "cash_per_share": 0.27999999999999997,
+        "pay": "2013-06-07"
+      }
+    ],
+    "splits": [
+      {
+        "date": "2013-03-05",
+        "ratio": 0.01,
+        "precision": "provider table rounded"
+      }
+    ]
+  },
+  "512070": {
+    "dividends": [],
+    "splits": [
+      {
+        "date": "2021-09-10",
+        "ratio": 3.0,
+        "ratio_text": "1:3.0000",
+        "rounding": "floor",
+        "precision": "exact integer ratio; integer exchange units produce no fractional remainder",
+        "source": "https://www.sse.com.cn/disclosure/fund/announcement/c/new/2021-09-07/512070_20210907_1_lxvRtFA0.pdf"
+      }
+    ]
+  },
+  "512720": {
+    "dividends": [
+      {
+        "record": "2023-12-22",
+        "ex": "2023-12-25",
+        "pay": "2023-12-28",
+        "cash_per_share": 0.048
+      },
+      {
+        "record": "2023-09-22",
+        "ex": "2023-09-25",
+        "pay": "2023-09-28",
+        "cash_per_share": 0.048
+      }
+    ],
+    "splits": []
+  },
+  "515050": {
+    "dividends": [],
+    "splits": [
+      {
+        "date": "2026-05-12",
+        "ratio": 3.0,
+        "ratio_text": "1:3.0000",
+        "rounding": "floor",
+        "precision": "exact integer ratio; integer exchange units produce no fractional remainder",
+        "source": "https://accountquery.chinaamc.com/upload/resources/file/2026/05/13/f9d7e26d51f84221a4c9a02578b54452.pdf"
+      }
+    ]
+  },
+  "515700": {
+    "dividends": [],
+    "splits": []
+  },
+  "513500": {
+    "dividends": [],
+    "splits": [
+      {
+        "date": "2022-03-29",
+        "ratio": 2.0,
+        "ratio_text": "1:2.0000",
+        "rounding": "floor",
+        "precision": "exact integer ratio; integer exchange units produce no fractional remainder",
+        "source": "https://www.sse.com.cn/disclosure/fund/announcement/c/new/2022-03-18/513500_20220318_1_ZwC16pmA.pdf"
+      }
+    ]
+  },
+  "513030": {
+    "dividends": [],
+    "splits": []
+  },
+  "513080": {
+    "dividends": [],
+    "splits": []
+  },
+  "513520": {
+    "dividends": [],
+    "splits": []
+  },
+  "159980": {
+    "dividends": [],
+    "splits": []
+  },
+  "159985": {
+    "dividends": [],
+    "splits": []
+  }
+}
