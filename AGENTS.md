@@ -57,3 +57,5 @@
 | 指数常驻顶部一排；缩放按钮必须位于主图内而非整组副图底部，并跟随主图尺寸变化 | tests/market_row_browser.py验证顶部4卡片及主图改变高度后的按钮边界；sidebar_browser.py按candle_pane实际矩形核对单图/多图缩放 |
 
 | 断源不能抹掉成功数据；按代码/周期/复权保存，刷新重启可恢复且旧数据不当新信号；标注与消息不改变行情 | tests/test_read_cache.py、test_annotations.py；cache_browser.py真实后台重启断源恢复；annotations_browser.py实际MCP画区间/点击消息/过滤时间线 |
+
+| 指数卡片与自选小图共用sparks.js及/api/intraday，不另建取数、缓存或绘图逻辑 | tests/cache_browser.py核对同代码双挂载去重、四指数走势、断源重启恢复、颜色与手机布局 |

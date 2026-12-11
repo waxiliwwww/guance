@@ -25,7 +25,11 @@ def get(url,encoding='utf-8'):
    chunks.append('v_'+code+'="'+'~'.join(f)+'";')
   return ''.join(chunks)
  if '/minute/' in url:
-  return json.dumps(dict(data={'sz159516':dict(data=dict(date=today.replace('-',''),data=['0930 1.00 100','1000 1.02 200']+(['1500 1.03 300'] if mode=='recovered' else [])))}))
+  from urllib.parse import urlparse,parse_qs
+  symbol=parse_qs(urlparse(url).query)['code'][0]
+  samples=['0930 1.00 100','1000 1.02 200'] if symbol=='sz159516' else ['0930 100.00 100','1000 100.02 200']
+  if mode=='recovered':samples.append('1500 1.03 300' if symbol=='sz159516' else '1500 100.03 300')
+  return json.dumps(dict(data={symbol:dict(data=dict(date=today.replace('-',''),data=samples))}))
  if '/fqkline/' in url:
   return json.dumps(dict(data={'sz159516':dict(qfqday=[[today,'1.00','1.02','1.04','.99','1000']])}))
  raise OSError('受控接口未提供')

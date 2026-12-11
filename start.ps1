@@ -4,7 +4,7 @@ $appRoot = [IO.Path]::GetFullPath($PSScriptRoot)
 $appUrl = 'http://127.0.0.1:18765'
 $openUrl = if ($Research) { "$appUrl/research" } else { $appUrl }
 function Test-Identity($state) {
-    return ($state.app_id -eq 'local.etf.observer' -and $state.source_root -eq $appRoot -and $state.data_dir -eq (Join-Path $appRoot 'data') -and $state.version -eq '0.8.0')
+    return ($state.app_id -eq 'local.etf.observer' -and $state.source_root -eq $appRoot -and $state.data_dir -eq (Join-Path $appRoot 'data') -and $state.version -eq '0.8.1')
 }
 try {
     $existing = $null
@@ -55,3 +55,4 @@ try {
     [System.Windows.MessageBox]::Show($_.Exception.Message, 'ETF Observer - startup failed', 'OK', 'Error') | Out-Null
     exit 1
 }
+
