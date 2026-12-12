@@ -8,7 +8,7 @@ Windows安装Python 3.13、Node.js及npm、Codex，并先完成本机Codex登录
 ./setup-assistant.ps1
 ```
 
-脚本安装requirements-assistant.txt及assistant/package-lock.json锁定的Node依赖，准备实例后启动监督器。只准备不启动用 `./setup-assistant.ps1 -NoStart`。新机器的微信/QQ仍需本人绑定；Git拉取不包含个人profile、历史、绑定或token。已有实例由PersonalAgent/instance.json定位，默认继续原数据根，不隐式搬家。
+脚本安装requirements-assistant.txt、requirements-market.txt、requirements-research.txt及assistant/package-lock.json锁定的Node依赖，准备实例后启动监督器。只准备不启动用 `./setup-assistant.ps1 -NoStart`。新机器的微信/QQ仍需本人绑定；Git拉取不包含个人profile、历史、绑定或token。已有实例由PersonalAgent/instance.json定位，默认继续原数据根，不隐式搬家。
 
 assistant/defaults和workspace/ASSISTANT_PROFILE.example.md提供可提交默认模板：恋恋角色、自然交谈、默认同一会话、Goal有限执行及空白用户资料。首次准备复制到私有data_root，dialogue.json仅保存相对路径；模型默认gpt-6.2-sol，cwd按本机workspace生成。已有文件逐个保留，包括关闭对话的设置。个人历史须通过私有迁移包迁移，不能由模板重建。
 

@@ -9,7 +9,7 @@ if(-not(Test-Path -LiteralPath $python)){
  & python -m venv (Join-Path $repoRoot '.venv')
  if($LASTEXITCODE -ne 0){throw 'Could not create Python environment.'}
 }
-& $python -m pip install -r (Join-Path $repoRoot 'requirements-assistant.txt')
+& $python -m pip install -r (Join-Path $repoRoot 'requirements-assistant.txt') -r (Join-Path $repoRoot 'requirements-market.txt') -r (Join-Path $repoRoot 'requirements-research.txt')
 if($LASTEXITCODE -ne 0){throw 'Could not install assistant Python dependencies.'}
 Push-Location (Join-Path $repoRoot 'assistant')
 try { & npm ci; if($LASTEXITCODE -ne 0){throw 'Could not install channel Node dependencies.'} } finally { Pop-Location }
