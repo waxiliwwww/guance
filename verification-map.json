@@ -196,6 +196,20 @@
         "tests.test_goal_budget"
       ],
       "timeout": 30
+    },
+    {
+      "id": "private-migration",
+      "inputs": [
+        "assistant/private_instance_migration.py",
+        "tests/test_private_instance_migration.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_private_instance_migration"
+      ],
+      "timeout": 30
     }
   ]
 }
