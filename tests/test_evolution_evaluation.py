@@ -1,4 +1,4 @@
-import sys,unittest,copy,json
+import sys,unittest,copy,json,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
 import evolution_evaluation as e
@@ -35,4 +35,19 @@ class EvaluationTests(unittest.TestCase):
   forged=copy.deepcopy(validation);forged['proof']['candidate']['source-0']='叫我恋恋就好。';self.assertFalse(e.validate_activation(cycle,self.rules,forged))
   changed=copy.deepcopy(cycle);changed['evidence'][0]['text']='other';self.assertFalse(e.validate_activation(changed,self.rules,validation))
   with self.assertRaises(ValueError):e.parse_answers({'source-0':'partial'},self.plan)
+ def test_task_method_requires_actual_fixture_file_not_self_report(self):
+  self.rules['scope']='task_method';self.plan=e.build_plan(self.sources,self.rules)
+  self.assertFalse(e.decide(self.plan,self.base,self.cand,self.judge())['approved'])
+  with tempfile.TemporaryDirectory() as tmp:
+   proofs={}
+   for name in ('baseline','candidate'):
+    cwd=Path(tmp)/name;e.prepare_task_fixture(cwd)
+    proofs[name]=e.verify_task_fixture(cwd)
+   forged=copy.deepcopy(proofs);forged['candidate']['verified']=True
+   self.assertFalse(e.decide(self.plan,self.base,self.cand,self.judge(),forged)['approved'])
+   cwd=Path(tmp)/'candidate';(cwd/'result.json').write_text(json.dumps({'count':3,'sum':6,'source_sha256':__import__('hashlib').sha256(e.TASK_SOURCE).hexdigest()}))
+   proofs['candidate']=e.verify_task_fixture(cwd)
+   self.assertTrue(e.decide(self.plan,self.base,self.cand,self.judge(),proofs)['approved'])
+   (cwd/'result.json').write_text('{}')
+   self.assertFalse(e.decide(self.plan,self.base,self.cand,self.judge(),proofs)['approved'])
 if __name__=='__main__':unittest.main()
