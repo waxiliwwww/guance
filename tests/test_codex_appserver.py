@@ -140,6 +140,15 @@ class AppServerTests(unittest.TestCase):
   self.assertEqual(sum(e.get('native_type')=='fixture/active' for e in events),2)
   self.assertTrue(all(e['goal']['status']=='active' for e in events if e['type']=='goal'))
   self.assertFalse(any(e.get('native_type')=='fixture/goal' for e in events))
+ def test_named_permissions_reach_native_resume_without_legacy_sandbox_override(self):
+  events=[];a=CodexAppServerAdapter('fixture')
+  config={'provider_options':{'permission_profile':'personal-runtime','permissions.personal-runtime.extends':':workspace'}}
+  with patch.object(a,'command',return_value=[sys.executable,str(self.fixture),'complete']):
+   result=a.run(RunRequest('owner work',self.root,'test',NATIVE,config),events.append,threading.Event())
+  self.assertEqual(result.status,'completed')
+  params=next(e['data']['params'] for e in events if e.get('native_type')=='fixture/request')
+  self.assertEqual(params['permissions'],'personal-runtime');self.assertNotIn('sandbox',params)
+  self.assertNotIn('permission_profile',params['config'])
  def test_silence_requests_one_semantic_update_without_a_canned_phone_reply(self):
   events=[];a=CodexAppServerAdapter('fixture')
   config={'goal_run_limits':{'check_in_seconds':1},'tool_servers':{'personal':{'command':'unused','allowed_tools':['send_update']}}}

@@ -172,9 +172,12 @@ class CodexAppServerAdapter:
                 creationflags=(subprocess.CREATE_NO_WINDOW|CREATE_SUSPENDED) if os.name=='nt' else 0,start_new_session=os.name!='nt')
             if owner_job:owner_job.assign_and_resume(self._child)
             for stream,source in ((self._child.stdout,'stdout'),(self._child.stderr,'stderr')):threading.Thread(target=self._read,args=(stream,source),daemon=True).start()
-            self._rpc('initialize',{'clientInfo':{'name':'guance_agent_runtime','title':'Guance','version':'1.0'},'capabilities':{'experimentalApi':continue_goals or request.context_only}})
+            permission_profile=(request.config.get('provider_options') or {}).get('permission_profile')
+            self._rpc('initialize',{'clientInfo':{'name':'guance_agent_runtime','title':'Guance','version':'1.0'},'capabilities':{'experimentalApi':continue_goals or request.context_only or bool(permission_profile)}})
             self._write({'method':'initialized'})
             params={'cwd':str(Path(request.cwd).resolve()),'model':request.model,'sandbox':'workspace-write','approvalPolicy':'never','config':CodexAdapter.native_config(request.config)}
+            if permission_profile:
+                params.pop('sandbox');params['permissions']=permission_profile
             if request.config.get('instructions') and not base_file:params['developerInstructions']=request.config['instructions']
             # Explicitly refresh app-scoped base on native resume as well as start.
             if base_file:

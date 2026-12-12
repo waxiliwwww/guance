@@ -40,6 +40,9 @@ class CodexAdapter:
         if unknown:
             raise ValueError('Unknown portable runtime configuration: ' + ', '.join(sorted(unknown)))
         options = dict(config.get('provider_options') or {})
+        profile=options.pop('permission_profile',None)
+        if profile is not None and (not isinstance(profile,str) or not re.fullmatch(r'[a-z][a-z0-9_-]{0,63}',profile)):
+            raise ValueError('permission_profile must name an explicitly configured permissions profile')
         if 'goal_run_limits' in config:
             from .run_limits import validate
             validate(config['goal_run_limits'])
@@ -67,6 +70,7 @@ class CodexAdapter:
         return options
 
     def command(self, request: RunRequest) -> list[str]:
+        if (request.config.get('provider_options') or {}).get('permission_profile'):raise ValueError('Named permission profiles require the app-server adapter')
         if request.context_only:raise ValueError('Silent context updates require a harness with append_context support')
         if request.config.get('goal_run_limits'):raise ValueError('Goal run limits require the app-server adapter')
         if request.config.get('continue_goals'):
