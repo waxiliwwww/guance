@@ -135,8 +135,8 @@ class AppServerTests(unittest.TestCase):
   events=[];a=CodexAppServerAdapter('fixture')
   with patch.object(a,'command',return_value=[sys.executable,str(self.fixture),'goal_forever']):
    r=a.run(RunRequest('bounded owner work',self.root,'test',NATIVE,{'continue_goals':True,'goal_run_limits':{'max_turns':2}}),events.append,threading.Event())
-  self.assertEqual(r.status,'yielded');self.assertIn('轮次',r.final_text)
-  self.assertEqual([e['text'] for e in events if e['type']=='checkpoint'],['verified stage 1'])
+  self.assertEqual(r.status,'yielded');self.assertIn('任务还没完成',r.final_text);self.assertNotIn('verified stage',r.final_text)
+  self.assertEqual([e['text'] for e in events if e['type']=='checkpoint'],['verified stage 1','verified stage 2'])
   self.assertEqual(sum(e.get('native_type')=='fixture/active' for e in events),2)
   self.assertTrue(all(e['goal']['status']=='active' for e in events if e['type']=='goal'))
   self.assertFalse(any(e.get('native_type')=='fixture/goal' for e in events))

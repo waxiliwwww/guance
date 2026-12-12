@@ -1,5 +1,6 @@
 """General personal-agent tools, independent of investment tools."""
 from mcp.server.mcpserver import MCPServer
+from typing import Literal
 import runtime_client,shared_history
 
 def build(session_id=''):
@@ -15,10 +16,10 @@ def build(session_id=''):
   from verification import run
   return run(plan_id,task_id,allow_model)
  @app.tool()
- def send_update(channel:str,text:str,request_id:str)->dict:
-  """长任务仍在继续时，将已经取得的重要阶段结果、影响用户决定的新变化或必要问题发给本人。channel沿当前回复渠道weixin/qq；只发本人，不广播。不能发送收件确认、空泛进度、原始工具输出或内部推理。最终答复由渠道自动投递，不用本工具重复发送。request_id稳定唯一，重试沿用相同ID和正文；回执未知时不换ID重发。"""
+ def send_update(channel:str,text:str,request_id:str,kind:Literal['conclusion','decision','blocked'],requires_user:bool=False)->dict:
+  """本人只关心可用结论。kind仅限conclusion（已核实且值得此刻知道的结论）、decision（确需本人决定）、blocked（本人必须解除的外部阻碍）；后两种requires_user须为true。缺数据/未验证/一批刚跑完不是通知理由，应先自行补齐并继续。不要反复解释不能证明什么、列待办或播报步骤。正文先说结论及对本人有何影响，依据按需简短给出。最终答复自动投递，不重复发。channel沿当前微信/QQ，request_id稳定；未知送达不换ID重发。"""
   from personal_updates import send_update as deliver
-  return deliver(channel,text,request_id)
+  return deliver(channel,text,request_id,kind,requires_user)
  @app.tool()
  def get_personal_context(document:str='profile',section:str='')->dict:
   """按需读取同一份个人资料(profile)、人设(persona)或默认约定(defaults)。section可为索引列出的章节原名，空值读取全文。返回原文及版本指纹；资料有日期，旧快照不等于当前事实。只在问题需要时读取，普通闲聊不必查档案。"""

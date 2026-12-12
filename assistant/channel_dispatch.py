@@ -173,13 +173,6 @@ def send_progress_once(db,row,text,ack,expected_status=None):
  except Exception:state='send_unknown'
  db.execute('UPDATE inbox SET ack_status=? WHERE id=?',(state,row['id']));db.commit()
 
-def deliver_checkpoint(channel,job_id,text):
- import notifications
- identity='job-stage:'+job_id+':'+hashlib.sha256(text.encode()).hexdigest()[:20]
- # Full text remains in public transcript; never forward tool/progress events.
- body=text if len(text)<=1700 else text[:1640]+'\n这段较长，全文已保留在这次任务的记录里。'
- return notifications.deliver(identity,body,(channel,),history_channel=channel)
-
 def pump(db,channel,text_of,deliver,ack=None,update=None):
  handled_updates=set()
  for row in db.execute("SELECT * FROM inbox WHERE status='pending' ORDER BY received,id").fetchall():
@@ -198,12 +191,9 @@ def pump(db,channel,text_of,deliver,ack=None,update=None):
     updates=[] if job['id'] in handled_updates else runtime_client.request('/checkpoints?job_id='+job['id']+'&after='+str(row['progress_cursor']))['events']
     handled_updates.add(job['id'])
     if updates:
-     latest=updates[-1];text=latest['payload'].get('text','')
-     try:
-      if text and latest['payload'].get('public') is True:(update or deliver_checkpoint)(channel,job['id'],text)
-     except Exception:
-      db.execute("UPDATE inbox SET error='stage_delivery_unknown' WHERE agent_job_id=?",(job['id'],));db.commit()
-     # The outbox owns dedup/unknown delivery. Advancing never resends an unknown.
+     # Turn completion is not a useful conclusion. Retain stages in history;
+     # intentional owner notifications have one entry: personal.send_update.
+     latest=updates[-1]
      db.execute('UPDATE inbox SET progress_cursor=? WHERE agent_job_id=?',(latest['id'],job['id']));db.commit()
     db.execute("UPDATE inbox SET status=? WHERE id=?",('agent_running' if job['status']=='running' else 'agent_queued',row['id']));db.commit()
   except Exception as exc:

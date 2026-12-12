@@ -223,7 +223,7 @@ class CodexAppServerAdapter:
                     return RunResult(native,final,'failed' if blocked else 'cancelled',blocked or 'Native interrupt completion unavailable; owned process tree stopped',usage)
                 if can_update and not check_in_requested and not communication_attempted and not cancel_event.is_set() and meter.snapshot()['elapsed_seconds']>=meter.limits['check_in_seconds']:
                     check_in_requested=True
-                    receipt=self.steer('应用内部的沟通提醒，不是用户新增任务：用户已等了一会儿。若还需继续，用send_update给当前渠道一句自然、简短且基于实际工作的进展或真实等待原因，再继续原任务。不要播报收到/处理中，不重复原始步骤，不编造新结果，也不要因此扩展研究范围。')
+                    receipt=self.steer('应用内部沟通检查，不是用户新增任务：用户只关心可用结论，不要因为时间到了而汇报。缺数据、少验证等可自行补齐的事项，按已有授权和证据记录继续做，不停在列缺口。只有已核实且值得现在知道的结论、确需本人决定或本人必须解除的外部阻碍才用send_update，明确kind；否则保持安静并继续原任务。不要重复无法证明什么，不扩大范围或重跑已有实验。')
                     emit('communication_check_in',receipt=receipt)
                 try:kind,value=self._events.get(timeout=.1)
                 except queue.Empty:
@@ -263,13 +263,13 @@ class CodexAppServerAdapter:
                         if goal and goal.get('status')=='active':
                             reason=meter.boundary()
                             if reason:
-                                text=(final.strip()+'\n\n' if final.strip() else '')+reason+'。已完成结果和未完成的目标都保留着；这一轮先到这里，继续时仍沿同一段对话。'
+                                if final.strip():emit('checkpoint',text=final,turn_id=turn,goal=goal,public=True)
+                                text='这轮的执行额度用完了，任务还没完成。结果和待办都留着，继续时从这里接着做。'
                                 emit('run_yield',reason=reason,goal=goal,run=meter.snapshot())
                                 return RunResult(native,text,'yielded',None,usage)
                             if final.strip():emit('checkpoint',text=final,turn_id=turn,goal=goal,public=True)
-                            # The public stage result is durable and deliverable before
-                            # the next native turn; reasoning/tool output stays internal.
-                            prompt='继续推进当前已获授权、尚未完成的目标。核对已完成工作，从剩余事项接续；不要重复已经完成的操作。用户插话不等于取消目标。仅在目标真正完成或确需用户决定时交还；普通进度不必播报。'
+                            # Public stage text is retained for history, not auto-pushed.
+                            prompt='继续推进当前已获授权、尚未完成的目标。先复用已验证证据，再解决剩余缺项；缺数据就查授权替代来源，缺验证就补受影响部分，不停在描述缺口。用户插话不等于取消目标。不要重复实验或无边界扩大范围。向本人只给可用结论；只有确需本人决定或外部阻碍只能本人解除时才交还。原生轮次结束或一批做完不等于整个任务完成。'
                             params['input']=self.input(prompt,instructions=input_context)
                             turn=self._rpc('turn/start',params)['turn']['id']
                             with self._state_lock:self._turn_id=turn

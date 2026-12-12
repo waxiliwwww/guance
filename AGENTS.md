@@ -5,7 +5,7 @@
 | 规则 | 由什么拦住 |
 |---|---|
 | 相同输入复用证据；失败/未知不盲重跑；只测受影响项并累计预算 | assistant/verification.py、verification-map.json、tests/test_verification.py |
-| 长任务阶段答复先送达；到限保留未完成状态；不播报模板步骤 | tests/test_goal_checkpoints.py、tests/test_codex_appserver.py；真实原生边界验收记录 |
+| 普通阶段只留历史；主动通知须声明结论/本人决定/本人外部阻碍；到限保留未完成状态 | tests/test_goal_checkpoints.py的自动推送旧行为回植；test_personal_updates真实MCP拒绝进度和可自行解决缺口；test_codex_appserver |
 
 仓库：waxiliwwww/guance（私有）。个人 AI 投研与行情助手；当前ETF观察模块的实现边界仍适用。
 

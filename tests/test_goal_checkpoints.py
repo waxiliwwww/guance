@@ -1,5 +1,5 @@
-"""The reported failure: public stage produced, job still running, phone saw nothing."""
-import sys,unittest,time
+"""Native stage completion is retained, without an unsolicited process report."""
+import sys,unittest,inspect
 from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
@@ -27,28 +27,20 @@ class CheckpointTests(unittest.TestCase):
    for channel,db in f.inboxes.items():d.pump(db,channel,lambda m:m['text'],lambda row,text,error,c=channel:f.deliver(c,row,text,error),ack,update)
   f.pump=pump
  def tearDown(self):self.f.tearDown()
- def test_stage_is_delivered_while_running_then_final_yield_keeps_history(self):
-  f=self.f;message=f.add('qq','keep doing it');f.until(lambda:bool(self.updates))
+ def test_stage_is_recorded_without_push_then_final_yield_keeps_history(self):
+  f=self.f;message=f.add('qq','keep doing it');f.until(lambda:f.row('qq',message)['progress_cursor']>0)
   job=f.store.job(f.row('qq',message)['agent_job_id']);self.assertEqual(job['status'],'running');self.assertFalse(f.sent('qq',message))
-  self.assertEqual(self.updates[0][2],'这一轮的结果已经核实，后面的对照还在继续。')
   for _ in range(3):f.pump()
-  self.assertEqual(len(self.updates),1)
+  self.assertEqual(self.updates,[])
   f.gate.set();f.until(lambda:f.sent('qq',message));job=f.store.job(job['id']);self.assertEqual(job['status'],'yielded');self.assertIsNone(f.row('qq',message)['error'])
   history=f.store.transcript(job['session_id'])['entries'];self.assertEqual(sum(e['kind']=='checkpoint' for e in history),1);self.assertNotIn('private marker',str(history))
   self.assertIn('仍未完成',d.reply_text(job))
- def test_unknown_delivery_is_not_repeated(self):
-  self.fail_send=True;f=self.f;message=f.add('weixin','continue');f.until(lambda:bool(self.updates))
-  for _ in range(4):f.pump()
-  self.assertEqual(len(self.updates),1);self.assertEqual(f.row('weixin',message)['error'],'stage_delivery_unknown')
- def test_original_stage_withholding_is_detected(self):
-  # Reinsert the old effective behavior: running jobs expose no stage answers.
-  original=d.runtime_client.request
-  def old_behavior(path,*args,**kwargs):
-   if path.startswith('/checkpoints?'):return {'events':[]}
-   return original(path,*args,**kwargs)
-  self.f.add('qq','continue')
-  with patch.object(d.runtime_client,'request',side_effect=old_behavior):
-   with self.assertRaises(AssertionError):self.f.until(lambda:bool(self.updates),timeout=.5)
-  self.f.until(lambda:bool(self.updates))
-  self.assertEqual(len(self.updates),1)
+ def test_old_automatic_stage_push_is_detected(self):
+  # Reinsert the real old dispatch branch, then run the same behavioral check.
+  source=inspect.getsource(d.pump).replace("latest=updates[-1]","latest=updates[-1]\n     if update:update(channel,job['id'],latest['payload']['text'])")
+  namespace=dict(vars(d));exec(compile(source,'old-auto-stage-push','exec'),namespace)
+  result=unittest.TestResult()
+  with patch.object(d,'pump',namespace['pump']):
+   CheckpointTests('test_stage_is_recorded_without_push_then_final_yield_keeps_history').run(result)
+  self.assertEqual(len(result.failures),1);self.assertEqual(result.errors,[])
 if __name__=='__main__':unittest.main()
