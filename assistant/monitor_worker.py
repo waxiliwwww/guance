@@ -87,6 +87,8 @@ def run():
  instance=socket.socket();instance.bind(('127.0.0.1',18880));instance.listen(1)
  notifications.recover_interrupted()
  status(phase='starting');threading.Thread(target=heartbeat,daemon=True).start()
+ from research_maintenance import run as continue_research
+ threading.Thread(target=continue_research,daemon=True,name='research-maintenance').start()
  threading.Thread(target=immediate_loop,daemon=True).start()
  while True:
   try:

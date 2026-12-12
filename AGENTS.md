@@ -2,10 +2,13 @@
 
 修改后的固定验证入口见 VERIFICATION.md：先规划受影响检查，再复用原证据，只补缺项；同任务沿用稳定task_id，不通过换标识重置预算。模型试验默认关闭。不得用全套重跑或重复模型抽样代替范围判断。
 
+前向研究续接见RESEARCH_CONTINUATION.md：收盘后按日去重采集；旧证据复用，冻结窗口齐全才打开收益。失败转交同一会话的去重修复任务，不因一批研究结束而丢掉待续接工作。
+
 | 规则 | 由什么拦住 |
 |---|---|
 | 相同输入复用证据；失败/未知不盲重跑；只测受影响项并累计预算 | assistant/verification.py、verification-map.json、tests/test_verification.py |
 | 普通阶段只留历史；主动通知须声明结论/本人决定/本人外部阻碍；到限保留未完成状态 | tests/test_goal_checkpoints.py的自动推送旧行为回植；test_personal_updates真实MCP拒绝进度和可自行解决缺口；test_codex_appserver |
+| 数据采集日期先认领，重启不重发未知请求；前向冻结期不提前看收益，同一缺项不重复启动修复 | tests/test_research_maintenance.py实际SQLite日期/失败/修复回执；真实更新快照与原封存计划readiness回读 |
 
 仓库：waxiliwwww/guance（私有）。个人 AI 投研与行情助手；当前ETF观察模块的实现边界仍适用。
 

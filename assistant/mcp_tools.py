@@ -24,6 +24,8 @@ def status():
   if result[name].get('updated'):
    result[name]['heartbeat_age_seconds']=round(time.time()-result[name]['updated'],1)
    result[name]['heartbeat_recent']=result[name]['heartbeat_age_seconds']<120
+ maintenance=DATA/'research-maintenance'
+ result['research_continuation']={k:json.loads((maintenance/f).read_text(encoding='utf8')) if (maintenance/f).exists() else None for k,f in [('settings','settings.json'),('state','status.json'),('worker','heartbeat.json')]}
  try:
   import runtime_client
   result['agent_runtime']=runtime_client.request('/status')
