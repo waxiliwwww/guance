@@ -52,7 +52,10 @@
         "assistant/agent_runtime/store.py",
         "assistant/agent_runtime/server.py",
         "tests/test_goal_checkpoints.py",
-        "tests/test_channel_dispatch.py"
+        "tests/test_channel_dispatch.py",
+        "assistant/evolution.py",
+        "assistant/agent_runtime/service.py",
+        "assistant/evolution_observations.py"
       ],
       "command": [
         "{python}",
@@ -74,7 +77,8 @@
         "tests/test_agent_runtime_service.py",
         "tests/test_conversation_transcript.py",
         "tests/test_context_updates.py",
-        "assistant/agent_runtime/goal_budget.py"
+        "assistant/agent_runtime/goal_budget.py",
+        "assistant/evolution_observations.py"
       ],
       "command": [
         "{python}",
@@ -93,7 +97,8 @@
         "assistant/instance.py",
         "assistant/agent_runtime/run_limits.py",
         "tests/test_dialogue.py",
-        "tests/test_portable_instance.py"
+        "tests/test_portable_instance.py",
+        "assistant/evolution.py"
       ],
       "command": [
         "{python}",
