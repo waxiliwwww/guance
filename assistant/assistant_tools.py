@@ -6,6 +6,18 @@ import runtime_client,shared_history
 def build(session_id=''):
  app=MCPServer('个人助手',version='1.0')
  @app.tool()
+ def get_learning_state()->dict:
+  """读取本人实例已学习的表达偏好及近期任务经验。候选不等于已验证结论或新授权；遇到重复失败时先复用来源与证据，普通闲聊不必调用。"""
+  from paths import DATA
+  import evolution,evolution_observations
+  return {'preferences':evolution.status(DATA),'experiences':evolution_observations.read_state(DATA)}
+ @app.tool()
+ def record_task_lesson(job_id:str,text:str,evidence_path:str='')->dict:
+  """为当前逻辑会话已结束的真实任务记录一条待验证经验，附已有证据文件。只存候选，不自动修改人设、权限、预算、交易策略或代码；不保存私密推理，不用自报成功代替验证。相同任务与内容去重。"""
+  from paths import DATA
+  from evolution_observations import record_lesson
+  return record_lesson(DATA,session_id,job_id,text,evidence_path)
+ @app.tool()
  def plan_verification(repository:str,base:str,task_id:str)->dict:
   """已授权开发任务先规划受影响验证：读取仓库verification-map.json、Git改动、同一实例证据账本，返回只需补测的项目与可复用证据。task_id沿同一个真实任务保持稳定，不换ID绕过预算；没有映射的可执行改动须先补范围。普通闲聊不调用。"""
   from verification import plan,summary

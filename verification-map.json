@@ -118,7 +118,9 @@
         "assistant/agent_runtime/server.py",
         "assistant/agent_runtime/store.py",
         "tests/test_personal_history_mcp.py",
-        "tests/test_personal_property_mcp.py"
+        "tests/test_personal_property_mcp.py",
+        "assistant/evolution.py",
+        "assistant/evolution_observations.py"
       ],
       "command": [
         "{python}",

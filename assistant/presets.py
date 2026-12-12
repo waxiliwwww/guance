@@ -8,7 +8,7 @@ CHAT_TOOLS=READ_TOOLS+['search_instruments','manage_watchlist','manage_group','m
 
 def personal_server():
  return {'command':sys.executable,'args':[str(REPO/'assistant'/'assistant_tools.py')],
-         'logical_session_arg':'--session-id','allowed_tools':['send_file','send_update','get_agent_tasks','get_conversation_history','get_personal_context','plan_verification','run_verification'],'approval':'preauthorized'}
+         'logical_session_arg':'--session-id','allowed_tools':['send_file','send_update','get_agent_tasks','get_conversation_history','get_personal_context','plan_verification','run_verification','get_learning_state','record_task_lesson'],'approval':'preauthorized'}
 
 def with_session_context(session,config):
  if session['key'].startswith('guance-monitor'):return config

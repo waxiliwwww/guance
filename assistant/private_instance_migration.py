@@ -4,7 +4,7 @@ import argparse,hashlib,json,os,shutil,sqlite3,stat,tempfile,zipfile
 from pathlib import Path,PurePosixPath
 
 FILES=('conversation.sqlite','agent-runtime/runtime.sqlite','agent-runtime/channel-state.sqlite','agent-runtime/dialogue.json','agent-runtime/skills.json')
-TREES=('workspace','dialogue','dialogue-research','verification','research-maintenance')
+TREES=('workspace','dialogue','dialogue-research','verification','research-maintenance','evolution')
 MAX_BYTES=2*1024**3
 
 def digest(data):return hashlib.sha256(data).hexdigest()

@@ -82,6 +82,11 @@ class RuntimeService:
         while not self.stop_event.is_set():
             try:deliver_pending(self.store);self.last_delivery_error=None
             except Exception as exc:self.last_delivery_error=type(exc).__name__+': '+str(exc)[:200]
+            try:
+                from evolution_observations import collector
+                collector(self.store.directory.parent)
+                self.last_learning_error=None
+            except Exception as exc:self.last_learning_error=type(exc).__name__+': '+str(exc)[:200]
             self.stop_event.wait(10)
     def _worker(self):
         while not self.stop_event.is_set():
@@ -135,6 +140,7 @@ class RuntimeService:
         return dict(running=any(t.is_alive() for t in self.threads) and not self.stop_event.is_set(),draining=self.draining,started_at=self.started_at,max_workers=self.max_workers,
             worker_threads_alive=sum(t.is_alive() for t in self.threads),last_error=self.last_error,
             delivery_running=bool(self.delivery_thread and self.delivery_thread.is_alive()),delivery_error=self.last_delivery_error,
+            learning_error=getattr(self,'last_learning_error',None),
             active_job_ids=active,counts=self.store.counts(),providers=self.registry.capabilities(),automatic_replay=False)
     def close(self):
         self.stop_event.set();self.wake.set()

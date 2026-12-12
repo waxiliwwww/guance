@@ -36,7 +36,7 @@ class HistoryMCPTests(unittest.IsolatedAsyncioTestCase):
     self.assertEqual(export['session_id'],b['id']);self.assertEqual(export['tool_servers']['personal']['args'][-2:],['--session-id',b['id']])
     locator=root/'instance.json';locator.write_text(json.dumps({'schema_version':1,'instance_id':'isolated','data_root':str(data),'runtime_url':'http://127.0.0.1:'+str(server.server_port)}),encoding='utf8')
     standalone=root/'standalone';standalone.mkdir();source=Path(__file__).resolve().parents[1]/'assistant'
-    for name in ('assistant_tools.py','conversation_history.py','runtime_client.py','shared_history.py','paths.py','instance.py','agent_config.py'):shutil.copy2(source/name,standalone/name)
+    for name in ('assistant_tools.py','conversation_history.py','runtime_client.py','shared_history.py','paths.py','instance.py','agent_config.py','evolution.py','evolution_observations.py'):shutil.copy2(source/name,standalone/name)
     guard=standalone/'entry.py'
     guard.write_text("import sys,runpy\nclass NoFinance:\n def find_spec(self,fullname,path=None,target=None):\n  if fullname=='mcp_tools' or fullname=='etfmonitor' or fullname.startswith('etfmonitor.'):\n   raise RuntimeError('history must not depend on finance')\n  return None\nsys.meta_path.insert(0,NoFinance())\nrunpy.run_path("+repr(str(standalone/'assistant_tools.py'))+",run_name='__main__')\n",encoding='utf8')
     env={**os.environ,'PERSONAL_AGENT_INSTANCE':str(locator),'PERSONAL_AGENT_DATA_DIR':str(data),'PYTHONIOENCODING':'utf-8'}
@@ -50,6 +50,13 @@ class HistoryMCPTests(unittest.IsolatedAsyncioTestCase):
        self.assertFalse(result.is_error)
        text=''.join(x.text for x in result.content if hasattr(x,'text'));self.assertIn(expected,text);self.assertNotIn('OTHER_SCOPE_SECRET',text)
        value=json.loads(text);self.assertEqual(value['session_id'],a['id']);self.assertNotIn('runtime_error',value)
+      learned=await client.call_tool('record_task_lesson',{'job_id':j['id'],'text':'Completed task readback is evidence; do not infer success from exit alone.'})
+      self.assertFalse(learned.is_error)
+      state=await client.call_tool('get_learning_state',{})
+      self.assertFalse(state.is_error)
+      self.assertIn('candidate',''.join(x.text for x in state.content if hasattr(x,'text')))
+      denied=await client.call_tool('record_task_lesson',{'job_id':other['id'],'text':'wrong session'})
+      self.assertTrue(denied.is_error)
       end=await client.call_tool('get_conversation_history',{'query':'MID_SCOPE_A','before':1})
       value=json.loads(''.join(x.text for x in end.content if hasattr(x,'text')))
       self.assertEqual(value['entries'],[]);self.assertNotIn('legacy_channel_turns',value)

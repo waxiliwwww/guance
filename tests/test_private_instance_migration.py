@@ -19,10 +19,13 @@ class MigrationTests(unittest.TestCase):
  def test_roundtrip_keeps_history_and_moves_runtime_paths_without_account_files(self):
   with tempfile.TemporaryDirectory() as t:
    b=Path(t);old,root,session=self.fixture(b);archive=b/'private.zip'
+   import evolution
+   evolution.ingest(root,'qq','real-correction','不要背我的资料')
    exported=export_instance(root,old,archive)
    with zipfile.ZipFile(archive) as z:
     self.assertFalse(any('token' in x or '/state/' in x for x in z.namelist()))
    new=b/'clone';locator=b/'new-instance.json';value=import_instance(archive,new,locator)
+   self.assertEqual(evolution.status(new/'data/assistant')['rules'],evolution.status(root)['rules'])
    store=RuntimeStore(new/'data/assistant/agent-runtime');s=store.session(session['id'])
    self.assertEqual(s['cwd'],str(new/'data/assistant/workspace'));self.assertIsNone(s['native_session_id'])
    self.assertIn(str(new),s['config']['tool_servers']['test']['command'])
