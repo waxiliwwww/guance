@@ -210,6 +210,26 @@
         "tests.test_private_instance_migration"
       ],
       "timeout": 30
+    },
+    {
+      "id": "live-dialogue-manual",
+      "kind": "model",
+      "tools": [
+        "codex"
+      ],
+      "inputs": [
+        "tests/live_dialogue_acceptance.py"
+      ],
+      "command": [
+        "{python}",
+        "tests/live_dialogue_acceptance.py",
+        "--cases",
+        "data/private-cases.json",
+        "--output",
+        "data/assistant/dialogue-research/authorized-trial",
+        "--run"
+      ],
+      "timeout": 620
     }
   ]
 }
