@@ -248,6 +248,20 @@
         "tests.test_assistant_storage"
       ],
       "timeout": 30
+    },
+    {
+      "id": "evolution-core",
+      "inputs": [
+        "assistant/evolution.py",
+        "tests/test_evolution.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_evolution"
+      ],
+      "timeout": 30
     }
   ]
 }
