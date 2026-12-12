@@ -283,6 +283,20 @@
         "tests.test_evolution_observations"
       ],
       "timeout": 30
+    },
+    {
+      "id": "evolution-evaluation",
+      "inputs": [
+        "assistant/evolution_evaluation.py",
+        "tests/test_evolution_evaluation.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_evolution_evaluation"
+      ],
+      "timeout": 30
     }
   ]
 }
