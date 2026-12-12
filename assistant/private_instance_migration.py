@@ -4,7 +4,7 @@ import argparse,hashlib,json,os,shutil,sqlite3,stat,tempfile,zipfile
 from pathlib import Path,PurePosixPath
 
 FILES=('conversation.sqlite','agent-runtime/runtime.sqlite','agent-runtime/channel-state.sqlite','agent-runtime/dialogue.json','agent-runtime/skills.json')
-TREES=('workspace','dialogue','verification','research-maintenance')
+TREES=('workspace','dialogue','dialogue-research','verification','research-maintenance')
 MAX_BYTES=2*1024**3
 
 def digest(data):return hashlib.sha256(data).hexdigest()
@@ -98,6 +98,28 @@ def import_instance(archive,repo,locator):
   for rel in ('agent-runtime/dialogue.json','agent-runtime/skills.json','research-maintenance/registered.json'):
    p=stage/'assistant'/rel
    if p.exists():p.write_text(json.dumps(relocate(json.loads(p.read_text(encoding='utf-8-sig')),old_root,str(target),old_repo,str(repo)),ensure_ascii=False,indent=2),encoding='utf8')
+  missing_skills=[]
+  skill_path=stage/'assistant/agent-runtime/skills.json'
+  if skill_path.exists():
+   import re
+   skills=json.loads(skill_path.read_text(encoding='utf8'))
+   home=Path(os.environ.get('CODEX_HOME',str(Path.home()/'.codex'))).expanduser().resolve()
+   for item in skills.get('skills',[]):
+    name=item.get('name','')
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*',name) or name in ('.','..'):raise ValueError('Invalid migrated skill name')
+    entry=home/'skills'/name/'SKILL.md';item['path']=str(entry)
+    item['enabled']=entry.is_file()
+    if not item['enabled']:
+     missing_skills.append(name);item['migration_note']='Install this skill on the receiving machine before enabling'
+   skill_path.write_text(json.dumps(skills,ensure_ascii=False,indent=2),encoding='utf8')
+  maintenance=stage/'assistant/research-maintenance/settings.json'
+  requires_snapshot=(stage/'assistant/research-maintenance/registered.json').exists() or maintenance.exists()
+  if requires_snapshot:
+   maintenance.parent.mkdir(parents=True,exist_ok=True)
+   settings=json.loads(maintenance.read_text(encoding='utf8')) if maintenance.exists() else {}
+   settings['auto_repair']=False
+   settings['migration_note']='Research snapshots are not in this personal archive; restore and verify them before enabling model auto_repair. Existing registrations and sample ledger remain reserved.'
+   maintenance.write_text(json.dumps(settings,ensure_ascii=False,indent=2),encoding='utf8')
   database=stage/'assistant/agent-runtime/runtime.sqlite'
   if database.exists():
    with closing(sqlite3.connect(database)) as db:
@@ -117,7 +139,7 @@ def import_instance(archive,repo,locator):
   if (stage/'research-ledger').exists():os.rename(stage/'research-ledger',ledger)
   locator.parent.mkdir(parents=True,exist_ok=True)
   with locator.open('x',encoding='utf8') as stream:json.dump({'schema_version':1,'instance_id':manifest['instance_id'],'data_root':str(target),'code_root':str(repo/'assistant'),'runtime_url':'http://127.0.0.1:18882','default_session':'owner-default'},stream,ensure_ascii=False,indent=2)
- return {'data_root':str(target),'locator':str(locator),'logical_history':'preserved','native_session':'new native session with existing public-history handover','reconnect':['model_login','weixin','qq']}
+ return {'data_root':str(target),'locator':str(locator),'logical_history':'preserved','native_session':'new native session with existing public-history handover','reconnect':['model_login','weixin','qq'],'missing_skills':missing_skills,'research_snapshot_restore_required':requires_snapshot,'model_auto_repair_enabled':False if requires_snapshot else None}
 
 def main():
  p=argparse.ArgumentParser();sub=p.add_subparsers(dest='action',required=True)

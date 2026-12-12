@@ -1,6 +1,7 @@
 from contextlib import closing
 import json,sqlite3,sys,tempfile,unittest,zipfile
 from pathlib import Path
+from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
 from private_instance_migration import export_instance,import_instance
 from agent_runtime.store import RuntimeStore
@@ -32,6 +33,22 @@ class MigrationTests(unittest.TestCase):
    self.assertEqual(json.loads(locator.read_text())['data_root'],value['data_root'])
    with self.assertRaises(ValueError):import_instance(archive,new,locator)
    with self.assertRaises(ValueError):export_instance(root,old,archive)
+ def test_receiving_skill_paths_and_research_repair_are_safe(self):
+  with tempfile.TemporaryDirectory() as t:
+   b=Path(t);repo,root,_=self.fixture(b)
+   (root/'agent-runtime/skills.json').write_text(json.dumps({'version':1,'skills':[{'name':'available','path':'C:/old-user/.codex/skills/available/SKILL.md','enabled':True},{'name':'missing','path':'C:/old-user/.codex/skills/missing/SKILL.md','enabled':True}]}))
+   maintenance=root/'research-maintenance';maintenance.mkdir();(maintenance/'settings.json').write_text('{"enabled":true,"auto_repair":true}');(maintenance/'registered.json').write_text('[{"plan_id":"keep-reservation"}]')
+   proof=root/'dialogue-research/old-acceptance';proof.mkdir(parents=True);(proof/'proof.json').write_text('{"failed_attempt":true,"no_repeat":true}')
+   home=b/'new-codex-home';entry=home/'skills/available/SKILL.md';entry.parent.mkdir(parents=True);entry.write_text('real skill entry')
+   archive=b/'private.zip';export_instance(root,repo,archive)
+   with patch.dict('os.environ',{'CODEX_HOME':str(home)}):value=import_instance(archive,b/'new',b/'locator.json')
+   new=Path(value['data_root']);skills=json.loads((new/'agent-runtime/skills.json').read_text())['skills']
+   self.assertEqual(skills[0]['path'],str(entry));self.assertTrue(skills[0]['enabled']);self.assertFalse(skills[1]['enabled']);self.assertEqual(value['missing_skills'],['missing'])
+   import identity
+   with patch.object(identity,'DATA',new):self.assertEqual(identity.skills(),[{'name':'available','path':str(entry.resolve())}])
+   settings=json.loads((new/'research-maintenance/settings.json').read_text());self.assertFalse(settings['auto_repair']);self.assertTrue(settings['enabled']);self.assertTrue(value['research_snapshot_restore_required'])
+   self.assertEqual(json.loads((new/'research-maintenance/registered.json').read_text())[0]['plan_id'],'keep-reservation')
+   self.assertTrue(json.loads((new/'dialogue-research/old-acceptance/proof.json').read_text())['no_repeat'])
  def test_active_export_refused_and_missing_or_tampered_files_rejected(self):
   with tempfile.TemporaryDirectory() as t:
    b=Path(t);repo,root,s=self.fixture(b);store=RuntimeStore(root/'agent-runtime');j=store.submit(s['id'],'waiting task','two')
