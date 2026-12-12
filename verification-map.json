@@ -73,7 +73,8 @@
         "assistant/agent_runtime/session_tools.py",
         "tests/test_agent_runtime_service.py",
         "tests/test_conversation_transcript.py",
-        "tests/test_context_updates.py"
+        "tests/test_context_updates.py",
+        "assistant/agent_runtime/goal_budget.py"
       ],
       "command": [
         "{python}",
