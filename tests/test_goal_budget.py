@@ -18,6 +18,7 @@ class GoalBudgetTests(unittest.TestCase):
    self.assertEqual(value['used']['turns'],3);self.assertEqual(value['remaining']['max_turns'],0)
    value=prepare(store,s,j,{'continue_goals':True,'goal_run_limits':{'max_turns':99}})
    self.assertEqual(value['limits']['max_turns'],3)
+   self.assertEqual(prepare(store,s,j,{'continue_goals':False})['remaining']['max_turns'],0)
  def test_exhausted_goal_does_not_block_or_continue_ordinary_chat(self):
   with tempfile.TemporaryDirectory() as t:
    store=RuntimeStore(t);s=store.create_session('owner','codex','model',t)

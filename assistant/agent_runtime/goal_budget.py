@@ -37,12 +37,12 @@ def _used(db, session_id, key, current=None):
     return used,unknown
 
 def prepare(store, session, job, config):
-    if not config.get('continue_goals') or job.get('context_only'):return None
+    explicit=_owner_command(job['prompt'])=='/goal' or config.get('goal_intent')=='continue'
+    if job.get('context_only') or not (config.get('continue_goals') or explicit):return None
     with store.connect() as db:
         goal_row=db.execute("SELECT payload FROM events WHERE session_id=? AND type='goal' ORDER BY id DESC LIMIT 1",(session['id'],)).fetchone()
         goal=json.loads(goal_row['payload']).get('goal') if goal_row else None
         if not goal or goal.get('status') not in ('active','complete','paused','blocked'):return None
-        explicit=_owner_command(job['prompt'])=='/goal' or config.get('goal_intent')=='continue'
         if goal.get('status')!='active' and not explicit:return None
         key=_goal_key(session['id'],goal);_schema(db)
         row=db.execute('SELECT * FROM goal_allowances WHERE session_id=?',(key,)).fetchone()
