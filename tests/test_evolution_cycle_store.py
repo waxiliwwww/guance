@@ -42,6 +42,20 @@ class CycleStoreTests(unittest.TestCase):
    self.assertTrue(store.grant(root,'owner:1',delta,'Owner explicitly approved one new cycle')['reused'])
    with self.assertRaises(ValueError):store.grant(root,'owner:1',{**delta,'calls':5},'Owner explicitly approved one new cycle')
    with self.assertRaises(ValueError):store.grant(root,'owner:2',delta,'')
+ def test_cancel_pending_vetoes_submission_and_activation_without_losing_usage(self):
+  with tempfile.TemporaryDirectory() as root:
+   self.cycle(root);self.finish(root,'cycle','propose')
+   reservation=store.reserve_stage(root,'cycle','baseline','cycle:baseline');store.bind_job(root,'cycle','baseline','actual-baseline-job')
+   cancelled=store.request_cancel_pending(root,'owner:rollback');self.assertEqual(cancelled['cycles'],['cycle'])
+   self.assertTrue(store.get_cycle(root,'cycle')['cancel_requested'])
+   self.assertEqual(store.reserve_stage(root,'cycle','baseline','cycle:baseline')['reason'],'cancel_requested')
+   store.finish_stage(root,'cycle','baseline','failed',9,17,{'cancelled_by_owner':True})
+   self.assertEqual(store.status(root)['budget']['used'],{'calls':2,'seconds':10,'usage_units':27})
+   self.assertTrue(store.request_cancel_pending(root,'owner:rollback')['reused'])
+   self.assertEqual(store.reject(root,'cycle','Owner cancelled')['status'],'rejected')
+   with self.assertRaisesRegex(ValueError,'cancelled'):store.activate(root,'cycle',{'scope':'dialogue','instruction':'short answer','reason':'feedback'},{'approved':True})
+   self.cycle(root,'later');self.assertFalse(store.get_cycle(root,'later')['cancel_requested'])
+   self.assertEqual(store.reserve_stage(root,'later','propose','later:propose')['status'],'reserved')
  def test_overlay_requires_retained_judge_proof_and_versions_rollback(self):
   # The semantic evaluator is independently tested by its module; this fixture
   # exercises the storage boundary and immutable activation/rollback transactions.

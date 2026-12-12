@@ -25,6 +25,8 @@ def _db(root):
  CREATE TABLE IF NOT EXISTS grants(id TEXT PRIMARY KEY,delta TEXT NOT NULL,authorization TEXT NOT NULL,result TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS versions(id INTEGER PRIMARY KEY,parent_id INTEGER,cycle_id TEXT,rules TEXT NOT NULL,validation TEXT NOT NULL,action TEXT NOT NULL,created REAL NOT NULL);
  CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY CHECK(id=1),version_id INTEGER);
+ CREATE TABLE IF NOT EXISTS cancellations(cycle_id TEXT PRIMARY KEY,request_id TEXT NOT NULL,reason TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS cancel_requests(id TEXT PRIMARY KEY,reason TEXT NOT NULL,cycles TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS rollbacks(id TEXT PRIMARY KEY,result TEXT NOT NULL);
  INSERT OR IGNORE INTO current VALUES(1,NULL);''')
   db.execute('INSERT OR IGNORE INTO allowance VALUES(1,?,0,0,0)',(_json(DEFAULTS),))
@@ -39,7 +41,9 @@ def _stage(row):
 def _cycle(db,identity):
  row=db.execute('SELECT * FROM cycles WHERE id=?',(identity,)).fetchone()
  if not row:raise ValueError('Unknown evolution cycle')
- value=dict(row);value['evidence']=json.loads(value['evidence']);value['stages']={r['stage']:_stage(r) for r in db.execute('SELECT * FROM stages WHERE cycle_id=?',(identity,))};return value
+ value=dict(row);value['evidence']=json.loads(value['evidence']);value['stages']={r['stage']:_stage(r) for r in db.execute('SELECT * FROM stages WHERE cycle_id=?',(identity,))}
+ cancelled=db.execute('SELECT reason FROM cancellations WHERE cycle_id=?',(identity,)).fetchone()
+ value['cancel_requested']=bool(cancelled);value['cancel_reason']=cancelled['reason'] if cancelled else None;return value
 
 def _budget(db):
  row=db.execute('SELECT * FROM allowance WHERE id=1').fetchone();limits=json.loads(row['limits']);used={k:row[k] for k in DEFAULTS}
@@ -67,6 +71,7 @@ def reserve_stage(root,cycle_id,stage,request_id):
  if stage not in STAGES or not isinstance(request_id,str) or not 1<=len(request_id)<=500:raise ValueError('Invalid stage/request id')
  with _db(root) as db:
   cycle=_cycle(db,cycle_id);old=cycle['stages'].get(stage)
+  if cycle['cancel_requested']:return {'status':'blocked','reason':'cancel_requested','reused':False,'job_id':old['job_id'] if old else None,'remaining':_budget(db)['remaining']}
   if old:
    if old['request_id']!=request_id:raise ValueError('Stage already reserved with another request id')
    return {**old,'reused':True,'remaining':_budget(db)['remaining']}
@@ -130,6 +135,7 @@ def activate(root,cycle_id,rules,validation):
  encoded=_json(rules)
  with _db(root) as db:
   cycle=_cycle(db,cycle_id)
+  if cycle['cancel_requested']:raise ValueError('Owner cancelled this pending evolution cycle')
   if cycle['status']=='applied':
    old=db.execute('SELECT * FROM versions WHERE id=?',(cycle['version_id'],)).fetchone()
    if old['rules']!=encoded or old['validation']!=_json(validation):raise ValueError('Applied evidence cannot change')
@@ -182,3 +188,21 @@ def grant(root,grant_id,delta,authorization):
   limits={k:max(budget['limits'][k],math.ceil(budget['used'][k]))+delta[k] for k in DEFAULTS}
   db.execute('UPDATE allowance SET limits=? WHERE id=1',(_json(limits),));result={'limits':limits,'used':budget['used'],'reused':False}
   db.execute('INSERT INTO grants VALUES(?,?,?,?)',(grant_id,_json(delta),authorization,_json(result)));return result
+
+def request_cancel_pending(root,request_id,reason='Owner rolled back learning'):
+    """Owner control action: atomically veto pending reservations/activation.
+
+    Existing jobs are not erased or marked completed: the loop cancels/polls
+    their bound IDs and records actual terminal usage before rejecting them.
+    """
+    if not isinstance(request_id,str) or not 1<=len(request_id)<=600 or not isinstance(reason,str) or not 1<=len(reason)<=4000:raise ValueError('Stable cancellation request and reason required')
+    with _db(root) as db:
+        old=db.execute('SELECT * FROM cancel_requests WHERE id=?',(request_id,)).fetchone()
+        if old:
+            if old['reason']!=reason:raise ValueError('Cancellation id refers to another reason')
+            return {'cycles':json.loads(old['cycles']),'reused':True}
+        rows=db.execute("SELECT id FROM cycles WHERE status IN ('candidate','running','frozen') OR EXISTS (SELECT 1 FROM stages WHERE cycle_id=cycles.id AND status='reserved') ORDER BY created").fetchall()
+        identities=[row['id'] for row in rows]
+        for identity in identities:db.execute('INSERT OR IGNORE INTO cancellations VALUES (?,?,?)',(identity,request_id,reason))
+        db.execute('INSERT INTO cancel_requests VALUES (?,?,?)',(request_id,reason,_json(identities)))
+        return {'cycles':identities,'reused':False}
