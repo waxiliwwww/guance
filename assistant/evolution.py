@@ -83,6 +83,13 @@ def _record(root,source,message_id,text,kind,allow_apply):
 
 def ingest(root,channel,message_id,text):
  if channel not in CHANNELS:raise ValueError('Only authenticated owner channels can supply feedback')
+ if not isinstance(message_id,str) or not 1<=len(message_id)<=500:raise ValueError('Stable message_id required')
+ if not isinstance(text,str) or not text.strip():raise ValueError('Nonempty authentic feedback/evidence required')
+ # Learning candidates are feedback, not a second transcript of every greeting.
+ # Cues only determine whether to retain a candidate; they never authorize rules.
+ cue=r'别|不要|不用|不必|我希望|我喜欢|我不喜欢|偏好|纠正|不对|错了|说过|机械|生硬|AI味|太长|啰嗦|以后|今后|默认|记住|自我介绍|步骤回执|收件回执|(?:回复|回答|说话).{0,20}(?:长|短|风格|语气|口吻|自然)'
+ if not _classify(text) and not re.search(cue,text,re.I):
+  return {'classification':'ignored_not_feedback','reused':False}
  return _record(root,channel,message_id,text,'owner_feedback',True)
 
 def record_evidence(root,source,event_id,text,kind='error'):
