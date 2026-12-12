@@ -60,6 +60,16 @@ class LoopTests(unittest.TestCase):
   jobs=self.store.jobs()
   flags=[j['config'].get('evolution_task_fixture',False) for j in jobs]
   self.assertEqual(sum(flags),2)
+ def test_restart_delivers_applied_result_after_crash_before_notification_once(self):
+  for stage in loop.STAGES:self.tick();self.complete(stage);self.tick()
+  with patch.object(loop,'_notify',side_effect=RuntimeError('crash before notification payload')):
+   with self.assertRaises(RuntimeError):self.tick()
+  self.assertEqual(core.get_cycle(self.root,self.cycle['id'])['status'],'applied')
+  self.assertEqual(self.notify,[])
+  self.assertEqual(self.tick()['phase'],'terminal_delivery_recovered')
+  self.assertEqual(len(self.notify),1)
+  self.assertEqual(self.tick()['phase'],'no_evidence')
+  self.assertEqual(len(self.notify),1)
  def test_budget_and_final_delivery_have_distinct_durable_outbox_keys(self):
   import notifications
   with patch.object(notifications,'DB',self.root/'delivery.sqlite'),patch.object(notifications,'send_qq',return_value={}),patch.object(notifications.shared_history,'record'):

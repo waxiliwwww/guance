@@ -47,7 +47,46 @@ def current_context(root,owner):
 
 def _notify(root,cycle,text,notify,kind):
  channels=tuple(sorted({x['source'] for x in cycle['evidence'] if x['source'] in ('qq','weixin')})) or ('weixin','qq')
- return notify('evolution:'+digest([cycle['id'],kind]),text,channels)
+ path=Path(root)/'evolution/cycles'/cycle['id']/'notifications'/(digest(kind)+'.json')
+ payload={'identity':'evolution:'+digest([cycle['id'],kind]),'kind':kind,'text':text,'channels':list(channels)}
+ if path.exists():
+  record=read(path)
+  if record['payload']!=payload:raise ValueError('Evolution notification payload changed')
+  if 'receipt' in record:return record['receipt']
+ else:
+  record={'payload':payload};save(path,record)
+ receipt=notify(payload['identity'],payload['text'],tuple(payload['channels']))
+ save(path,{**record,'receipt':receipt})
+ return receipt
+
+def _applied_text(cycle):
+ rules=cycle['stages']['propose']['result']
+ text='这次表达改进已通过同题对照和独立上下文盲评，已应用到日常助手。' if rules['scope']=='dialogue' else '这次方法改进已通过隔离目录的备源CSV恢复与实际计算验证，已启用；验证范围仅覆盖这类资料恢复任务。'
+ return text+'旧版和验证记录都保留，可发送“撤销上次学习”恢复。'
+
+def recover_terminal_notifications(root,cycles,notify):
+ for cycle in cycles:
+  if cycle['status'] not in ('applied','rejected'):continue
+  folder=Path(root)/'evolution/cycles'/cycle['id']/'notifications'
+  records=[read(p) for p in folder.glob('*.json')]
+  terminal=[r for r in records if not r['payload']['kind'].startswith('budget:')]
+  if terminal:
+   for record in terminal:
+    if 'receipt' not in record:
+     p=record['payload'];receipt=_notify(root,cycle,p['text'],notify,p['kind'])
+     return {'phase':'terminal_delivery_recovered','cycle_id':cycle['id'],'delivery':receipt}
+   continue
+  if cycle['status']=='applied':kind='applied';text=_applied_text(cycle)
+  elif str(cycle.get('reason','')).startswith('Owner '):continue
+  else:
+   bad=next((s for s in cycle['stages'].values() if s['status'] in ('failed','unknown')),None)
+   if bad and str(cycle.get('reason','')).startswith('Invalid '):
+    kind='invalid:'+bad['stage'];text='这次改法没能通过完整验证，保留原设置；失败记录已经存下，不会反复试。'
+   elif bad:
+    kind='unknown:'+bad['stage'];text='这次自动改进没有取得完整验证结果，已保留记录并停止，不会重复调用。'
+   else:kind='rejected';text='这次改法没有胜过原设置，已保留对照结果，日常设置保持原样。'
+  receipt=_notify(root,cycle,text,notify,kind)
+  return {'phase':'terminal_delivery_recovered','cycle_id':cycle['id'],'delivery':receipt}
 
 def _meter(job):
  from datetime import datetime
@@ -85,6 +124,8 @@ def tick(root,service,notify=None):
  if notify is None:
   from notifications import deliver
   notify=deliver
+ recovered=recover_terminal_notifications(root,core.list_cycles(root),notify)
+ if recovered:return recovered
  owner=service.store.session(key='owner-default')
  if not owner:return {'phase':'no_owner_session'}
  cycles=core.list_cycles(root)
@@ -180,8 +221,7 @@ def tick(root,service,notify=None):
     return {'phase':'owner_withdrew','cycle_id':cycle_id}
   except ImportError:pass
   activated=core.activate(root,cycle_id,stages['propose']['result'],proof)
-  text='这次表达改进已通过同题对照和独立上下文盲评，已应用到日常助手。' if stages['propose']['result']['scope']=='dialogue' else '这次方法改进已通过隔离目录的备源CSV恢复与实际计算验证，已启用；验证范围仅覆盖这类资料恢复任务。'
-  receipt=_notify(root,cycle,text+'旧版和验证记录都保留，可发送“撤销上次学习”恢复。',notify,'applied')
+  receipt=_notify(root,cycle,_applied_text(cycle),notify,'applied')
   return {'phase':'activated','cycle_id':cycle_id,'activation':activated,'delivery':receipt}
  core.reject(root,cycle_id,'Candidate failed comparative validation')
  receipt=_notify(root,cycle,'这次改法没有胜过原设置，已保留对照结果，日常设置保持原样。',notify,'rejected')
