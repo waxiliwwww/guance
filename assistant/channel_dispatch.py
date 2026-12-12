@@ -6,10 +6,10 @@ DOWNLOADS=ThreadPoolExecutor(max_workers=2,thread_name_prefix="attachments")
 import runtime_client,model_runtime,shared_history
 from paths import DATA
 GENERATION_FAILED='刚才没能回复出来，聊天记录还在。'
-CONTROL={'进度','停止','停一下','暂停当前任务','/status','任务进度','/stop','停止当前任务','/new','新建会话','/sessions','会话列表'}
+CONTROL={'进度','停止','停一下','暂停当前任务','/status','任务进度','/stop','停止当前任务','/new','新建会话','/sessions','会话列表','学习记录','撤销上次学习','停止自动学习','开启自动学习'}
 def migrate(db):
  columns={r[1] for r in db.execute('PRAGMA table_info(inbox)')}
- for name in ('agent_job_id','agent_prompt','agent_session','agent_config','ack_status','agent_attachments','steer_target'):
+ for name in ('agent_job_id','agent_prompt','agent_session','agent_config','ack_status','agent_attachments','steer_target','learning_error'):
   if name not in columns:db.execute('ALTER TABLE inbox ADD COLUMN '+name+' TEXT')
  if 'progress_cursor' not in columns:db.execute('ALTER TABLE inbox ADD COLUMN progress_cursor INTEGER NOT NULL DEFAULT 0')
  db.execute("UPDATE inbox SET status='pending' WHERE status IN ('processing','attachment_loading')")
@@ -36,6 +36,21 @@ def clip(text,row,limit):
 
 
 def command(text,request_id=None):
+ if text in ('停止自动学习','开启自动学习'):
+  try:
+   import evolution
+   evolution.set_enabled(DATA,text=='开启自动学习',request_id=request_id)
+   return '自动学习已关闭，已有记录保留。' if text=='停止自动学习' else '自动学习已开启。'
+  except Exception:return '这次没能修改学习设置，原设置保留。'
+ if text in ('学习记录','撤销上次学习'):
+  try:
+   import evolution
+   value=evolution.status(DATA) if text=='学习记录' else evolution.rollback(DATA,request_id=request_id)
+   if text=='学习记录':
+    rules=value.get('rules',[])
+    return ('自动学习：'+('开启' if value.get('enabled',True) else '关闭')+'。\n')+('当前没有生效的学习记录。' if not rules else '当前生效 '+str(len(rules))+' 条，版本 '+str(value.get('active_version'))+'。\n'+'\n'.join('· '+x['text'] for x in rules))+'\n需要撤回时发送“撤销上次学习”。'
+   return '上次学习已撤回，之前的记录仍保留。' if value.get('rolled_back') else '当前没有可以撤销的学习记录。'
+  except Exception:return '学习记录暂时没能读出来，聊天仍可继续。'
  if text.lower()=='/goal':return '用法：/goal 具体任务。运行中的工作会先保留，新目标按顺序执行。'
  if text.startswith('/result '):
   args=text.split()
@@ -131,10 +146,21 @@ def pending(db,channel,text_of,deliver,row):
  control=command(text.strip(),channel+':'+row['id'])
  if stopped:control='刚才还没开始处理的消息也停下了（'+str(stopped)+'条）。'+control
  if control is not None:deliver(row,control,None);return
+ # Only authenticated owner text from the channel inbox is a learning source.
+ # Never feed attachment extraction, history, tools or model replies to ingest.
+ if text.strip():
+  try:
+   import evolution
+   evolution.ingest(DATA,channel,row['id'],text)
+   db.execute('UPDATE inbox SET learning_error=NULL WHERE id=?',(row['id'],));db.commit()
+  except Exception as exc:
+   db.execute('UPDATE inbox SET learning_error=? WHERE id=?',(type(exc).__name__,row['id']));db.commit()
  key=row['agent_session'] or active_key()
  if not row['agent_session']:
   db.execute('UPDATE inbox SET agent_session=? WHERE id=?',(key,row['id']));db.commit()
- if db.execute("SELECT 1 FROM inbox WHERE status='attachment_loading' AND received<? LIMIT 1",(row['received'],)).fetchone():return
+ # A loader may finish after pump selected its pending rows. Its earlier image
+ # is now pending, but absent from that snapshot: keep following text behind it.
+ if db.execute("SELECT 1 FROM inbox WHERE status IN ('pending','attachment_loading') AND received<? AND (agent_session=? OR agent_session IS NULL) LIMIT 1",(row['received'],key)).fetchone():return
  from attachments import receive,model_context
  if not row['agent_attachments'] and has_attachments(m):
   db_path=db.execute('PRAGMA database_list').fetchone()[2]

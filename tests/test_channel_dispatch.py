@@ -90,6 +90,33 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(self.seen[0]['native'],self.seen[1]['native'])
         self.assertEqual(self.seen[1]['prior'],['记住第一件事'])
         self.assertIn('旧微信资料',self.seen[0]['prompt']);self.assertNotIn('旧微信资料',self.seen[1]['prompt'])
+
+    def test_learning_uses_owner_raw_text_and_failure_does_not_block_reply(self):
+        import evolution
+        seen=[]
+        original=evolution.ingest
+        def capture(root,channel,identity,text):
+            seen.append((channel,identity,text));return original(root,channel,identity,text)
+        with patch.object(evolution,'ingest',capture):
+            identity=self.add('weixin','别再发机械回执')
+            self.until(lambda:self.sent('weixin',identity))
+            self.assertEqual(seen,[('weixin',identity,'别再发机械回执')])
+            self.assertTrue(evolution.status(self.data)['rules'])
+            status=self.add('qq','学习记录');self.until(lambda:self.sent('qq',status))
+            self.assertEqual(len(seen),1) # controls and generated replies are not feedback
+            self.assertIn('当前生效',self.row('qq',status)['reply'])
+            undo=self.add('qq','撤销上次学习');self.until(lambda:self.sent('qq',undo))
+            self.assertEqual(evolution.status(self.data)['rules'],[])
+            self.assertIn('已撤回',self.row('qq',undo)['reply'])
+            off=self.add('weixin','停止自动学习');self.until(lambda:self.sent('weixin',off))
+            self.assertFalse(evolution.status(self.data)['enabled'])
+            on=self.add('qq','开启自动学习');self.until(lambda:self.sent('qq',on))
+            self.assertTrue(evolution.status(self.data)['enabled'])
+        with patch.object(evolution,'ingest',side_effect=OSError('isolated storage fault')):
+            identity=self.add('qq','日常问题仍然能聊')
+            self.until(lambda:self.sent('qq',identity))
+            self.assertEqual(self.row('qq',identity)['learning_error'],'OSError')
+            self.assertIn('日常问题仍然能聊',self.row('qq',identity)['reply'])
     def test_long_running_job_does_not_block_progress_stop_or_followup(self):
         slow=self.add('weixin','BLOCK');self.pump()
         self.until(lambda:self.row('weixin',slow)['status']=='agent_running')

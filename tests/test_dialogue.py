@@ -3,6 +3,20 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
 import dialogue
 class DialogueTests(unittest.TestCase):
+ def test_learned_overlay_is_current_bounded_and_never_enters_monitor_lane(self):
+  import evolution
+  with tempfile.TemporaryDirectory() as t:
+   root=Path(t)
+   evolution.ingest(root,'qq','one','以后回复简短一点')
+   first=dialogue.configure(root,{'key':'owner-default'},{'instructions':'original persona'})
+   self.assertIn(evolution.context(root),first['instructions'])
+   self.assertIn('original persona',first['instructions'])
+   evolution.ingest(root,'weixin','two','以后回复简短一点')
+   second=dialogue.configure(root,{'key':'owner-default'},{'instructions':'original persona'})
+   self.assertEqual(first,second)
+   self.assertEqual(dialogue.configure(root,{'key':'guance-monitor'},{'instructions':'market only'}),{'instructions':'market only'})
+   evolution.rollback(root,request_id='undo')
+   self.assertEqual(dialogue.configure(root,{'key':'owner-default'},{'instructions':'original persona'}),{'instructions':'original persona'})
  def test_scoped_hot_reload_preserves_tools_and_facts_and_monitor_lane(self):
   with tempfile.TemporaryDirectory() as t:
    r=Path(t);(r/'agent-runtime').mkdir();(r/'base.md').write_text('base');(r/'examples.md').write_text('voice samples')

@@ -27,8 +27,16 @@ def configure(root,session,config):
  # Finance monitor is an independent execution lane, not personal dialogue.
  if session['key'].startswith('guance-monitor'):return config
  settings=load(root)
- if not settings:return config
  result=dict(config)
+ try:
+  import evolution
+  overlay=evolution.context(root)
+  if overlay:result['instructions']=result.get('instructions','')+'\n\n'+overlay
+ except Exception as exc:
+  # Optional learned preferences must not take down normal conversation.
+  import logging
+  logging.getLogger(__name__).warning('Learned dialogue context unavailable: %s',type(exc).__name__)
+ if not settings:return result
  if session.get('provider','codex')=='codex':
   result['continue_goals']=settings['continue_goals']
   if settings['continue_goals']:result['goal_run_limits']=settings['goal_run_limits']
