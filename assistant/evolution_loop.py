@@ -161,7 +161,11 @@ def tick(root,service,notify=None):
   if task_fixture:config['evolution_task_fixture']=True
   session=service.store.session(key='evolution-'+cycle_id+'-'+name)
   if not session:session=service.create_session({'key':'evolution-'+cycle_id+'-'+name,'provider':owner['provider'],'model':owner['model'],'cwd':str(cwd),'config':config})
-  job=service.submit({'session_id':session['id'],'prompt':prompt,'idempotency_key':request_id,'config':config})
+  if name=='propose':schema={'type':'object','additionalProperties':False,'required':['scope','instruction','reason'],'properties':{'scope':{'enum':['dialogue','task_method']},'instruction':{'type':'string'},'reason':{'type':'string'}}}
+  elif name in ('baseline','candidate'):schema=evaluation.answer_schema(read(folder/'plan.json'))
+  else:schema=evaluation.judge_schema(read(folder/'plan.json'))
+  schema_path=cwd/'output-schema.json';save(schema_path,schema)
+  job=service.submit({'session_id':session['id'],'prompt':prompt,'idempotency_key':request_id,'config':config,'output_schema':str(schema_path)})
   core.bind_job(root,cycle_id,name,job['id'])
   return {'phase':name+'_submitted','cycle_id':cycle_id,'job_id':job['id']}
  proof=stages['judge']['result']['validation']
