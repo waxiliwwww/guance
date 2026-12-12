@@ -13,6 +13,7 @@ import sys,json,threading,os
 sys.stdin.reconfigure(encoding='utf8');sys.stdout.reconfigure(encoding='utf8')
 lock=threading.Lock();native='01a2652e-c6c0-7b91-85bc-0f017d846621';turn='turn-native-1';active=False
 scenario=sys.argv[1];archived=True;turn_count=0;goal=None
+if scenario=='goal_reactivate':goal={'objective':'original owner research','status':'complete','tokensUsed':12345,'tokenBudget':80000}
 def send(value):
  with lock:print(json.dumps(value),flush=True)
 def finish(status='completed',text='final'):
@@ -55,7 +56,7 @@ for raw in sys.stdin:
   active=True;send({'id':identity,'result':{'turn':{'id':turn,'status':'inProgress','items':[]}}})
   send({'method':'turn/started','params':{'threadId':native,'turn':{'id':turn,'status':'inProgress','items':[]}}})
   send({'method':'fixture/active','params':{'threadId':native,'turnId':turn,'input':p['input']}})
-  if scenario=='goal_continue':
+  if scenario in ('goal_continue','goal_reactivate'):
    goal={'objective':'finish both stages','status':'active' if turn_count==1 else 'complete'}
    finish(text='first phase only' if turn_count==1 else 'both stages finished')
   elif scenario=='goal_forever':goal={'objective':'owner work','status':'active'};finish(text='verified stage '+str(turn_count))
@@ -81,6 +82,23 @@ class AppServerTests(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name);self.fixture=self.root/'server.py';self.fixture.write_text(FIXTURE,encoding='utf8');self.events=[]
  def tearDown(self):self.tmp.cleanup()
+ def test_explicit_owner_goal_activates_before_turn_without_resetting_budget(self):
+  trace=self.root/'explicit.jsonl';adapter=CodexAppServerAdapter('fixture',rpc_timeout=.5)
+  with patch.object(adapter,'command',return_value=[sys.executable,str(self.fixture),'goal_continue',str(trace)]):
+   result=adapter.run(RunRequest('/goal finish owner research',self.root,'test',NATIVE),self.events.append,threading.Event())
+  calls=[json.loads(line) for line in trace.read_text(encoding='utf8').splitlines()]
+  mutation=next(c for c in calls if c.get('method')=='thread/goal/set')
+  self.assertEqual(mutation['params'],{'threadId':NATIVE,'status':'active','origin':'user','objective':'finish owner research'})
+  self.assertLess(calls.index(mutation),next(i for i,c in enumerate(calls) if c.get('method')=='turn/start'))
+  self.assertEqual(sum(c.get('method')=='turn/start' for c in calls),2)
+  self.assertEqual(result.final_text,'both stages finished')
+  trace=self.root/'reactivate.jsonl';adapter=CodexAppServerAdapter('fixture',rpc_timeout=.5)
+  with patch.object(adapter,'command',return_value=[sys.executable,str(self.fixture),'goal_reactivate',str(trace)]):
+   result=adapter.run(RunRequest('当前回复渠道：qq。用户要求发送文件时可用send_file回复到此渠道。\n用户消息：\n/goal continue owner research',self.root,'test',NATIVE),self.events.append,threading.Event())
+  calls=[json.loads(line) for line in trace.read_text(encoding='utf8').splitlines()]
+  self.assertEqual(next(c['params'] for c in calls if c.get('method')=='thread/goal/set'),{'threadId':NATIVE,'status':'active','origin':'user'})
+  activated=next(e['goal'] for e in self.events if e.get('native_type')=='thread/goal/set' and e['goal'].get('tokensUsed'))
+  self.assertEqual(activated['tokensUsed'],12345);self.assertEqual(activated['tokenBudget'],80000)
  def start(self,scenario='wait',native=NATIVE):
   adapter=CodexAppServerAdapter('fixture',rpc_timeout=.5);cancel=threading.Event();result=[]
   def work():

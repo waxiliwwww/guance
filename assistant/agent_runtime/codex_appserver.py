@@ -138,6 +138,16 @@ class CodexAppServerAdapter:
     def run(self,request,on_event,cancel_event):
         native=request.native_session_id;final='';usage={};owner_job=None;blocked=None;restore_archive=False
         continue_goals=request.config.get('continue_goals',False)
+        # Explicit owner command, never infer a persistent goal from ordinary chat.
+        # Channels wrap the authenticated user's text; inspect only that boundary.
+        owner_text=request.prompt
+        if owner_text.startswith('当前回复渠道：') and '\n用户消息：\n' in owner_text:
+            owner_text=owner_text.split('\n用户消息：\n',1)[1]
+        goal_command=owner_text.strip().split(maxsplit=1)
+        explicit_goal=bool(goal_command and goal_command[0].lower()=='/goal' and not request.context_only)
+        if explicit_goal and (len(goal_command)!=2 or not goal_command[1].strip()):
+            raise ValueError('Use /goal followed by the concrete objective')
+        if explicit_goal:continue_goals=True
         from .run_limits import RunMeter
         meter=RunMeter(request.config.get('goal_run_limits'))
         check_in_requested=False;communication_attempted=False
@@ -208,6 +218,15 @@ class CodexAppServerAdapter:
                 self._rpc('thread/inject_items',{'threadId':native,'items':[{'type':'message','role':'user','content':[{'type':'input_text','text':request.prompt}]}]})
                 emit('context',native_type='thread/inject_items',accepted=True)
                 return RunResult(native,'','completed',None,{})
+            if explicit_goal:
+                # Reactivate in place: status-only preserves original usage/budget.
+                previous=goal_state()
+                mutation={'threadId':native,'status':'active','origin':'user'}
+                if not previous:mutation['objective']=goal_command[1].strip()
+                value=self._rpc('thread/goal/set',mutation,allow_cancel=False).get('goal')
+                if not value or value.get('status')!='active':raise RuntimeError('Native Goal activation was not confirmed')
+                emit('goal',native_type='thread/goal/set',goal=value)
+                inputs=self.input('用户明确要求以原生 Goal 模式执行以下工作。已有目标原位续接，保留累计用量和验证账本；本次要求是当前范围。实际完成再标记完成，不能把阶段或缺项当作完成。\n'+goal_command[1].strip(),request.images,request.config.get('skills',()),input_context)
             params={'threadId':native,'input':inputs,'model':request.model,'cwd':str(Path(request.cwd).resolve()),'approvalPolicy':'never'}
             if schema is not None:params['outputSchema']=schema
             turn=self._rpc('turn/start',params)['turn']['id']
