@@ -53,6 +53,19 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotIn('stale private snapshot',received['instructions'])
         self.assertEqual(received['tool_servers'],{'tool':{'command':'existing'}})
 
+    def test_slow_delivery_does_not_block_single_worker_conversation(self):
+        from unittest.mock import patch
+        entered=threading.Event();release=threading.Event()
+        def stalled(store):entered.set();release.wait(4)
+        self.service.max_workers=1;session=self.session()
+        with patch('agent_runtime.goal_budget.deliver_pending',side_effect=stalled):
+            try:
+                self.service.start();self.assertTrue(entered.wait(1))
+                job=self.service.submit(dict(session_id=session['id'],prompt='hello while delivery stalled'))
+                self.assertEqual(self.wait(job['id'])['status'],'completed')
+                self.assertFalse(release.is_set())
+            finally:release.set();self.service.close()
+
     def test_registry_replace_resume_and_idempotent_submit(self):
         session=self.session();self.service.start()
         one=self.service.submit(dict(session_id=session['id'],prompt='first',idempotency_key='wx:1'))

@@ -25,7 +25,7 @@ class RuntimeService:
         self.config_transform=config_transform
         self.session_context_loader=session_context_loader
         self.draining=False
-        self.last_delivery_check=0
+        self.delivery_thread=None;self.last_delivery_error=None
     def drain(self,enabled=True):
         with self.lock:self.draining=enabled
         self.wake.set()
@@ -76,15 +76,16 @@ class RuntimeService:
         self.store.recover_interrupted();self.started_at=time.time()
         for index in range(self.max_workers):
             thread=threading.Thread(target=self._worker,name='agent-runtime-'+str(index),daemon=True);thread.start();self.threads.append(thread)
+        self.delivery_thread=threading.Thread(target=self._delivery_worker,name='agent-delivery',daemon=True);self.delivery_thread.start()
+    def _delivery_worker(self):
+        from .goal_budget import deliver_pending
+        while not self.stop_event.is_set():
+            try:deliver_pending(self.store);self.last_delivery_error=None
+            except Exception as exc:self.last_delivery_error=type(exc).__name__+': '+str(exc)[:200]
+            self.stop_event.wait(10)
     def _worker(self):
         while not self.stop_event.is_set():
             try:
-                with self.lock:
-                    delivery_due=time.monotonic()-self.last_delivery_check>10
-                    if delivery_due:self.last_delivery_check=time.monotonic()
-                if delivery_due:
-                    from .goal_budget import deliver_pending
-                    deliver_pending(self.store)
                 with self.lock:
                     job=None if self.draining else self.store.claim()
                     if job is not None:
@@ -133,9 +134,11 @@ class RuntimeService:
         with self.lock:active=list(self.active)
         return dict(running=any(t.is_alive() for t in self.threads) and not self.stop_event.is_set(),draining=self.draining,started_at=self.started_at,max_workers=self.max_workers,
             worker_threads_alive=sum(t.is_alive() for t in self.threads),last_error=self.last_error,
+            delivery_running=bool(self.delivery_thread and self.delivery_thread.is_alive()),delivery_error=self.last_delivery_error,
             active_job_ids=active,counts=self.store.counts(),providers=self.registry.capabilities(),automatic_replay=False)
     def close(self):
         self.stop_event.set();self.wake.set()
         with self.lock:
             for cancel in self.active.values():cancel.set()
         for thread in self.threads:thread.join(5)
+        if self.delivery_thread:self.delivery_thread.join(5)
