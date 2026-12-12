@@ -36,6 +36,7 @@ def clip(text,row,limit):
 
 
 def command(text,request_id=None):
+ if text.lower()=='/goal':return '用法：/goal 具体任务。运行中的工作会先保留，新目标按顺序执行。'
  if text.startswith('/result '):
   args=text.split()
   if len(args)>3 or (len(args)>2 and not (args[2].isascii() and args[2].isdigit() and len(args[2])<=6)):return '用法：/result 完整任务ID 页码（从0开始）'
@@ -65,7 +66,13 @@ def command(text,request_id=None):
  lines=[]
  for j in rows[:3]:
   line=labels.get(j['status'],j['status'])+' · '+j['id']
-  if j['status']=='completed':line+='\n查看回复：/result '+j['id']+' 0'
+  if j['status']=='yielded':
+   run=(j.get('usage') or {}).get('run') or {}
+   if run:
+    units=run.get('usage_units')
+    line+='\n本次已用 '+str(run.get('turns',0))+' 轮、'+str(round(run.get('elapsed_seconds',0)))+' 秒、'+(str(units)+' 用量单位' if units is not None else '用量未确认')+'。'
+   if j.get('final_text'):line+='\n'+j['final_text'][:240]
+  if j['status'] in ('completed','yielded'):line+='\n查看回复：/result '+j['id']+' 0'
   lines.append(line)
  return '\n'.join(lines)
 def prompt_for(text,session_key):
@@ -146,7 +153,10 @@ def pending(db,channel,text_of,deliver,row):
  db.execute('UPDATE inbox SET agent_prompt=?,agent_session=?,agent_config=? WHERE id=?',(prompt,key,json.dumps(config),row['id']));db.commit()
  session=runtime_client.ensure_session(key,config)
  running=next((j for j in runtime_client.jobs(session['id']) if j['status']=='running'),None)
- target=row['steer_target'] or (running['id'] if running else None)
+ # /goal must reach the adapter's run entry, where native activation is verified.
+ # Steering it would only append prose to an existing turn and skip activation.
+ explicit_goal=bool(text.split() and text.split()[0].lower()=='/goal')
+ target=None if explicit_goal else row['steer_target'] or (running['id'] if running else None)
  if target:
   db.execute('UPDATE inbox SET steer_target=? WHERE id=?',(target,row['id']));db.commit()
   receipt=runtime_client.request('/jobs/steer',{'id':target,'request_id':channel+':'+row['id'],'prompt':prompt,'images':images})['steer']

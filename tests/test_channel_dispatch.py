@@ -180,6 +180,35 @@ class DispatchTests(unittest.TestCase):
             self.assertEqual(sum(d['id']==correction for d in self.deliveries),0)
             self.assertEqual(sum(d['channel']=='qq' and d['id'].startswith('followup-result:') for d in self.deliveries),1)
 
+    def test_goal_during_work_queues_in_same_session_without_steer_or_receipt(self):
+        corrections=[]
+        def steer(adapter,prompt,images=None):
+            corrections.append(prompt);return {'status':'accepted','accepted':True}
+        with patch.object(ControlledHarness,'steer',steer,create=True):
+            first=self.add('weixin','BLOCK');self.until(lambda:bool(self.seen))
+            goal=self.add('qq','/goal 完成下一项工作');self.pump()
+            row=self.row('qq',goal);job=self.store.job(row['agent_job_id'])
+            self.assertEqual(job['status'],'queued');self.assertEqual(corrections,[])
+            self.assertEqual(job['session_id'],self.store.job(self.row('weixin',first)['agent_job_id'])['session_id'])
+            self.assertEqual(self.deliveries,[]);self.assertIsNone(row['ack_status'])
+            dispatch.migrate(self.inboxes['qq']);self.pump()
+            self.assertEqual(len(self.store.jobs()),2)
+            self.gate.set();self.until(lambda:self.sent('weixin',first) and self.sent('qq',goal))
+            self.assertEqual([x['user'] for x in self.seen],['BLOCK','/goal 完成下一项工作'])
+            self.assertEqual(self.seen[0]['native'],self.seen[1]['native'])
+            self.assertEqual(sum(x['id']==goal for x in self.deliveries),1)
+
+    def test_yielded_progress_exposes_limits_and_persisted_result_without_model(self):
+        session=runtime_client.ensure_session('owner-default',dispatch.model_runtime.config(False))
+        job=self.store.submit(session['id'],'limited work','budget-status');self.store.claim()
+        self.store.finish(job['id'],'yielded','累计额度已到限，成果保留；追加需明确授权。',usage={'run':{'turns':3,'elapsed_seconds':95.2,'usage_units':1200}})
+        progress=self.add('qq','任务进度');self.pump()
+        reply=self.row('qq',progress)['reply']
+        self.assertIn('本次已用 3 轮、95 秒、1200 用量单位',reply)
+        self.assertIn('累计额度已到限',reply);self.assertIn('/result '+job['id']+' 0',reply)
+        read=self.add('weixin','/result '+job['id']+' 0');self.pump()
+        self.assertIn('累计额度已到限',self.row('weixin',read)['reply']);self.assertEqual(self.seen,[])
+
     def test_attachment_download_keeps_controls_live_and_passes_native_image(self):
         import attachments
         release=threading.Event();started=threading.Event();image=self.root/'test.png';image.write_bytes(b'fixture')
