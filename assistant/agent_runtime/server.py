@@ -108,6 +108,8 @@ def main():
     import presets
     parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=18882);parser.add_argument('--workers',type=int,default=2)
     parser.add_argument('--data-dir',type=Path,default=DATA/'agent-runtime');args=parser.parse_args()
+    from prepare_workspace import prepare
+    prepare(args.data_dir.parent)
     store=RuntimeStore(args.data_dir);registry=ProviderRegistry();registry.register('codex',CodexAppServerAdapter)
     registry.register('codex-cli',CodexCliAdapter)
     plugins=args.data_dir/'harnesses.json'

@@ -230,6 +230,24 @@
         "--run"
       ],
       "timeout": 620
+    },
+    {
+      "id": "portable-default-install",
+      "inputs": [
+        "assistant/prepare_workspace.py",
+        "assistant/install_instance.py",
+        "assistant/defaults/*",
+        "assistant/workspace/ASSISTANT_PROFILE.example.md",
+        "tests/test_assistant_storage.py",
+        "setup-assistant.ps1"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_assistant_storage"
+      ],
+      "timeout": 30
     }
   ]
 }

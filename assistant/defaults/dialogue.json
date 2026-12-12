@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "enabled": true,
+  "base_file": "dialogue/conversation-base.md",
+  "examples_file": "dialogue/examples.md",
+  "eager_skills": false,
+  "profile_delivery": "indexed",
+  "continue_goals": true,
+  "revision": 1,
+  "goal_run_limits": {
+    "max_turns": 3,
+    "max_seconds": 600,
+    "max_usage_units": 100000,
+    "check_in_seconds": 45
+  }
+}
