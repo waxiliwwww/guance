@@ -2,40 +2,99 @@
 import json
 from .run_limits import validate
 
+def _goal_key(session_id, goal):
+    identity=goal.get('createdAt')
+    if identity is None:identity=goal.get('objective')
+    return session_id+':'+str(identity)
+
+def _owner_command(prompt):
+    if prompt.startswith('当前回复渠道：') and '\n用户消息：\n' in prompt:
+        prompt=prompt.split('\n用户消息：\n',1)[1]
+    return prompt.strip().split(maxsplit=1)[0].lower() if prompt.strip() else ''
+
+def _schema(db):
+    db.execute('CREATE TABLE IF NOT EXISTS goal_allowances(session_id TEXT PRIMARY KEY,limits TEXT NOT NULL,anchor TEXT NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS goal_job_bindings(job_id TEXT PRIMARY KEY,goal_key TEXT NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS goal_allowance_grants(id TEXT PRIMARY KEY,goal_key TEXT,before_json TEXT,after_json TEXT,authorization TEXT,created REAL)')
+
+def _used(db, session_id, key, current=None):
+    # Legacy native events identify the actual goal, including its first run.
+    ids={r['job_id'] for r in db.execute('SELECT job_id FROM goal_job_bindings WHERE goal_key=?',(key,))}
+    for row in db.execute("SELECT job_id,payload FROM events WHERE session_id=? AND type='goal'",(session_id,)):
+        goal=json.loads(row['payload']).get('goal')
+        if goal and _goal_key(session_id,goal)==key:ids.add(row['job_id'])
+    used={'turns':0,'elapsed_seconds':0,'usage_units':0};unknown=False
+    for identity in ids-{current}:
+        row=db.execute('SELECT usage,status FROM jobs WHERE id=?',(identity,)).fetchone()
+        if not row:continue
+        run=json.loads(row['usage'] or '{}').get('run')
+        if run:
+            for metric in used:
+                value=run.get(metric)
+                if value is None:unknown=True
+                else:used[metric]+=value
+        elif row['status'] in ('failed','interrupted','running'):unknown=True
+    return used,unknown
+
 def prepare(store, session, job, config):
     if not config.get('continue_goals') or job.get('context_only'):return None
     with store.connect() as db:
         goal_row=db.execute("SELECT payload FROM events WHERE session_id=? AND type='goal' ORDER BY id DESC LIMIT 1",(session['id'],)).fetchone()
         goal=json.loads(goal_row['payload']).get('goal') if goal_row else None
         if not goal or goal.get('status') not in ('active','complete','paused','blocked'):return None
-        if goal.get('status')!='active' and '/goal ' not in job['prompt']:return None
-        key=session['id']+':'+str(goal.get('createdAt',goal.get('objective')))
-        db.execute('CREATE TABLE IF NOT EXISTS goal_allowances(session_id TEXT PRIMARY KEY,limits TEXT NOT NULL,anchor TEXT NOT NULL)')
+        explicit=_owner_command(job['prompt'])=='/goal' or config.get('goal_intent')=='continue'
+        if goal.get('status')!='active' and not explicit:return None
+        key=_goal_key(session['id'],goal);_schema(db)
         row=db.execute('SELECT * FROM goal_allowances WHERE session_id=?',(key,)).fetchone()
         if not row:
-            # Import existing jobs rather than grant a fresh allowance on upgrade.
-            prior=db.execute("SELECT job_id FROM events WHERE session_id=? AND type='goal' AND json_extract(payload,'$.goal.createdAt')=? ORDER BY id LIMIT 1",(session['id'],goal.get('createdAt'))).fetchone()
-            anchor=prior['job_id'] if prior else job['id']
-            db.execute('INSERT INTO goal_allowances VALUES (?,?,?)',(key,json.dumps(validate(config.get('goal_run_limits'))),anchor))
+            db.execute('INSERT INTO goal_allowances VALUES (?,?,?)',(key,json.dumps(validate(config.get('goal_run_limits'))),job['id']))
             row=db.execute('SELECT * FROM goal_allowances WHERE session_id=?',(key,)).fetchone()
-        limits=json.loads(row['limits']);used={'turns':0,'elapsed_seconds':0,'usage_units':0};unknown=False
-        for r in db.execute("SELECT usage,status FROM jobs WHERE session_id=? AND rowid >= (SELECT rowid FROM jobs WHERE id=?) AND id!=?",(session['id'],row['anchor'],job['id'])):
-            run=json.loads(r['usage'] or '{}').get('run')
-            if run:
-                for k in used:
-                    if run.get(k) is None:unknown=True
-                    else:used[k]+=run[k]
-            elif r['status'] in ('failed','interrupted'):unknown=True
+        limits=json.loads(row['limits']);used,unknown=_used(db,session['id'],key,job['id'])
         remaining=dict(limits)
         for limit,metric in [('max_turns','turns'),('max_seconds','elapsed_seconds'),('max_usage_units','usage_units')]:remaining[limit]=int(limits[limit]-used[metric])
         result={'limits':limits,'used':used,'remaining':remaining,'unknown':unknown}
-        if unknown or min(remaining.values())<=0:return result
+        if unknown or min(remaining.values())<=0:
+            if explicit:return result
+            # Exhausted research never blocks an unrelated greeting/question.
+            # No semantic keyword classifier, implicit grant, or Goal continuation.
+            config['continue_goals']=False
+            config['instructions']=config.get('instructions','')+'\n既有目标的累计额度已到限或未确认。本轮只回应当前普通对话，不接续该目标、不创建替代目标来绕过额度；确要续接时请使用 /goal，明确追加额度由运行服务记录。'
+            return None
+        db.execute('INSERT OR IGNORE INTO goal_job_bindings VALUES (?,?)',(job['id'],key))
         config['goal_run_limits']=remaining
         return None
 
+def grant(store, session_id, grant_id, delta, authorization):
+    """Trusted control-plane action after explicit owner approval; idempotent."""
+    import math,time
+    metrics={'max_turns':'turns','max_seconds':'elapsed_seconds','max_usage_units':'usage_units'}
+    if not isinstance(delta,dict) or set(delta)!=set(metrics) or any(type(v) is not int or v<=0 for v in delta.values()):raise ValueError('Grant requires positive turns, seconds and usage units')
+    if not isinstance(grant_id,str) or not grant_id or not isinstance(authorization,str) or not authorization.strip():raise ValueError('Grant needs a stable id and explicit authorization')
+    with store.connect() as db:
+        db.execute('BEGIN IMMEDIATE');_schema(db)
+        goal_row=db.execute("SELECT payload FROM events WHERE session_id=? AND type='goal' ORDER BY id DESC LIMIT 1",(session_id,)).fetchone()
+        goal=json.loads(goal_row['payload']).get('goal') if goal_row else None
+        if not goal:raise ValueError('No existing goal to extend')
+        key=_goal_key(session_id,goal)
+        old=db.execute('SELECT * FROM goal_allowance_grants WHERE id=?',(grant_id,)).fetchone()
+        if old:
+            before=json.loads(old['before_json'])
+            if old['goal_key']!=key or before.get('delta')!=delta or old['authorization']!=authorization:raise ValueError('Grant id already used with different authorization or amount')
+            return {'goal_key':key,'limits':json.loads(old['after_json']),'reused':True}
+        row=db.execute('SELECT * FROM goal_allowances WHERE session_id=?',(key,)).fetchone()
+        if not row:raise ValueError('Existing allowance must be initialized before a grant')
+        used,unknown=_used(db,session_id,key)
+        if unknown:raise ValueError('Reconcile unknown usage before granting more')
+        limits=json.loads(row['limits']);updated=dict(limits)
+        for limit,metric in metrics.items():updated[limit]=max(limits[limit],math.ceil(used[metric]))+delta[limit]
+        db.execute('UPDATE goal_allowances SET limits=? WHERE session_id=?',(json.dumps(updated),key))
+        db.execute('INSERT INTO goal_allowance_grants VALUES (?,?,?,?,?,?)',(grant_id,key,json.dumps({'limits':limits,'used':used,'delta':delta}),json.dumps(updated),authorization,time.time()))
+        return {'goal_key':key,'limits':updated,'used':used,'reused':False}
+
 def limit_text(value):
     u=value['used'];l=value['limits']
-    return f"这项任务已到执行额度边界，已暂停计算。累计 {u['turns']}/{l['max_turns']} 轮、{round(u['elapsed_seconds'])}/{l['max_seconds']} 秒、{u['usage_units']}/{l['max_usage_units']} 用量单位（非金额）。成果和待办已保留；继续需要明确追加额度，重新发送任务不会重置。" if not value['unknown'] else '这项任务有一段用量未能确认，已保留记录并暂停；核清用量前不会自动重跑。'
+    return f"这项任务的额度用完了，先停在这里。累计 {u['turns']} 轮、{round(u['elapsed_seconds'])} 秒、{u['usage_units']} 用量单位。成果已保存；要继续，需要你明确追加额度。" if not value['unknown'] else '有一段用量还没核清，先暂停这项任务。记录都留着，核清前不会重复计算。'
+
 
 def deliver_pending(store):
     """Explicit developer-started jobs opt into the owner's durable channel outbox."""
