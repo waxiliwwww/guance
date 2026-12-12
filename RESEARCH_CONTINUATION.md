@@ -11,3 +11,5 @@
 auto_repair=true 时，输入或前缀检查失败会转交同一owner-default会话的有限修复任务。按错误事实指纹去重，不因换日期而反复启动同一模型任务；失败原件和任务ID保留，未知提交不盲重发。修复任务沿已有执行边界及验证工具，只处理受影响部分，不能修改封存策略或放宽标准。
 
 私有数据统一放 data/assistant/research-maintenance/：settings.json、日期/修复回执SQLite、status.json、heartbeat.json和最终前向结果。get_assistant_status 返回 research_continuation，可区分工作线程心跳、数据截止日、固定目标期和待修复项目。关闭enabled可停止后续调度，已保留的研究与证据继续存在。
+
+已正式登记的私有候选通过data/assistant/research-maintenance/registered.json接入同一收盘检查。入口源码SHA、封存plan id及正式账本三者一致才检查数据；固定期满前不执行收益，期满后沿既有一次性结果回执复用，并通过持久化outbox发送结论。当前登记：市场参与度入场过滤，6ETF+债券，2026-12-14至2027-12-31。

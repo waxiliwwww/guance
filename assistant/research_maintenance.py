@@ -57,7 +57,10 @@ def inspect_forward():
   else:
    with receipt.open('x',encoding='utf8') as stream:json.dump({'plan_id':package['future']['id'],'snapshot':str(snapshot),'started':time.time()},stream)
    result=research_forward.evaluate(package['future'],snapshot,output)
- return {'plan_id':package['future']['id'],**state,'candidate_by_asset':package['future']['candidate_by_asset'],'result':result}
+ from registered_forward import inspect
+ from notifications import deliver
+ registered=inspect(DATA,snapshot,deliver)
+ return {'plan_id':package['future']['id'],**state,'candidate_by_asset':package['future']['candidate_by_asset'],'result':result,'registered':registered}
 
 def tick(now=None,*,force=False,root=None,api=None,inspect=None,notify=None,repair=None):
  root=Path(root or DATA/'research-maintenance');now=now or datetime.now(CN)
