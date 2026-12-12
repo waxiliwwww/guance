@@ -36,9 +36,10 @@ class CodexAdapter:
     @staticmethod
     def native_config(config: dict[str, Any]) -> dict[str, Any]:
         """Translate portable tool configuration at the provider boundary."""
-        unknown = set(config) - {'tool_servers', 'web_search', 'provider_options', 'instructions', 'skills', 'continue_goals','goal_run_limits'}
+        unknown = set(config) - {'tool_servers', 'web_search', 'provider_options', 'instructions', 'skills', 'continue_goals','goal_run_limits','archive_on_completion'}
         if unknown:
             raise ValueError('Unknown portable runtime configuration: ' + ', '.join(sorted(unknown)))
+        if 'archive_on_completion' in config and type(config['archive_on_completion']) is not bool:raise ValueError('archive_on_completion must be boolean')
         options = dict(config.get('provider_options') or {})
         profile=options.pop('permission_profile',None)
         if profile is not None and (not isinstance(profile,str) or not re.fullmatch(r'[a-z][a-z0-9_-]{0,63}',profile)):

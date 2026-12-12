@@ -32,6 +32,9 @@ def configure(root,session,config):
   import evolution
   overlay=evolution.context(root)
   if overlay:result['instructions']=result.get('instructions','')+'\n\n'+overlay
+  import evolution_cycle_store
+  learned=evolution_cycle_store.context(root)
+  if learned:result['instructions']=result.get('instructions','')+'\n\n'+learned
  except Exception as exc:
   # Optional learned preferences must not take down normal conversation.
   import logging

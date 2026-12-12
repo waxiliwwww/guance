@@ -242,6 +242,13 @@ class AppServerTests(unittest.TestCase):
   adapter,cancel,result,thread=self.start();cancel.set();thread.join(5)
   self.assertEqual(result[0].status,'cancelled');self.assertTrue(any(e.get('native_type')=='turn/interrupt' and e['receipt']['accepted'] for e in self.events))
   self.assertFalse(any(e.get('native_type')=='interrupt_process_fallback' for e in self.events))
+ def test_evaluation_thread_is_archived_after_completion(self):
+  adapter=CodexAppServerAdapter('fixture',rpc_timeout=.5);events=[]
+  with patch.object(adapter,'command',return_value=[sys.executable,str(self.fixture),'complete']):
+   result=adapter.run(RunRequest('evaluate',self.root,'test',config={'archive_on_completion':True}),events.append,threading.Event())
+  self.assertEqual(result.status,'completed')
+  self.assertTrue(any(e.get('native_type')=='thread/archive' for e in events))
+
  def test_archived_bound_session_is_restored_before_single_turn(self):
   adapter,cancel,result,thread=self.start('archived');thread.join(5)
   self.assertEqual(result[0].status,'completed');self.assertEqual(result[0].native_session_id,NATIVE)

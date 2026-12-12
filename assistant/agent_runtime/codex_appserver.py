@@ -304,7 +304,7 @@ class CodexAppServerAdapter:
         except Exception as exc:
             return RunResult(native,final,'cancelled' if cancel_event.is_set() else 'failed',self._blocked or type(exc).__name__+': '+str(exc),usage)
         finally:
-            if restore_archive and self._child is not None and self._child.poll() is None:
+            if native and (restore_archive or request.config.get('archive_on_completion')) and self._child is not None and self._child.poll() is None:
                 try:
                     self._rpc('thread/archive',{'threadId':native},timeout=10,allow_cancel=False)
                     emit('progress',native_type='thread/archive',restored=True)

@@ -85,6 +85,9 @@ class RuntimeService:
             try:
                 from evolution_observations import collector
                 collector(self.store.directory.parent)
+                if not self.draining:
+                    from evolution_loop import tick
+                    tick(self.store.directory.parent,self)
                 self.last_learning_error=None
             except Exception as exc:self.last_learning_error=type(exc).__name__+': '+str(exc)[:200]
             self.stop_event.wait(10)
@@ -107,12 +110,15 @@ class RuntimeService:
                 if job.get('context_only') and not adapter.capabilities.get('append_context',False):raise ValueError('Current harness does not support silent context updates; no model turn was started')
                 with self.lock:self.adapters[job['id']]=adapter
                 config={**session['config'],**(job['config'] or {})}
-                if self.context_loader or self.session_context_loader:
+                from evolution_runtime import is_evaluation,configure as evaluation_config
+                evaluation=is_evaluation(session,config)
+                if evaluation:config=evaluation_config(config)
+                if not evaluation and (self.context_loader or self.session_context_loader):
                     # Trusted instance properties win over stale client snapshots.
                     properties=self.session_context_loader(session) if self.session_context_loader else self.context_loader()
                     config['instructions']=properties+self.store.handover(session['id'],session['provider'],job['id'])
-                if self.skills_loader and 'skills' not in config:config['skills']=self.skills_loader()
-                if self.config_transform:config=self.config_transform(session,config)
+                if not evaluation and self.skills_loader and 'skills' not in config:config['skills']=self.skills_loader()
+                if not evaluation and self.config_transform:config=self.config_transform(session,config)
                 from .goal_budget import prepare,limit_text
                 exhausted=prepare(self.store,session,job,config)
                 if exhausted:

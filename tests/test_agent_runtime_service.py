@@ -53,6 +53,17 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotIn('stale private snapshot',received['instructions'])
         self.assertEqual(received['tool_servers'],{'tool':{'command':'existing'}})
 
+    def test_evaluation_lane_keeps_frozen_context_and_no_owner_tools(self):
+        self.service.context_loader=lambda:'LIVE OWNER CONTEXT'
+        self.service.config_transform=lambda session,config:{**config,'tool_servers':{'unsafe':{'command':'unused'}}}
+        session=self.session('evolution-isolation-baseline');self.service.start()
+        job=self.service.submit(dict(session_id=session['id'],prompt='evaluate',config={'evolution_evaluation':True,'instructions':'FROZEN EVIDENCE','goal_run_limits':{'max_turns':1,'max_seconds':30,'max_usage_units':1000}}))
+        self.wait(job['id']);received=self.seen[0].config
+        self.assertEqual(received['instructions'],'FROZEN EVIDENCE');self.assertEqual(received['tool_servers'],{})
+        self.assertEqual(received['skills'],[]);self.assertFalse(received['continue_goals']);self.assertTrue(received['archive_on_completion'])
+        self.assertFalse(received['provider_options']['features.shell_tool'])
+        self.assertNotIn('evolution_evaluation',received)
+
     def test_slow_delivery_does_not_block_single_worker_conversation(self):
         from unittest.mock import patch
         entered=threading.Event();release=threading.Event()

@@ -6,7 +6,7 @@ DOWNLOADS=ThreadPoolExecutor(max_workers=2,thread_name_prefix="attachments")
 import runtime_client,model_runtime,shared_history
 from paths import DATA
 GENERATION_FAILED='刚才没能回复出来，聊天记录还在。'
-CONTROL={'进度','停止','停一下','暂停当前任务','/status','任务进度','/stop','停止当前任务','/new','新建会话','/sessions','会话列表','学习记录','撤销上次学习','停止自动学习','开启自动学习'}
+CONTROL={'进度','停止','停一下','暂停当前任务','/status','任务进度','/stop','停止当前任务','/new','新建会话','/sessions','会话列表','学习记录','撤销上次学习','撤销自动改进','停止自动学习','开启自动学习'}
 def migrate(db):
  columns={r[1] for r in db.execute('PRAGMA table_info(inbox)')}
  for name in ('agent_job_id','agent_prompt','agent_session','agent_config','ack_status','agent_attachments','steer_target','learning_error'):
@@ -42,13 +42,11 @@ def command(text,request_id=None):
    evolution.set_enabled(DATA,text=='开启自动学习',request_id=request_id)
    return '自动学习已关闭，已有记录保留。' if text=='停止自动学习' else '自动学习已开启。'
   except Exception:return '这次没能修改学习设置，原设置保留。'
- if text in ('学习记录','撤销上次学习'):
+ if text in ('学习记录','撤销上次学习','撤销自动改进'):
   try:
-   import evolution
-   value=evolution.status(DATA) if text=='学习记录' else evolution.rollback(DATA,request_id=request_id)
-   if text=='学习记录':
-    rules=value.get('rules',[])
-    return ('自动学习：'+('开启' if value.get('enabled',True) else '关闭')+'。\n')+('当前没有生效的学习记录。' if not rules else '当前生效 '+str(len(rules))+' 条，版本 '+str(value.get('active_version'))+'。\n'+'\n'.join('· '+x['text'] for x in rules))+'\n需要撤回时发送“撤销上次学习”。'
+   import learning_control
+   if text=='学习记录':return learning_control.describe(DATA)
+   value=learning_control.rollback(DATA,request_id,automatic_only=text=='撤销自动改进')
    return '上次学习已撤回，之前的记录仍保留。' if value.get('rolled_back') else '当前没有可以撤销的学习记录。'
   except Exception:return '学习记录暂时没能读出来，聊天仍可继续。'
  if text.lower()=='/goal':return '用法：/goal 具体任务。运行中的工作会先保留，新目标按顺序执行。'
