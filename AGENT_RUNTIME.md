@@ -260,3 +260,9 @@ GET /transcript?session_id=...&after=...以既有events的追加ID作cursor，�
 工具服务可声明logical_session_arg（个人MCP使用--session-id）。RuntimeService在每次执行前将当前逻辑ID绑定到该参数，替换旧ID且不改保存的配置；未声明的工具不变。该机制属于通用工具配置，不依赖Codex模型或观策。MCP跟随当前任务而非全局active选择，子agent继承相同工具上下文；其他harness照既有tools配置映射即可。runtime_client的地址从独立实例定位中读取，支持更换服务端口；会话ID不是凭据，profile正文仍不进argv。
 
 应用层补齐旧版自带个人工具的会话参数；没有指定tool_servers的新客户端使用通用个人工具默认包。显式空工具集、第三方自定义工具集和独立盯盘通道保持原配置。GET /context默认跟随与/chat相同的active选择，导出session_id和已绑定的个人工具参数；指定key可读取另一会话的配置，不创建或切换会话。
+
+## Goal累计额度与开发端交付
+
+同一原生目标按createdAt保存额度，跨请求/重启从真实job用量累计；再次提交或更改普通请求配置不补充额度。到限保留yielded和原目标，新请求在模型启动前拦下。累计额度未知时不自动重跑。首次升级导入目标已有运行记录。明确新增额度目前需开发端核实授权后修改该目标额度，普通聊天不能隐式充值。
+
+开发端代发的本人任务可显式配置result_channels=[qq,weixin]，终态由现有持久化outbox投递原绑定本人聊天，未知回执不重发。渠道原生收件仍沿原inbox订阅交付，不能同时配置两条交付路径。

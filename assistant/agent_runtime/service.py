@@ -25,6 +25,7 @@ class RuntimeService:
         self.config_transform=config_transform
         self.session_context_loader=session_context_loader
         self.draining=False
+        self.last_delivery_check=0
     def drain(self,enabled=True):
         with self.lock:self.draining=enabled
         self.wake.set()
@@ -79,6 +80,12 @@ class RuntimeService:
         while not self.stop_event.is_set():
             try:
                 with self.lock:
+                    delivery_due=time.monotonic()-self.last_delivery_check>10
+                    if delivery_due:self.last_delivery_check=time.monotonic()
+                if delivery_due:
+                    from .goal_budget import deliver_pending
+                    deliver_pending(self.store)
+                with self.lock:
                     job=None if self.draining else self.store.claim()
                     if job is not None:
                         cancel=RunCancellation();self.active[job['id']]=cancel
@@ -100,6 +107,11 @@ class RuntimeService:
                     config['instructions']=properties+self.store.handover(session['id'],session['provider'],job['id'])
                 if self.skills_loader and 'skills' not in config:config['skills']=self.skills_loader()
                 if self.config_transform:config=self.config_transform(session,config)
+                from .goal_budget import prepare,limit_text
+                exhausted=prepare(self.store,session,job,config)
+                if exhausted:
+                    self.store.finish(job['id'],'yielded',limit_text(exhausted))
+                    continue
                 from .session_tools import bind_session
                 config=bind_session(config,session['id'])
                 request=RunRequest(prompt=job['prompt'],cwd=session['cwd'],model=session['model'],native_session_id=session['native_session_id'],

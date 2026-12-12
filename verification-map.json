@@ -1,17 +1,199 @@
 {
   "version": 1,
   "project_id": "guance-personal-agent",
-  "common_inputs": ["requirements-assistant.txt"],
-  "non_executable": ["*.md", "*.html", "*.png", "*.jpg"],
+  "common_inputs": [
+    "requirements-assistant.txt"
+  ],
+  "non_executable": [
+    "*.md",
+    "*.html",
+    "*.png",
+    "*.jpg"
+  ],
   "checks": [
-    {"id":"verification","inputs":["assistant/verification.py","tests/test_verification.py","verification-map.json","etfmonitor/__init__.py"],"command":["{python}","-m","unittest","tests.test_verification"],"timeout":60},
-    {"id":"native-runtime","inputs":["assistant/agent_runtime/codex*.py","assistant/agent_runtime/contracts.py","assistant/agent_runtime/run_limits.py","assistant/agent_runtime/windows_job.py","tests/test_codex_appserver.py"],"command":["{python}","-m","unittest","tests.test_codex_appserver"],"timeout":90},
-    {"id":"stage-delivery","inputs":["assistant/channel_dispatch.py","assistant/runtime_client.py","assistant/agent_runtime/store.py","assistant/agent_runtime/server.py","tests/test_goal_checkpoints.py","tests/test_channel_dispatch.py"],"command":["{python}","-m","unittest","tests.test_goal_checkpoints","tests.test_channel_dispatch"],"timeout":90},
-    {"id":"runtime-storage","inputs":["assistant/agent_runtime/service.py","assistant/agent_runtime/store.py","assistant/agent_runtime/server.py","assistant/agent_runtime/contracts.py","assistant/agent_runtime/session_tools.py","tests/test_agent_runtime_service.py","tests/test_conversation_transcript.py","tests/test_context_updates.py"],"command":["{python}","-m","unittest","tests.test_agent_runtime_service","tests.test_conversation_transcript","tests.test_context_updates"],"timeout":90},
-    {"id":"dialogue-defaults","inputs":["assistant/dialogue.py","assistant/instance.py","assistant/agent_runtime/run_limits.py","tests/test_dialogue.py","tests/test_portable_instance.py"],"command":["{python}","-m","unittest","tests.test_dialogue","tests.test_portable_instance"],"timeout":45},
-    {"id":"personal-tools","packages":["mcp"],"inputs":["assistant/assistant_tools.py","assistant/presets.py","assistant/verification.py","assistant/conversation_history.py","assistant/shared_history.py","assistant/agent_runtime/server.py","assistant/agent_runtime/store.py","tests/test_personal_history_mcp.py","tests/test_personal_property_mcp.py"],"command":["{python}","-m","unittest","tests.test_personal_history_mcp","tests.test_personal_property_mcp"],"timeout":60},
-    {"id":"intentional-updates","packages":["mcp"],"inputs":["assistant/assistant_tools.py","assistant/personal_updates.py","assistant/notifications.py","tests/test_personal_updates.py"],"command":["{python}","-m","unittest","tests.test_personal_updates"],"timeout":30},
-    {"id":"research-continuation","inputs":["assistant/research_maintenance.py","assistant/monitor_worker.py","assistant/mcp_tools.py","tests/test_research_maintenance.py"],"command":["{python}","-m","unittest","tests.test_research_maintenance"],"timeout":30},
-    {"id":"native-goal-budget-live","kind":"model","tools":["codex"],"inputs":["assistant/agent_runtime/codex*.py","assistant/agent_runtime/contracts.py","assistant/agent_runtime/run_limits.py","tests/live_goal_budget.py"],"command":["{python}","tests/live_goal_budget.py"],"timeout":120}
+    {
+      "id": "verification",
+      "inputs": [
+        "assistant/verification.py",
+        "tests/test_verification.py",
+        "verification-map.json",
+        "etfmonitor/__init__.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_verification"
+      ],
+      "timeout": 60
+    },
+    {
+      "id": "native-runtime",
+      "inputs": [
+        "assistant/agent_runtime/codex*.py",
+        "assistant/agent_runtime/contracts.py",
+        "assistant/agent_runtime/run_limits.py",
+        "assistant/agent_runtime/windows_job.py",
+        "tests/test_codex_appserver.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_codex_appserver"
+      ],
+      "timeout": 90
+    },
+    {
+      "id": "stage-delivery",
+      "inputs": [
+        "assistant/channel_dispatch.py",
+        "assistant/runtime_client.py",
+        "assistant/agent_runtime/store.py",
+        "assistant/agent_runtime/server.py",
+        "tests/test_goal_checkpoints.py",
+        "tests/test_channel_dispatch.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_goal_checkpoints",
+        "tests.test_channel_dispatch"
+      ],
+      "timeout": 90
+    },
+    {
+      "id": "runtime-storage",
+      "inputs": [
+        "assistant/agent_runtime/service.py",
+        "assistant/agent_runtime/store.py",
+        "assistant/agent_runtime/server.py",
+        "assistant/agent_runtime/contracts.py",
+        "assistant/agent_runtime/session_tools.py",
+        "tests/test_agent_runtime_service.py",
+        "tests/test_conversation_transcript.py",
+        "tests/test_context_updates.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_agent_runtime_service",
+        "tests.test_conversation_transcript",
+        "tests.test_context_updates"
+      ],
+      "timeout": 90
+    },
+    {
+      "id": "dialogue-defaults",
+      "inputs": [
+        "assistant/dialogue.py",
+        "assistant/instance.py",
+        "assistant/agent_runtime/run_limits.py",
+        "tests/test_dialogue.py",
+        "tests/test_portable_instance.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_dialogue",
+        "tests.test_portable_instance"
+      ],
+      "timeout": 45
+    },
+    {
+      "id": "personal-tools",
+      "packages": [
+        "mcp"
+      ],
+      "inputs": [
+        "assistant/assistant_tools.py",
+        "assistant/presets.py",
+        "assistant/verification.py",
+        "assistant/conversation_history.py",
+        "assistant/shared_history.py",
+        "assistant/agent_runtime/server.py",
+        "assistant/agent_runtime/store.py",
+        "tests/test_personal_history_mcp.py",
+        "tests/test_personal_property_mcp.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_personal_history_mcp",
+        "tests.test_personal_property_mcp"
+      ],
+      "timeout": 60
+    },
+    {
+      "id": "intentional-updates",
+      "packages": [
+        "mcp"
+      ],
+      "inputs": [
+        "assistant/assistant_tools.py",
+        "assistant/personal_updates.py",
+        "assistant/notifications.py",
+        "tests/test_personal_updates.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_personal_updates"
+      ],
+      "timeout": 30
+    },
+    {
+      "id": "research-continuation",
+      "inputs": [
+        "assistant/research_maintenance.py",
+        "assistant/monitor_worker.py",
+        "assistant/mcp_tools.py",
+        "tests/test_research_maintenance.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_research_maintenance"
+      ],
+      "timeout": 30
+    },
+    {
+      "id": "native-goal-budget-live",
+      "kind": "model",
+      "tools": [
+        "codex"
+      ],
+      "inputs": [
+        "assistant/agent_runtime/codex*.py",
+        "assistant/agent_runtime/contracts.py",
+        "assistant/agent_runtime/run_limits.py",
+        "tests/live_goal_budget.py"
+      ],
+      "command": [
+        "{python}",
+        "tests/live_goal_budget.py"
+      ],
+      "timeout": 120
+    },
+    {
+      "id": "goal-budget",
+      "inputs": [
+        "assistant/agent_runtime/goal_budget.py",
+        "tests/test_goal_budget.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_goal_budget"
+      ],
+      "timeout": 30
+    }
   ]
 }
