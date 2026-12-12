@@ -73,6 +73,25 @@ def read_recent(root,limit=10):
                 for row in db.execute('SELECT * FROM observations ORDER BY event_id DESC LIMIT ?',(limit,))]
 
 
+def read_lessons(root,limit=10):
+    if type(limit) is not int or not 1<=limit<=50:raise ValueError('limit must be 1..50')
+    with connection(root) as db:
+        return [{**dict(row),'verification_status':'not_inferred'}
+                for row in db.execute('SELECT * FROM lessons ORDER BY recorded DESC,id LIMIT ?',(limit,))]
+
+
+def read_imported_evidence(root,limit=10):
+    if type(limit) is not int or not 1<=limit<=50:raise ValueError('limit must be 1..50')
+    with connection(root) as db:
+        return [{**dict(row),'verification_status':'not_inferred'}
+                for row in db.execute('SELECT * FROM imported_evidence ORDER BY recorded DESC,sha256 LIMIT ?',(limit,))]
+
+
+def read_state(root,limit=10):
+    return {'observations':read_recent(root,limit),'lessons':read_lessons(root,limit),
+            'evidence':read_imported_evidence(root,limit),'promotion':'none'}
+
+
 def import_evidence(root,path,sha256,label='existing verification evidence'):
     root=Path(root).resolve();path=(root/path).resolve()
     if not path.is_relative_to(root) or not path.is_file():raise ValueError('Evidence must exist within private instance')

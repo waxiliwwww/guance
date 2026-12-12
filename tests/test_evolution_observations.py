@@ -28,6 +28,9 @@ class ObservationTests(unittest.TestCase):
   with self.assertRaises(ValueError):obs.import_evidence(self.root,p,'wrong')
   item=obs.record_lesson(self.root,self.session['id'],job['id'],'Self-reported success needs external evidence',p)
   self.assertEqual(item['state'],'candidate');self.assertEqual(item['verification_status'],'not_inferred');self.assertTrue(obs.record_lesson(self.root,self.session['id'],job['id'],'Self-reported success needs external evidence',p)['reused'])
+  state=obs.read_state(self.root)
+  self.assertEqual(state['lessons'][0]['id'],item['id']);self.assertEqual(state['lessons'][0]['public_result'],'public output')
+  self.assertEqual(state['evidence'][0]['sha256'],sha);self.assertEqual(state['promotion'],'none')
   for session in ('','wrong'):
    with self.assertRaises(ValueError):obs.record_lesson(self.root,session,job['id'],'x')
   pending=self.store.submit(self.session['id'],'pending','pending')
