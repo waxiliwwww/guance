@@ -58,6 +58,7 @@ for raw in sys.stdin:
   if scenario=='goal_continue':
    goal={'objective':'finish both stages','status':'active' if turn_count==1 else 'complete'}
    finish(text='first phase only' if turn_count==1 else 'both stages finished')
+  elif scenario=='goal_forever':goal={'objective':'owner work','status':'active'};finish(text='verified stage '+str(turn_count))
   elif scenario=='goal_wait':goal={'objective':'owner work','status':'active'}
   elif scenario=='goal_paused':goal={'objective':'owner work','status':'paused'};finish(text='need owner decision')
   elif scenario=='goal_budget':goal={'objective':'owner work','status':'budgetLimited'};finish(text='budget exhausted')
@@ -130,7 +131,23 @@ class AppServerTests(unittest.TestCase):
     self.assertEqual(r.native_session_id,NATIVE)
     if turns==2:self.assertEqual([e['goal']['status'] for e in events if e['type']=='goal'],['active','complete'])
 
- def test_runtime_persists_goal_and_delivers_only_final_outcome_then_restart_does_not_replay(self):
+ def test_goal_stages_are_public_and_run_bounds_yield_without_forging_completion(self):
+  events=[];a=CodexAppServerAdapter('fixture')
+  with patch.object(a,'command',return_value=[sys.executable,str(self.fixture),'goal_forever']):
+   r=a.run(RunRequest('bounded owner work',self.root,'test',NATIVE,{'continue_goals':True,'goal_run_limits':{'max_turns':2}}),events.append,threading.Event())
+  self.assertEqual(r.status,'yielded');self.assertIn('轮次',r.final_text)
+  self.assertEqual([e['text'] for e in events if e['type']=='checkpoint'],['verified stage 1'])
+  self.assertEqual(sum(e.get('native_type')=='fixture/active' for e in events),2)
+  self.assertTrue(all(e['goal']['status']=='active' for e in events if e['type']=='goal'))
+  self.assertFalse(any(e.get('native_type')=='fixture/goal' for e in events))
+ def test_silence_requests_one_semantic_update_without_a_canned_phone_reply(self):
+  events=[];a=CodexAppServerAdapter('fixture')
+  config={'goal_run_limits':{'check_in_seconds':1},'tool_servers':{'personal':{'command':'unused','allowed_tools':['send_update']}}}
+  with patch.object(a,'command',return_value=[sys.executable,str(self.fixture),'wait']):
+   r=a.run(RunRequest('work',self.root,'test',NATIVE,config),events.append,threading.Event())
+  self.assertEqual(r.status,'completed');self.assertEqual(sum(e['type']=='communication_check_in' for e in events),1)
+  self.assertEqual(sum(e.get('native_type')=='fixture/steered' for e in events),1)
+ def test_runtime_persists_goal_stages_and_final_then_restart_does_not_replay(self):
   from agent_runtime.store import RuntimeStore
   from agent_runtime.service import RuntimeService,ProviderRegistry
   fixture=self.fixture
@@ -148,6 +165,7 @@ class AppServerTests(unittest.TestCase):
    self.assertEqual(value['status'],'completed',value.get('error'));self.assertEqual(value['final_text'],'both stages finished')
    self.assertEqual(len(store.jobs()),1);self.assertEqual(store.goals()[0]['goal']['status'],'complete')
    self.assertEqual(len(store.history(s['id'])),1)
+   self.assertEqual([e['payload']['text'] for e in store.events(job['id'],kind='checkpoint')],['first phase only'])
   finally:service.close()
   restored=RuntimeStore(self.root/'runtime');self.assertEqual(restored.goals()[0]['goal']['status'],'complete');self.assertIsNone(restored.claim())
 

@@ -36,10 +36,13 @@ class CodexAdapter:
     @staticmethod
     def native_config(config: dict[str, Any]) -> dict[str, Any]:
         """Translate portable tool configuration at the provider boundary."""
-        unknown = set(config) - {'tool_servers', 'web_search', 'provider_options', 'instructions', 'skills', 'continue_goals'}
+        unknown = set(config) - {'tool_servers', 'web_search', 'provider_options', 'instructions', 'skills', 'continue_goals','goal_run_limits'}
         if unknown:
             raise ValueError('Unknown portable runtime configuration: ' + ', '.join(sorted(unknown)))
         options = dict(config.get('provider_options') or {})
+        if 'goal_run_limits' in config:
+            from .run_limits import validate
+            validate(config['goal_run_limits'])
         if 'continue_goals' in config and type(config['continue_goals']) is not bool:
             raise ValueError('continue_goals must be boolean')
         if 'instructions' in config:
@@ -65,6 +68,7 @@ class CodexAdapter:
 
     def command(self, request: RunRequest) -> list[str]:
         if request.context_only:raise ValueError('Silent context updates require a harness with append_context support')
+        if request.config.get('goal_run_limits'):raise ValueError('Goal run limits require the app-server adapter')
         if request.config.get('continue_goals'):
             raise ValueError('Native goal continuation requires the app-server adapter; CLI does not implement it')
         if not self.executable:

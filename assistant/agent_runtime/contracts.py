@@ -5,7 +5,7 @@ from threading import Event
 from typing import Any, Callable, Literal, Protocol
 
 EventHandler = Callable[[dict[str, Any]], None]
-RunStatus = Literal['completed', 'failed', 'cancelled']
+RunStatus = Literal['completed', 'failed', 'cancelled', 'yielded']
 
 class RunCancellation(Event):
     """Distinguish an explicit owner stop from service shutdown/transport failure."""

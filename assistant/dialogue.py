@@ -17,6 +17,8 @@ def load(root):
  result['eager_skills']=settings.get('eager_skills',True)
  result['profile_delivery']=settings.get('profile_delivery','full')
  result['continue_goals']=settings.get('continue_goals',False)
+ from agent_runtime.run_limits import validate
+ result['goal_run_limits']=validate(settings.get('goal_run_limits'))
  if type(result['continue_goals']) is not bool:raise ValueError('Invalid continue_goals setting')
  if result['profile_delivery'] not in ('full','indexed'):raise ValueError('Invalid profile delivery mode')
  return result
@@ -27,7 +29,9 @@ def configure(root,session,config):
  settings=load(root)
  if not settings:return config
  result=dict(config)
- if session.get('provider','codex')=='codex':result['continue_goals']=settings['continue_goals']
+ if session.get('provider','codex')=='codex':
+  result['continue_goals']=settings['continue_goals']
+  if settings['continue_goals']:result['goal_run_limits']=settings['goal_run_limits']
  if settings.get('base_file'):result['provider_options']={**result.get('provider_options',{}),'model_instructions_file':str(settings['base_file'])}
  if settings.get('examples_file'):result['instructions']=result.get('instructions','')+'\n\n'+settings['examples_file'].read_text(encoding='utf8')
  if not settings['eager_skills']:

@@ -108,7 +108,7 @@ class RuntimeService:
                     if value.get('provider') not in (None,session['provider']):raise ValueError('运行事件provider与绑定会话不符')
                     self.store.append_event(job['id'],value)
                 result=adapter.run(request,event,cancel)
-                status=result.status if result.status in ('completed','failed','cancelled','interrupted') else 'failed'
+                status=result.status if result.status in ('completed','failed','cancelled','interrupted','yielded') else 'failed'
                 if cancel.is_set():status='cancelled'
                 self.store.finish(job['id'],status,result.final_text,result.error,result.usage,result.native_session_id)
             except Exception as exc:

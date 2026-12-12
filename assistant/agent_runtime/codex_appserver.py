@@ -20,7 +20,7 @@ class CodexAppServerAdapter:
     capabilities={**CodexAdapter.capabilities,'steer':True,'images':True,
                   'transport':'codex_app_server_stdio','interrupt_mode':'native_turn_interrupt_then_process_tree_fallback',
                   'interactive_approvals':False,'provider':'codex',
-                  'goal_continuation':'opt_in_native_goal_status','goal_stop':'explicit_owner_stop_pauses_native_goal','append_context':True}
+                  'goal_continuation':'opt_in_native_goal_status','goal_stop':'explicit_owner_stop_pauses_native_goal','append_context':True,'goal_run_limits':True}
     def __init__(self,executable=None,rpc_timeout=30):
         self.executable=executable or CodexAdapter().executable
         self.rpc_timeout=rpc_timeout
@@ -138,6 +138,10 @@ class CodexAppServerAdapter:
     def run(self,request,on_event,cancel_event):
         native=request.native_session_id;final='';usage={};owner_job=None;blocked=None;restore_archive=False
         continue_goals=request.config.get('continue_goals',False)
+        from .run_limits import RunMeter
+        meter=RunMeter(request.config.get('goal_run_limits'))
+        check_in_requested=False;communication_attempted=False
+        can_update=any('send_update' in server.get('allowed_tools',[]) for server in (request.config.get('tool_servers') or {}).values())
         self._cancel_event=cancel_event
         if cancel_event.is_set():self._ready.set();return RunResult(native,'','cancelled','Cancelled before start')
         def emit(kind,**extra):on_event(dict(type=kind,provider='codex',native_session_id=native,**extra))
@@ -217,6 +221,10 @@ class CodexAppServerAdapter:
                     emit('progress',native_type='interrupt_process_fallback',text='Native turn did not finish after interrupt; stopping owned process tree')
                     CodexAdapter._stop(self._child)
                     return RunResult(native,final,'failed' if blocked else 'cancelled',blocked or 'Native interrupt completion unavailable; owned process tree stopped',usage)
+                if can_update and not check_in_requested and not communication_attempted and not cancel_event.is_set() and meter.snapshot()['elapsed_seconds']>=meter.limits['check_in_seconds']:
+                    check_in_requested=True
+                    receipt=self.steer('应用内部的沟通提醒，不是用户新增任务：用户已等了一会儿。若还需继续，用send_update给当前渠道一句自然、简短且基于实际工作的进展或真实等待原因，再继续原任务。不要播报收到/处理中，不重复原始步骤，不编造新结果，也不要因此扩展研究范围。')
+                    emit('communication_check_in',receipt=receipt)
                 try:kind,value=self._events.get(timeout=.1)
                 except queue.Empty:
                     if self._child.poll() is not None:raise ConnectionError('App-server exited before turn completed')
@@ -228,11 +236,15 @@ class CodexAppServerAdapter:
                 method=value.get('method','');p=value.get('params') or {}
                 if p.get('threadId') and p['threadId']!=native:continue
                 if p.get('turnId') and p['turnId']!=turn:continue
+                if method=='item/completed' and p.get('item',{}).get('type')=='mcpToolCall' and p['item'].get('tool')=='send_update':communication_attempted=True
                 if method=='item/completed' and p.get('item',{}).get('type')=='agentMessage':
                     item=p['item'];text=item.get('text','')
                     if item.get('phase') in (None,'final_answer'):final=text;emit('message',native_type=method,text=final,data=p)
                     else:emit('progress',native_type=method,text=text,data=p)
-                elif method=='thread/tokenUsage/updated':usage=p.get('tokenUsage',{});emit('usage',native_type=method,usage=usage,data=p)
+                elif method=='thread/tokenUsage/updated':
+                    usage=p.get('tokenUsage',{})
+                    if p.get('turnId')==turn:meter.observe(usage)
+                    emit('usage',native_type=method,usage=usage,data=p)
                 elif method=='turn/completed' and p.get('turn',{}).get('id')==turn:
                     result=p['turn'];state=result['status']
                     for item in result.get('items',[]):
@@ -242,13 +254,21 @@ class CodexAppServerAdapter:
                     if state=='interrupted':return RunResult(native,final,'cancelled',None,usage)
                     if state!='completed':return RunResult(native,final,'failed',json.dumps(result.get('error') or state,ensure_ascii=False),usage)
                     if continue_goals:
+                        meter.turns+=1
+                        usage={**usage,'run':meter.snapshot()}
                         goal=goal_state()
                         if cancel_event.is_set():
                             pause_for_owner_stop()
                             return RunResult(native,final,'cancelled',None,usage)
                         if goal and goal.get('status')=='active':
-                            # One persisted job and native session; no new user request,
-                            # no final delivery until the actual delegated goal stops.
+                            reason=meter.boundary()
+                            if reason:
+                                text=(final.strip()+'\n\n' if final.strip() else '')+reason+'。已完成结果和未完成的目标都保留着；这一轮先到这里，继续时仍沿同一段对话。'
+                                emit('run_yield',reason=reason,goal=goal,run=meter.snapshot())
+                                return RunResult(native,text,'yielded',None,usage)
+                            if final.strip():emit('checkpoint',text=final,turn_id=turn,goal=goal,public=True)
+                            # The public stage result is durable and deliverable before
+                            # the next native turn; reasoning/tool output stays internal.
                             prompt='继续推进当前已获授权、尚未完成的目标。核对已完成工作，从剩余事项接续；不要重复已经完成的操作。用户插话不等于取消目标。仅在目标真正完成或确需用户决定时交还；普通进度不必播报。'
                             params['input']=self.input(prompt,instructions=input_context)
                             turn=self._rpc('turn/start',params)['turn']['id']

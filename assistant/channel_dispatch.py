@@ -61,7 +61,7 @@ def command(text,request_id=None):
   for job in active:runtime_client.request('/jobs/cancel',{'id':job['id']})
   return '已请求停止，之前的对话和已完成内容都还在。' if active else '现在没有正在处理的内容。'
  if not rows:return '当前会话还没有任务。'
- labels={'queued':'排队中','running':'处理中','completed':'已完成','failed':'失败','cancelled':'已停止','interrupted':'服务重启后中断'}
+ labels={'queued':'排队中','running':'处理中','completed':'已完成','failed':'失败','cancelled':'已停止','interrupted':'服务重启后中断','yielded':'本轮到限，任务保留'}
  lines=[]
  for j in rows[:3]:
   line=labels.get(j['status'],j['status'])+' · '+j['id']
@@ -77,7 +77,7 @@ def prompt_for(text,session_key):
  return bootstrap+'用户消息：\n'+text
 def reply_text(job):
  result=job.get('result') or {}
- if job['status']=='completed':return job.get('final_text') or job.get('output') or result.get('final_text') or result.get('text') or '任务结束，但没有取得最终正文。请查询任务状态。'
+ if job['status'] in ('completed','yielded'):return job.get('final_text') or job.get('output') or result.get('final_text') or result.get('text') or '任务结束，但没有取得最终正文。请查询任务状态。'
  if job['status']=='cancelled':return '已取消，之前的对话和记录都还在。'
  if job['status']=='interrupted':return '刚才被服务重启打断了，没有重复执行。之前的记录还在。'
  error=str(job.get('error') or result.get('error') or '')
@@ -173,7 +173,15 @@ def send_progress_once(db,row,text,ack,expected_status=None):
  except Exception:state='send_unknown'
  db.execute('UPDATE inbox SET ack_status=? WHERE id=?',(state,row['id']));db.commit()
 
-def pump(db,channel,text_of,deliver,ack=None):
+def deliver_checkpoint(channel,job_id,text):
+ import notifications
+ identity='job-stage:'+job_id+':'+hashlib.sha256(text.encode()).hexdigest()[:20]
+ # Full text remains in public transcript; never forward tool/progress events.
+ body=text if len(text)<=1700 else text[:1640]+'\n这段较长，全文已保留在这次任务的记录里。'
+ return notifications.deliver(identity,body,(channel,),history_channel=channel)
+
+def pump(db,channel,text_of,deliver,ack=None,update=None):
+ handled_updates=set()
  for row in db.execute("SELECT * FROM inbox WHERE status='pending' ORDER BY received,id").fetchall():
   try:pending(db,channel,text_of,deliver,row)
   except Exception as exc:
@@ -184,9 +192,19 @@ def pump(db,channel,text_of,deliver,ack=None):
  for row in db.execute("SELECT * FROM inbox WHERE status IN ('agent_queued','agent_running','agent_following') ORDER BY received,id").fetchall():
   try:
    job=runtime_client.get_job(row['agent_job_id'])
-   if job['status'] in ('completed','failed','cancelled','interrupted'):
-    deliver(row,reply_text(job),None if job['status']=='completed' else job['status'])
+   if job['status'] in ('completed','failed','cancelled','interrupted','yielded'):
+    deliver(row,reply_text(job),None if job['status'] in ('completed','yielded') else job['status'])
    elif job['status'] in ('running','queued'):
+    updates=[] if job['id'] in handled_updates else runtime_client.request('/checkpoints?job_id='+job['id']+'&after='+str(row['progress_cursor']))['events']
+    handled_updates.add(job['id'])
+    if updates:
+     latest=updates[-1];text=latest['payload'].get('text','')
+     try:
+      if text and latest['payload'].get('public') is True:(update or deliver_checkpoint)(channel,job['id'],text)
+     except Exception:
+      db.execute("UPDATE inbox SET error='stage_delivery_unknown' WHERE agent_job_id=?",(job['id'],));db.commit()
+     # The outbox owns dedup/unknown delivery. Advancing never resends an unknown.
+     db.execute('UPDATE inbox SET progress_cursor=? WHERE agent_job_id=?',(latest['id'],job['id']));db.commit()
     db.execute("UPDATE inbox SET status=? WHERE id=?",('agent_running' if job['status']=='running' else 'agent_queued',row['id']));db.commit()
   except Exception as exc:
    db.execute('UPDATE inbox SET error=? WHERE id=?',('dispatch:'+type(exc).__name__,row['id']));db.commit()

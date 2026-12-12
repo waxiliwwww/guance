@@ -5,6 +5,16 @@ import runtime_client,shared_history
 def build(session_id=''):
  app=MCPServer('个人助手',version='1.0')
  @app.tool()
+ def plan_verification(repository:str,base:str,task_id:str)->dict:
+  """已授权开发任务先规划受影响验证：读取仓库verification-map.json、Git改动、同一实例证据账本，返回只需补测的项目与可复用证据。task_id沿同一个真实任务保持稳定，不换ID绕过预算；没有映射的可执行改动须先补范围。普通闲聊不调用。"""
+  from verification import plan,summary
+  return summary(plan(repository,base,task_id))
+ @app.tool()
+ def run_verification(plan_id:str,task_id:str,allow_model:bool=False)->dict:
+  """执行已经规划的受影响检查：同输入/命令/环境和完整产物则复用，失败/未知不盲重跑，变更后的旧计划拒绝。按同一任务累计命令、时长与模型验收次数；默认不运行模型实验。只运行已审阅的授权仓库命令，不扩大权限。"""
+  from verification import run
+  return run(plan_id,task_id,allow_model)
+ @app.tool()
  def send_update(channel:str,text:str,request_id:str)->dict:
   """长任务仍在继续时，将已经取得的重要阶段结果、影响用户决定的新变化或必要问题发给本人。channel沿当前回复渠道weixin/qq；只发本人，不广播。不能发送收件确认、空泛进度、原始工具输出或内部推理。最终答复由渠道自动投递，不用本工具重复发送。request_id稳定唯一，重试沿用相同ID和正文；回执未知时不换ID重发。"""
   from personal_updates import send_update as deliver

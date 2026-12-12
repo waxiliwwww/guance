@@ -61,6 +61,10 @@ def make_server(service,token,port=18882):
                 if path=='/jobs':
                     if 'id' in q:return self.reply({'job':service.store.job(q['id'][0])})
                     return self.reply({'jobs':service.store.jobs(q.get('session_id',[None])[0])})
+                if path=='/checkpoints':
+                    if 'job_id' not in q:raise ValueError('job_id is required')
+                    after=int(q.get('after',['0'])[0]);events=service.store.events(q['job_id'][0],after,kind='checkpoint')
+                    return self.reply({'events':events,'cursor':events[-1]['id'] if events else after})
                 if path=='/events':
                     after=int(q.get('after',['0'])[0]);events=service.store.events(q.get('job_id',[None])[0],after)
                     return self.reply({'events':events,'cursor':events[-1]['id'] if events else after})

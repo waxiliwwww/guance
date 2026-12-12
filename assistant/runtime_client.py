@@ -30,7 +30,7 @@ def wait(identity,timeout=None):
  start=time.monotonic()
  while True:
   job=get_job(identity)
-  if job['status'] in ('completed','failed','cancelled','interrupted'):return job
+  if job['status'] in ('completed','failed','cancelled','interrupted','yielded'):return job
   if timeout is not None and time.monotonic()-start>timeout:
    request('/jobs/cancel',{'id':identity});raise TimeoutError('Task cancelled after its explicit deadline')
   time.sleep(1)

@@ -1,5 +1,12 @@
 # 观策 Guance
 
+修改后的固定验证入口见 VERIFICATION.md：先规划受影响检查，再复用原证据，只补缺项；同任务沿用稳定task_id，不通过换标识重置预算。模型试验默认关闭。不得用全套重跑或重复模型抽样代替范围判断。
+
+| 规则 | 由什么拦住 |
+|---|---|
+| 相同输入复用证据；失败/未知不盲重跑；只测受影响项并累计预算 | assistant/verification.py、verification-map.json、tests/test_verification.py |
+| 长任务阶段答复先送达；到限保留未完成状态；不播报模板步骤 | tests/test_goal_checkpoints.py、tests/test_codex_appserver.py；真实原生边界验收记录 |
+
 仓库：waxiliwwww/guance（私有）。个人 AI 投研与行情助手；当前ETF观察模块的实现边界仍适用。
 
 # ETF 观察开发约定

@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime,timezone
 from pathlib import Path
 
-STATUSES=('queued','running','completed','failed','cancelled','interrupted')
+STATUSES=('queued','running','completed','failed','cancelled','interrupted','yielded')
 def stamp():return datetime.now(timezone.utc).isoformat()
 def encode(value):return json.dumps(value,ensure_ascii=False,allow_nan=False)
 
@@ -101,7 +101,7 @@ class RuntimeStore:
             return self._session(db.execute('SELECT * FROM sessions WHERE id=?',(identity,)).fetchone())
     def history(self,identity,after=0,limit=100):
         with self.connect() as db:
-            rows=db.execute("SELECT rowid AS cursor,id,prompt,output,status,created,images,context_only FROM jobs WHERE session_id=? AND rowid>? AND status='completed' ORDER BY rowid LIMIT ?",(identity,int(after),min(100,max(1,int(limit))))).fetchall()
+            rows=db.execute("SELECT rowid AS cursor,id,prompt,output,status,created,images,context_only FROM jobs WHERE session_id=? AND rowid>? AND status IN ('completed','yielded') ORDER BY rowid LIMIT ?",(identity,int(after),min(100,max(1,int(limit))))).fetchall()
             result=[dict(r) for r in rows]
             for row in result:
                 row['images']=json.loads(row['images'] or '[]')
@@ -114,11 +114,12 @@ class RuntimeStore:
         after=int(after);limit=int(limit)
         if after<0 or not 1<=limit<=100 or not isinstance(query,str) or len(query)>1000:raise ValueError('Invalid transcript query')
         if before is not None and int(before)<=0:raise ValueError('Invalid transcript boundary')
-        where="e.session_id=? AND e.id>? AND e.type IN ('queued','steer_result','finished','cancel_requested','interrupted')"
+        where="e.session_id=? AND e.id>? AND e.type IN ('queued','steer_result','finished','cancel_requested','interrupted','checkpoint')"
+        where+=" AND (e.type!='checkpoint' OR json_extract(e.payload,'$.public')=1)"
         args=[identity,after]
         if job_id:where+=' AND e.job_id=?';args.append(job_id)
         if before is not None:where+=' AND e.id<?';args.append(int(before))
-        text="CASE WHEN e.type='queued' THEN j.prompt WHEN e.type='steer_result' THEN COALESCE(st.prompt,'') ELSE COALESCE(j.output,'')||COALESCE(j.error,'') END"
+        text="CASE WHEN e.type='queued' THEN j.prompt WHEN e.type='checkpoint' THEN COALESCE(json_extract(e.payload,'$.text'),'') WHEN e.type='steer_result' THEN COALESCE(st.prompt,'') ELSE COALESCE(j.output,'')||COALESCE(j.error,'') END"
         if query:where+=' AND instr('+text+',?)>0';args.append(query)
         sql=("SELECT e.id AS cursor,e.type,e.created AS recorded,e.payload,j.id AS job_id,j.prompt,j.output,j.error,j.status,j.created,j.finished,j.images,j.idempotency_key,j.context_only,"
              "st.id AS supplement_id,st.prompt AS supplement_prompt,st.created AS supplement_created,st.request_id,st.images AS supplement_images "
@@ -133,6 +134,7 @@ class RuntimeStore:
             value=dict(cursor=row['cursor'],job_id=row['job_id'],recorded=row['recorded'])
             if row['type']=='queued':value.update(kind='context' if row['context_only'] else 'request',prompt=row['prompt'],status='submitted',created=row['created'],request_id=row['idempotency_key'],images=json.loads(row['images'] or '[]'))
             elif row['type']=='finished':value.update(kind='context_result' if row['context_only'] else 'reply',output=row['output'] or '',error=row['error'],status=json.loads(row['payload']).get('status'),created=row['finished'])
+            elif row['type']=='checkpoint':value.update(kind='checkpoint',output=json.loads(row['payload']).get('text',''),status='stage_complete_goal_active',created=row['recorded'])
             elif row['type']=='interrupted':value.update(kind='result',status='interrupted',error=row['error'],created=row['finished'])
             elif row['type']=='cancel_requested':
                 state=json.loads(row['payload']).get('status')
@@ -151,7 +153,7 @@ class RuntimeStore:
         # returning to a prior native session that missed turns on another harness.
         with self.connect() as db:
             if not db.execute('SELECT 1 FROM harness_changes WHERE session_id=? AND old_provider!=new_provider',(identity,)).fetchone():return ''
-            rows=[dict(r) for r in db.execute("SELECT id,prompt,output,status,error,created,images,context_only FROM jobs WHERE session_id=? AND id!=? AND status IN ('completed','failed','cancelled','interrupted') ORDER BY rowid DESC LIMIT 12",(identity,current_job)).fetchall()][::-1]
+            rows=[dict(r) for r in db.execute("SELECT id,prompt,output,status,error,created,images,context_only FROM jobs WHERE session_id=? AND id!=? AND status IN ('completed','failed','cancelled','interrupted','yielded') ORDER BY rowid DESC LIMIT 12",(identity,current_job)).fetchall()][::-1]
             for row in rows:
                 row['historical_image_count']=len(json.loads(row.pop('images') or '[]'))
                 row['supplements']=[{k:r[k] for k in ('id','prompt','created')}|{'historical_image_count':len(json.loads(r['images'] or '[]'))} for r in db.execute("SELECT id,prompt,created,images FROM steering WHERE job_id=? AND status='accepted' ORDER BY rowid",(row['id'],))]
@@ -230,15 +232,15 @@ class RuntimeStore:
                 db.execute('UPDATE jobs SET native_session_id=? WHERE id=?',(native,identity))
             self._event(db,job,event);return True
     def finish(self,identity,status,output='',error=None,usage=None,native_session_id=None):
-        if status not in ('completed','failed','cancelled','interrupted'):raise ValueError('终态无效')
+        if status not in ('completed','failed','cancelled','interrupted','yielded'):raise ValueError('终态无效')
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE');job=db.execute('SELECT * FROM jobs WHERE id=?',(identity,)).fetchone()
             if job is None:raise ValueError('任务不存在')
             if job['status']!='running':return self._job(job)
             if job['cancel_requested']:status='cancelled';error=error or '用户请求取消'
-            if status=='completed':
+            if status in ('completed','yielded'):
                 if job['context_only']:
-                    if output!='':status='failed';error='Silent context update unexpectedly returned an assistant reply'
+                    if output!='' or status=='yielded':status='failed';error='Silent context update unexpectedly returned an assistant reply or yield'
                 elif not isinstance(output,str) or not output.strip():status='failed';error='适配器未提供完整最终回复'
             if native_session_id:
                 prior=db.execute('SELECT native_session_id FROM sessions WHERE id=?',(job['session_id'],)).fetchone()[0]
@@ -263,10 +265,13 @@ class RuntimeStore:
                 db.execute("UPDATE jobs SET status='interrupted',finished=?,error='运行服务中断；未自动重放请求，请核对已产生的操作' WHERE id=?",(stamp(),job['id']))
                 self._event(db,job,dict(type='interrupted',status='interrupted',automatic_replay=False))
             return len(rows)
-    def events(self,job_id=None,after=0,limit=200):
+    def events(self,job_id=None,after=0,limit=200,kind=None):
+        if kind not in (None,'checkpoint'):raise ValueError('Invalid public event filter')
         with self.connect() as db:
-            query='SELECT * FROM events WHERE id>?'+(' AND job_id=?' if job_id else '')+' ORDER BY id LIMIT ?'
-            return [{**dict(r),'payload':json.loads(r['payload'])} for r in db.execute(query,(after,job_id,limit) if job_id else (after,limit))]
+            query='SELECT * FROM events WHERE id>?'+(' AND job_id=?' if job_id else '')+(' AND type=?' if kind else '')+' ORDER BY id LIMIT ?'
+            if kind:query=query.replace(' ORDER BY'," AND json_extract(payload,'$.public')=1 ORDER BY")
+            args=[after]+([job_id] if job_id else [])+([kind] if kind else [])+[limit]
+            return [{**dict(r),'payload':json.loads(r['payload'])} for r in db.execute(query,args)]
     def counts(self):
         with self.connect() as db:return {r['status']:r['n'] for r in db.execute('SELECT status,COUNT(*) n FROM jobs GROUP BY status')}
 
