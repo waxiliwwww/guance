@@ -226,6 +226,9 @@ class DispatchTests(unittest.TestCase):
             self.assertEqual(sum(x['id']==goal for x in self.deliveries),1)
 
     def test_yielded_progress_exposes_limits_and_persisted_result_without_model(self):
+        # Seed an already-ended task without racing the live worker for claim().
+        # drain holds the same service lock as claim; controls still use real HTTP.
+        self.service.drain(True)
         session=runtime_client.ensure_session('owner-default',dispatch.model_runtime.config(False))
         job=self.store.submit(session['id'],'limited work','budget-status');self.store.claim()
         self.store.finish(job['id'],'yielded','累计额度已到限，成果保留；追加需明确授权。',usage={'run':{'turns':3,'elapsed_seconds':95.2,'usage_units':1200}})
