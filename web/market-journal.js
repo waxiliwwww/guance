@@ -16,12 +16,13 @@
  const assessment=job=>job.analysis?observationSummary(job.analysis):statusLabels[job.status]||'待核对';
 
  async function renderJournal(){
-  if(!date.value)return;
   const request=++generation;
   content.textContent='读取记录中…';
   try{
-   const data=await api('/api/market-journal?date='+encodeURIComponent(date.value));
+   const query=date.value?'?date='+encodeURIComponent(date.value):'';
+   const data=await api('/api/market-journal'+query);
    if(request!==generation)return;
+   if(!date.value)date.max=date.value=data.date;
    const checkpoints=data.assessments.filter(job=>job.kind==='observation');
    const events=data.assessments.filter(job=>job.kind==='event');
    content.innerHTML=data.nodes.map(({time,label,record})=>{
@@ -30,7 +31,7 @@
     const captured=record?' <small>· '+esc(record.created.slice(11,16))+' 记录</small>':'';
     const focus=record?.focus?.length?'<ul>'+record.focus.slice(0,3).map(item=>'<li>'+esc(item.name+' · '+item.missing)+'</li>').join('')+'</ul>':'';
     const review=record?.review?.length?'<details><summary>核对 '+record.review.length+' 条观察</summary><ul>'+record.review.map(item=>
-     '<li>'+(state.watches.some(w=>w.code===item.code)?
+     '<li>'+(state?.watches.some(w=>w.code===item.code)?
       '<button type="button" data-journal-code="'+esc(item.code)+'">'+esc(item.code)+'</button>':esc(item.code))+' '+esc(item.status)+
      (item.outcome? ' · '+esc(item.outcome.created.slice(11,16)):'')+(item.was_in_brief?' · 盘前已记录':'')+
      (item.outcome?.body?'<details><summary>查看规则记录</summary><p>'+esc(item.outcome.body)+'</p></details>':'')+'</li>').join('')+'</ul></details>':'';
@@ -42,8 +43,7 @@
  }
 
  button.onclick=()=>{
-  date.max=state.server_time.slice(0,10);
-  date.value=date.max;
+  date.value='';
   dialog.showModal();
   renderJournal();
  };
