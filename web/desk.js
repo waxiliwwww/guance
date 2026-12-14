@@ -34,7 +34,8 @@ function observationSummary(body){
  const model=body.match(/(?:模型判断|智能体判断)[：:]\s*([^\n]+)/)?.[1];
  const line=(model||body.trim().split('\n')[0]||'').replaceAll('**','');
  const sentence=line.match(/^.*?[。！？]/u)?.[0]||line;
- return sentence.length<=96?sentence:sentence.slice(0,95)+'…';
+ const gist=sentence.split(/[，；](?:值得追加|暂不足|不足以追加|不重复通知|不需要追加|不能据此|无需追加)/)[0];
+ return gist.length<=64?gist:gist.slice(0,63)+'…';
 }
 function chartEvents(code){
  const byId=new Map((instrumentEvents.get(code)?.rows||[]).map(e=>[e.id,e]));
@@ -68,10 +69,11 @@ function timelineEntries(code){
 function renderLiveTimeline(){
  if(!state||!selected)return;
  const panel=$('chart-timeline'),code=selected,events=timelineEntries(code),host=$('live-events');
+ window.renderDecisionFocus?.();
  $('timeline-instrument').textContent=watch()?.name||code;
  if(host.dataset.code!==code){host.replaceChildren();host.dataset.code=code;host.scrollTop=0}
  const existing=new Map([...host.children].map(el=>[el.dataset.key,el]));
- events.forEach((e,i)=>{const key=e.id,old=existing.get(key),row=old||document.createElement('article');const open=old?.querySelector('.citation')?.getAttribute('aria-expanded')==='true';const html=`<time datetime="${esc(e.time)}">${e.time.slice(0,10)!==state.server_time.slice(0,10)?'<small>'+esc(e.time.slice(5,10))+'</small>':''}${esc(e.time.slice(11,16))}</time><div><h3>${e.supportId?'<button class="timeline-support" data-support-event="'+e.supportId+'">'+esc(e.title)+'</button>':esc(e.title)}<span class="event-type">${esc(e.type)}</span></h3><p>${esc(e.body)}${e.source?'<button class="citation" aria-label="查看引用 '+(i+1)+'" aria-expanded="'+open+'">['+(i+1)+']</button>':''}</p>${e.source?'<p class="source-note" '+(open?'':'hidden')+'>'+esc(e.source)+(e.url?'<br><a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">原始来源 ↗</a>':'')+'</p>':''}</div>`;
+ events.forEach((e,i)=>{const key=e.id,old=existing.get(key),row=old||document.createElement('article');const open=old?.querySelector('.citation')?.getAttribute('aria-expanded')==='true';const html=`<time datetime="${esc(e.time)}">${e.time.slice(0,10)!==state.server_time.slice(0,10)?'<small>'+esc(e.time.slice(5,10))+'</small>':''}${esc(e.time.slice(11,16))}</time><div><h3>${e.supportId?'<button class="timeline-support" data-support-event="'+e.supportId+'">'+esc(e.title)+'</button>':esc(e.title)}${e.type==='观察'?'':'<span class="event-type">'+esc(e.type)+'</span>'}</h3><p>${esc(e.body)}${e.source?'<button class="citation" aria-label="查看引用 '+(i+1)+'" aria-expanded="'+open+'">['+(i+1)+']</button>':''}</p>${e.source?'<p class="source-note" '+(open?'':'hidden')+'>'+esc(e.source)+(e.url?'<br><a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">原始来源 ↗</a>':'')+'</p>':''}</div>`;
  if(row.dataset.content!==JSON.stringify({...e,index:i})){row.innerHTML=html;row.dataset.content=JSON.stringify({...e,index:i})}row.dataset.key=key;if(!old){row.className='timeline-item is-new';row.addEventListener('animationend',()=>row.classList.remove('is-new'),{once:true})}const position=host.children[i];if(position!==row)host.insertBefore(row,position||null);existing.delete(key)});for(const row of existing.values())row.remove();
  let empty=panel.querySelector('.timeline-empty');
  if(!empty){empty=document.createElement('p');empty.className='timeline-empty sub';host.after(empty)}

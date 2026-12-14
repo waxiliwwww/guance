@@ -22,6 +22,14 @@ def build_server(port=18765,mcp_port=18766):
                                    'validation':{k:x for k,x in v['validation'].items() if k not in ('equity','signals')}} for v in run['variants']],
                 'chart_url':base+'/research'}
     @app.tool()
+    def get_decision_review(section:str='journal')->dict:
+        """按需读取 journal 看盘日志、verdicts 周复盘、expenses 费用或 portfolio 私人持仓与模拟。仅在本人明确询问对应主题时读取。"""
+        if section not in ('journal','verdicts','expenses','portfolio'):raise ValueError('未知栏目')
+        data=request('/api/'+('market-journal' if section=='journal' else section))
+        if section=='verdicts':
+            data['records']=[{k:v for k,v in r.items() if k not in ('body','frozen')} for r in data['records'][:10]]
+        return data
+    @app.tool()
     def manage_watchlist(action:str,code:str,enabled:bool=False,mode:str='both',group:str|None=None,pinned:bool|None=None)->dict:
         """收藏(add)、移除(remove)、开关形态提醒(update)、分组置顶(organize)。收藏默认不启用提醒；移除会停止关联监控。"""
         if action not in ('add','remove','update','organize'):raise ValueError('action无效')

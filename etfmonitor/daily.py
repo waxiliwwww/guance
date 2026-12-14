@@ -123,7 +123,7 @@ def journal(store,day):
         assessments.append(dict(key=row['unique_key'],kind=row['kind'],created=row['created'],status=row['status'],
                                 event_id=event.get('id'),code=event.get('code'),
                                 analysis=(json.loads(row['result']).get('analysis') if row['result'] else None)))
-    return dict(date=day, nodes=[dict(time=t,label=label,record=store.setting(f'node_brief:{day}:{t}'))
+    return dict(date=day, news=store.setting('bulletins:'+day), nodes=[dict(time=t,label=label,record=store.setting(f'node_brief:{day}:{t}'))
                                 for t,label in JOURNAL_NODES.items()],assessments=assessments)
 
 def journal_review(store,day):
@@ -149,6 +149,12 @@ def journal_review(store,day):
 
 def save_brief(monitor,now=None):
     clock=now or now_cn()
+    from . import verdicts
+    try:
+        verdicts.capture(monitor,clock)
+        if monitor.store.setting('verdict_error'):monitor.store.set_setting('verdict_error',None)
+    except Exception as exc:
+        monitor.store.set_setting('verdict_error',dict(at=clock.isoformat(),error=type(exc).__name__))
     value=overview(monitor,clock)
     # Overwrite within a phase, retain the last actually observed snapshot on transition.
     monitor.store.set_setting('brief:'+value['date']+':'+value['phase'],value)

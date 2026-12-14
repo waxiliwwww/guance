@@ -509,6 +509,62 @@
         "tests.test_channel_dispatch.DispatchTests.test_dsh_goal_keeps_legacy_budget_and_returns_to_each_original_inbox"
       ],
       "timeout": 45
+    },
+    {
+      "id": "decision-verdicts",
+      "inputs": [
+        "etfmonitor/verdicts.py",
+        "tests/test_verdicts.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_verdicts"
+      ],
+      "timeout": 60
+    },
+    {
+      "id": "decision-portfolio",
+      "inputs": [
+        "etfmonitor/portfolio.py",
+        "tests/test_portfolio.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_portfolio"
+      ],
+      "timeout": 60
+    },
+    {
+      "id": "decision-expenses",
+      "inputs": [
+        "etfmonitor/expenses.py",
+        "tests/test_expenses.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_expenses"
+      ],
+      "timeout": 60
+    },
+    {
+      "id": "decision-bulletins",
+      "inputs": [
+        "etfmonitor/bulletins.py",
+        "tests/test_bulletins.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_bulletins"
+      ],
+      "timeout": 60
     }
   ]
 }

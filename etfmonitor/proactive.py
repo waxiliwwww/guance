@@ -113,11 +113,19 @@ class Proactive:
                     db.execute('INSERT OR IGNORE INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)',(code,'数据恢复',now.isoformat(),body,'仅记录','assistant:source-recovery:'+code+':'+now.date().isoformat()))
                 state=dict(failing=False,checked=checked,attempts=0,notified=False)
             db.execute('INSERT OR REPLACE INTO assistant_meta VALUES (?,?)',(key,dumps(state)))
+    def budget_ok(self,now):
+        from .expenses import allow_automatic
+        gate=allow_automatic(self.m,now)
+        if self.store.setting('assistant:budget_reason')!=gate['reason']:
+            self.store.set_setting('assistant:budget_reason',gate['reason'])
+        return gate['allowed']
     def tick(self,clock=None):
         now=clock or now_cn()
+        allowed=self.enabled() and self.budget_ok(now)
         with self.m.lock,self.store.connect() as db:
             db.execute("UPDATE assistant_jobs SET status='expired',error='超过有效时间，未补发旧研判' WHERE status IN ('pending','running') AND expires<?",(now.isoformat(),))
             if not self.enabled():return
+            if not allowed:return
             self.source_health(db,now)
             last=db.execute("SELECT value FROM assistant_meta WHERE key='event_cursor'").fetchone()
             # Turning this feature on never replays the monitor's old history.
@@ -162,12 +170,13 @@ class Proactive:
         worker=d.get('worker')
         if not isinstance(worker,str) or not 1<=len(worker)<=80:raise ValueError('worker长度无效')
         now=now_cn();self.tick(now)
+        allowed=self.enabled() and self.budget_ok(now)
         with self.store.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('worker_poll',?)",(dumps(dict(worker=worker,at=now.isoformat())),))
             db.execute("UPDATE assistant_jobs SET status='pending',worker=NULL,lease=NULL WHERE status='running' AND lease_until<? AND expires>?",(now.isoformat(),now.isoformat()))
             query="SELECT * FROM assistant_jobs WHERE status='pending' AND expires>?"
-            if not self.enabled():query+=" AND kind IN ('manual','test')"
+            if not allowed or not self.enabled():query+=" AND kind IN ('manual','test')"
             row=db.execute(query+" ORDER BY CASE kind WHEN 'test' THEN 0 WHEN 'manual' THEN 0 WHEN 'event' THEN 1 ELSE 2 END,created LIMIT 1",(now.isoformat(),)).fetchone()
             if not row:return {'job':None}
             lease=secrets.token_urlsafe(24);until=min(datetime.fromisoformat(row['expires']),now+timedelta(seconds=360)).isoformat()
@@ -238,4 +247,4 @@ class Proactive:
             last=db.execute("SELECT value FROM assistant_meta WHERE key='last_tick'").fetchone()
             worker={r['key'].removeprefix('worker_'):json.loads(r['value']) for r in db.execute("SELECT key,value FROM assistant_meta WHERE key LIKE 'worker_%'")}
             sources={r['key'].removeprefix('source_health:'):json.loads(r['value']) for r in db.execute("SELECT key,value FROM assistant_meta WHERE key LIKE 'source_health:%'")}
-        return dict(enabled=self.enabled(),phase=session(now_cn()),checkpoints=MODEL_CHECKPOINTS,daily_event_limit=DAILY_EVENT_LIMIT,event_scan_seconds=5,event_max_age_seconds=180,job_ttl_seconds=900,lease_seconds=360,last_tick=last['value'] if last else None,loop_error=self.store.setting('assistant:loop_error'),benchmark_loop_error=self.store.setting('assistant:benchmark_loop_error'),source_health=sources,worker=worker,counts=counts,jobs=jobs,external_news_collection=False,model_worker_required=True)
+        return dict(enabled=self.enabled(),phase=session(now_cn()),checkpoints=MODEL_CHECKPOINTS,daily_event_limit=DAILY_EVENT_LIMIT,event_scan_seconds=5,event_max_age_seconds=180,job_ttl_seconds=900,lease_seconds=360,last_tick=last['value'] if last else None,loop_error=self.store.setting('assistant:loop_error'),benchmark_loop_error=self.store.setting('assistant:benchmark_loop_error'),source_health=sources,worker=worker,counts=counts,jobs=jobs,external_news_collection=True,budget_reason=self.store.setting("assistant:budget_reason"),model_worker_required=True)

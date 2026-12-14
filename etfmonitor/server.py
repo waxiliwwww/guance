@@ -58,6 +58,9 @@ def make_server(monitor,port=18765):
                 query=parse_qs(urlparse(self.path).query)
                 try:return self.reply(monitor.research.pool.get(query['id'][0]) if 'id' in query else monitor.research.pool.list())
                 except ValueError as exc:return self.reply({'error':str(exc)},400)
+            if path in ('/api/verdicts','/api/portfolio','/api/expenses'):
+                from . import verdicts,portfolio,expenses
+                return self.reply({'/api/verdicts':verdicts,'/api/portfolio':portfolio,'/api/expenses':expenses}[path].snapshot(monitor))
             if path=='/api/market-journal':
                 day=parse_qs(urlparse(self.path).query).get('date',[now_cn().date().isoformat()])[0]
                 try:return self.reply(journal(monitor.store,day))
@@ -105,6 +108,8 @@ def make_server(monitor,port=18765):
             files.update({'/annotations.js':('annotations.js','text/javascript; charset=utf-8'),'/annotations.css':('annotations.css','text/css; charset=utf-8'),'/immediate-alerts.js':('immediate-alerts.js','text/javascript; charset=utf-8')})
             files.update({'/workbench.js':('workbench.js','text/javascript; charset=utf-8'),'/workbench.css':('workbench.css','text/css; charset=utf-8')})
             files.update({'/sparks.js':('sparks.js','text/javascript; charset=utf-8'),'/desk.js':('desk.js','text/javascript; charset=utf-8'),'/desk.css':('desk.css','text/css; charset=utf-8')})
+            for name in ('decision.js','verdicts.js','portfolio.js','expenses.js'):
+                files['/'+name]=(name,'text/javascript; charset=utf-8')
             files['/market-journal.js']=('market-journal.js','text/javascript; charset=utf-8')
             files.update({'/research':('research.html','text/html; charset=utf-8'),
                 '/research.js':('research.js','text/javascript; charset=utf-8'),
@@ -127,7 +132,10 @@ def make_server(monitor,port=18765):
                 data=json.loads(self.rfile.read(size))
                 if not isinstance(data,dict):raise ValueError('请求格式错误')
                 path=urlparse(self.path).path
-                if path=='/api/watch/add':result=monitor.add(str(data.get('code','')).strip(),group=data.get('group'))
+                if path in ('/api/portfolio','/api/expenses'):
+                    from . import portfolio,expenses
+                    result=(portfolio if path=='/api/portfolio' else expenses).update(monitor,data)
+                elif path=='/api/watch/add':result=monitor.add(str(data.get('code','')).strip(),group=data.get('group'))
                 elif path=='/api/watch/update':
                     if data.get('mode') not in ('both','range','pullback') or type(data.get('enabled')) is not bool:raise ValueError('监控设置无效')
                     with monitor.lock:monitor.store.update_watch(str(data['code']),data['enabled'],data['mode'])

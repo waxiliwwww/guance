@@ -66,3 +66,56 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
 .journal-content h3,.journal-content p{margin:4px 0}
 .journal-content ul{margin:6px 0;padding-left:24px}
 .journal-assessment{color:#a9c8ef}
+
+/* Keep the price plot and timeline together at first glance. */
+.market-card{padding:5px 10px;gap:0 8px}
+.market-card .watch-spark{height:23px}
+.market-card strong{font-size:19px}
+.workspace-tabs{padding-bottom:6px;margin-bottom:7px}
+.workspace-tabs button{padding:5px 12px;white-space:nowrap}
+.instrument-head{flex-direction:row;flex-wrap:wrap;align-items:center;gap:3px 18px}
+.instrument-head>div:first-child{display:flex;align-items:baseline;gap:7px}
+.instrument-head #name{margin:0;font-size:18px;order:-1}
+.instrument-head #price{font-size:23px}
+#market-summary{align-content:center;gap:6px 14px}
+#decision-focus{font-size:13px;line-height:1.6;background:#1e3045;color:#dfedff;padding:8px 12px;border-block:1px solid #30475e;flex-shrink:0}
+#decision-focus strong{color:#88dccc;margin-right:6px}
+#decision-center{width:min(790px,96vw);max-height:90dvh;padding:16px;overflow:hidden}
+#decision-center[open]{display:flex;flex-direction:column}
+#decision-center nav,.decision-metrics{display:flex;flex-wrap:wrap;gap:6px}
+#decision-center nav button{flex:1;padding:8px 3px;white-space:nowrap}
+#decision-center nav button[aria-pressed=true]{background:#355879;color:white;border-color:#6595be}
+#decision-center section{overflow:auto;min-height:0;padding:12px 6px 8px 0;overflow-wrap:anywhere;line-height:1.6}
+#decision-center article,.decision-metrics span{background:#203146;border-radius:8px;padding:10px 14px;margin-bottom:8px}
+#decision-center h3,#decision-center p{margin:6px 0}
+#decision-center summary{cursor:pointer;color:#9bcafb;padding:6px 0}
+#decision-center time{color:#a6bad4;margin-right:10px}
+#decision-center pre{white-space:pre-wrap;max-height:38vh;overflow:auto}
+#decision-center label{display:block;margin:8px 0}
+#decision-center input,#decision-center textarea{display:block;width:100%;max-width:385px}
+#decision-center table{width:100%;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:1279px){
+ #chart-timeline #live-events{height:80px}
+ #chart-timeline .list-head,#decision-focus{padding:4px 10px}
+}
+@media(max-width:700px){
+ .market-top{grid-template-columns:minmax(0,1fr) 32px;gap:4px;margin-bottom:6px}
+ .market-top #market-context-open{font-size:12px;white-space:normal;padding:0}
+ .market-cards{gap:3px}
+ .market-card{padding:3px;gap:0}
+ .market-card strong,.market-card b{font-size:12px}
+ .market-card .watch-spark{height:14px}
+ .workspace-tabs{gap:1px;overflow-x:auto}
+ .workspace-tabs button{font-size:12px;padding:6px 3px}
+ .instrument-head #name{font-size:16px}
+ .instrument-head #price{font-size:19px}
+ #market-summary{margin:4px 0;gap:2px 10px}
+ #market-summary b{font-size:12px}
+ #market-summary .amount-difference{display:none}
+ .desk-controls,.desk-controls .tabs{gap:3px;margin:0;padding-block:2px}
+ .desk-controls button,.desk-controls summary,.desk-controls select{padding:5px 6px;font-size:12px}
+ #chart-timeline #live-events{height:62px}
+ #decision-focus{font-size:12px}
+ #decision-center{padding:10px}
+ #decision-center nav button{font-size:12px}
+}

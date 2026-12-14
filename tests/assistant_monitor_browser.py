@@ -22,10 +22,15 @@ def main():
     snapshot=dict(enabled=True,phase='closing',periodic_seconds=1800,event_scan_seconds=5,lease_seconds=360,last_tick=stamp,worker={'poll':{'worker':'fixture','at':stamp}},counts={},jobs=[],external_news_collection=False)
     endpoint={'ok':True}
     with sync_playwright() as pw:
-     browser=pw.chromium.launch(channel='chrome',headless=True);p=browser.new_page(viewport={'width':1440,'height':1050});errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+     browser=pw.chromium.launch(channel='chrome',headless=True);p=browser.new_page(viewport={'width':1440,'height':1050});errors=[];p.on('pageerror',lambda e:errors.append(e.stack or str(e)))
      p.route('**/api/assistant/monitor',lambda route:route.fulfill(status=200 if endpoint['ok'] else 503,content_type='application/json',body=json.dumps(snapshot if endpoint['ok'] else {'error':'受控接口失败'})))
      p.goto(base);wait(p,"!!state && deskCharts.size===1")
-     assert p.locator('#assistant-monitor-open').inner_text()=='盯盘已开启'
+     assert p.locator('#assistant-monitor-open').inner_text()=='AI研判已开启'
+     p.get_by_role("button",name="决策中心").click()
+     for title,content in [('判断复盘','条件确认率'),('策略中心','正式前向验证'),('持仓模拟','纸面模拟'),('用量预算','每日自动研判预算')]:
+      p.locator('#decision-center nav').get_by_text(title).click()
+      p.locator('#decision-center section').get_by_text(content,exact=False).first.wait_for(timeout=4000)
+     p.keyboard.press('Escape')
      event=store.event('159516','策略条件',now_cn().isoformat(),'受控程序事件，等待研判','pending-ui','仅记录')
      job=dict(id='job-ui',kind='event',source_event_id=event,created=stamp,status='pending',result=None)
      snapshot['jobs']=[job];snapshot['counts']={'pending':1}
@@ -38,7 +43,7 @@ def main():
      p.locator('#assistant-monitor-open').click();assert '心跳有效' in p.locator('#assistant-monitor-worker').inner_text();assert '价格偏弱，继续观察。' in p.locator('#assistant-last-analysis').inner_text();assert '冻结事件' not in p.locator('#assistant-last-analysis').inner_text()
      p.screenshot(path=str(out/'desktop.png'),full_page=True);p.locator('#assistant-monitor-close').click()
      snapshot['worker']['poll']['at']='2000-01-01T10:00:00+08:00';p.evaluate('refresh()');assert '研判未在线' in p.locator('#assistant-monitor-open').inner_text()
-     snapshot['enabled']=False;p.evaluate('refresh()');assert p.locator('#assistant-monitor-open').inner_text()=='盯盘已暂停'
+     snapshot['enabled']=False;p.evaluate('refresh()');assert p.locator('#assistant-monitor-open').inner_text()=='AI研判已暂停'
      p.set_viewport_size({'width':390,'height':844});assert p.evaluate('document.documentElement.scrollWidth<=innerWidth');p.locator('#assistant-monitor-open').click();p.screenshot(path=str(out/'mobile.png'),full_page=True);p.locator('#assistant-monitor-close').click()
      endpoint['ok']=False;p.evaluate('refresh()')
      assert '状态读取异常' in p.locator('#assistant-monitor-open').inner_text()

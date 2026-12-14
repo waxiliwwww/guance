@@ -15,9 +15,9 @@ function renderAssistantMonitor(){
  if(!m){monitorButton.textContent='盯盘：状态不可用';$('assistant-monitor-summary').textContent=assistantMonitorError||'后台尚未提供自动监控状态';$('assistant-monitor-worker').textContent='无法确认研判进程正在运行';$('assistant-last-analysis').textContent='暂无可核验结果';for(const id of ['assistant-monitor-frequency','assistant-monitor-queue','assistant-monitor-error','assistant-last-delivery'])$(id).textContent='';return}
  const beats=Object.values(m.worker||{}).map(w=>Date.parse(w.at)).filter(Number.isFinite),beat=beats.length?Math.max(...beats):null;
  const stale=!beat||(now-beat)>(m.lease_seconds||360)*1000,enabled=!!m.enabled;
- monitorButton.textContent=!enabled?'盯盘已暂停':stale?'盯盘：研判未在线':'盯盘已开启';
+ monitorButton.textContent=!enabled?'AI研判已暂停':m.budget_reason?'研判预算暂停':stale?'研判未在线':'AI研判已开启';
  if(assistantMonitorError)monitorButton.textContent='盯盘：状态读取异常';
- $('assistant-monitor-summary').textContent=(enabled?'自动监控已开启':'自动监控已暂停')+' · '+(m.phase==='intraday'?'交易时段':m.phase==='closing'?'收盘核对时段':'非交易时段')+(assistantMonitorError?'；'+assistantMonitorError:'');
+ $('assistant-monitor-summary').textContent=('行情 '+(!state?'读取中':watch()?.data?.quote_error?'更新异常':localTime(watch()?.data?.quote?.timestamp))+' · '+(state?.brief?.master_enabled?'形态监控开':'形态监控关')+' · '+(enabled?(m.budget_reason||'AI研判已开启'):'AI研判已暂停'))+' · '+(m.phase==='intraday'?'交易时段':m.phase==='closing'?'收盘核对时段':'非交易时段')+(assistantMonitorError?'；'+assistantMonitorError:'');
  $('assistant-monitor-worker').textContent=beat?'研判进程最近心跳：'+new Date(beat).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'})+'；'+(stale?'心跳已过期，不能确认进程在线':'心跳有效'):'尚未收到研判进程心跳，不能确认自动研判可用';
  $('assistant-monitor-frequency').textContent=m.checkpoints?'固定研判 '+m.checkpoints.join('、')+' · 事件研判每日最多 '+m.daily_event_limit+' 次':'最近扫描 '+localTime(m.last_tick);
  $('assistant-monitor-queue').textContent='待研判 '+(m.counts?.pending||0)+' · 处理中 '+(m.counts?.running||0)+' · 失败 '+(m.counts?.failed||0)+' · 过期 '+(m.counts?.expired||0);
