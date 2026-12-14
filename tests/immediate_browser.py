@@ -47,7 +47,25 @@ def main():
      assert p.evaluate("deskCharts.get(selected).c.getOverlayById('current-support').points[0].value===0.545")
      assert '接近支撑' in p.locator('#live-events article').first.inner_text()
      assert p.evaluate("$('chart-timeline').getBoundingClientRect().left >= $('live-charts').getBoundingClientRect().right")
-     assert p.evaluate("getComputedStyle($('live-events')).maxHeight==='510px'")
+     p.locator('#quick-indicators [data-indicator="BOLL"]').click()
+     wait(p,"deskCharts.get(selected)?.settingsKey.includes('BOLL')")
+     assert p.evaluate("new Set(['ma5','ma10','ma20','ma60'].map(k=>indicatorLine('MA',k).color)).size===4")
+     assert p.evaluate("chartStyle(true).candle.area.lineSize>indicatorLine('MA','ma5').size && indicatorLine('BOLL','upper').style==='dashed'")
+     aligned="""()=>{
+      const box=id=>$(id).getBoundingClientRect(),chart=box('live-charts'),timeline=box('chart-timeline'),
+            watch=box('watch-sidebar'),workspace=document.querySelector('.detail-panel').getBoundingClientRect();
+      return Math.abs(chart.top-timeline.top)<2 && Math.abs(chart.bottom-timeline.bottom)<2
+          && Math.abs(watch.top-workspace.top)<2 && Math.abs(watch.bottom-workspace.bottom)<2
+          && getComputedStyle($('live-events')).overflowY==='auto';
+     }"""
+     wait(p,aligned)
+     before=p.locator('#chart-timeline').bounding_box()['height']
+     p.locator('#desk-settings-open').click()
+     p.locator('#indicator-options input[value="KDJ"]').check()
+     p.locator('#save-desk-settings').click()
+     wait(p,"deskCharts.get(selected)?.settingsKey.includes('KDJ')")
+     wait(p,aligned)
+     assert p.locator('#chart-timeline').bounding_box()['height']>before+100
      point=p.evaluate("""()=>{
       const c=deskCharts.get(selected).c, rect=c.getDom('candle_pane').getBoundingClientRect();
       const y=c.convertToPixel({value:.545},{paneId:'candle_pane'}).y;
@@ -83,7 +101,7 @@ def main():
      p.reload();wait(p,"!!state&&!watch()")
      assert p.locator('#watchlist [data-code="159516"]').count()==0
      assert not errors,errors;browser.close()
-    result=dict(support_chart_label=True,brief_support_dialog=True,persistent_timeline=True,newest_first=True,no_market_popup=True,short_observation=True,remove_persists=True,mobile=True,errors=errors)
+    result=dict(aligned_panels=True,indicator_contrast=True,support_chart_label=True,brief_support_dialog=True,persistent_timeline=True,newest_first=True,no_market_popup=True,short_observation=True,remove_persists=True,mobile=True,errors=errors)
     (out/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result))
    finally:
     try:
