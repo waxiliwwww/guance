@@ -62,33 +62,25 @@ def format_brief(store,day,key,r):
     else:
         dates=r.get('quote_dates') or ([day] if key=='close' else [])
         title+=' · '+('、'.join(dates) or '报价日期未记录')
+    if key=='close':
+        from .closing import summarize
+        summary=r.get('summary') or summarize(store,day,r)
+        tail=[f'另有 {len(summary)-3} 条，见看盘日志。'] if len(summary)>3 else []
+        return '\n'.join([title,*summary[:3],*tail])
     count=f"自选 {r['available']} 只，{r['up']} 涨 {r['down']} 跌"
     if r['flat']:count+=f" {r['flat']} 平"
     if r['available']<r['total']:count+=f"（共 {r['total']} 只）"
     lines=[title,count]
-    if key=='close' and r.get('quotes'):
-        morning=store.setting('node_brief:'+day+':09:15') or {}
-        if morning and not morning.get('available'):morning=prior_close(store,day)
-        for x in morning.get('focus',[])[:2]:
-            q=next((v for v in r['quotes'] if v['code']==x['code']),None)
-            if not q:continue
-            line=f"盘前关注 · {q['name']} 收于 {q['price']:.3f}（{q['change']:+.2%}）"
-            target=re.search(r'> 前一交易日高点 ([0-9.]+)',x.get('missing',''))
-            if target:line+=('，超过' if q['price']>float(target[1]) else '，未超过')+'原观察价 '+target[1]
-            lines.append(line)
     for item in r.get('focus',[])[:2]:
         line=item['name']+' '+item.get('status','')
         price=re.search(r'现价\s*([0-9.]+)',item.get('why',''))
-        if price:line+='，收于 '+price[1] if key=='close' or '沿用' in title else '，报价 '+price[1]
+        if price:line+='，收于 '+price[1] if '沿用' in title else '，报价 '+price[1]
         missing=item.get('missing','')
         match=re.search(r'≥ ([0-9.]+)，且 > 前一交易日高点 ([0-9.]+)',missing)
         if match and float(match[1])<=float(match[2]):
             line+=f'。按当时规则，需收盘超过前一交易日高点 {match[2]}'
         elif missing:line+='。'+missing[:56]
         lines.append(line)
-    if key=='close':
-        for x in r.get('review',[])[:3]:
-            if x.get('outcome'):lines.append(x['code']+' · '+x['status'])
     return '\n'.join(lines)
 
 def bulletins(store,now,jobs):

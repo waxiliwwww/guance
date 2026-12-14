@@ -59,6 +59,7 @@ def focus_plan(monitor, rows, issues, now):
         if q['price']<low and not status.startswith('观察'):
             status='支撑待核对';rank=0;missing=f'现价已低于下沿 {low:.3f}，仍需收盘核对是否失效'
         cards.append(dict(**base,status=status,rank=rank,why=why,missing=missing,wait=wait,
+            center=v,floor=low,prior_high=previous_high,observed_on=ep['date'] if ep else None,
             invalidation=f'收盘 < {low:.3f} 则该支撑观察失效，不再等原企稳条件',
             basis=support.get('basis_date',a['basis_date']),quote_time=q['timestamp']))
     return sorted(cards,key=lambda x:(x['rank'],x['code'])),deferred
@@ -75,7 +76,7 @@ def overview(monitor,now=None):
             issues.append(dict(code=w['code'],name=w['name'],reason=problem or '行情尚未更新，暂不计入当前涨跌'));continue
         change=q['price']/q['previous']-1
         up+=change>0;down+=change<0;flat+=change==0
-        known.append(dict(code=w['code'],name=w['name'],price=q['price'],change=change,date=q['date'],timestamp=q['timestamp']))
+        known.append(dict(code=w['code'],name=w['name'],price=q['price'],high=q.get('high'),low=q.get('low'),change=change,date=q['date'],timestamp=q['timestamp']))
         if w['enabled'] and monitor.store.setting('enabled',True) and d.get('health')=='数据异常':
             issues.append(dict(code=w['code'],name=w['name'],reason='价格可用，但形态判断失败：'+d.get('message','等待完整数据')))
     events=[e for e in monitor.store.events() if e['created'][:10]==date and e['kind'] not in ('测试','数据异常')]
@@ -129,8 +130,14 @@ def journal(store,day):
         assessments.append(dict(key=row['unique_key'],kind=row['kind'],created=row['created'],status=row['status'],
                                 event_id=event.get('id'),code=event.get('code'),
                                 analysis=(json.loads(row['result']).get('analysis') if row['result'] else None)))
-    return dict(date=day, news=store.setting('bulletins:'+day), nodes=[dict(time=t,label=label,record=store.setting(f'node_brief:{day}:{t}'))
-                                for t,label in sorted(nodes.items())],assessments=assessments)
+    nodes=[dict(time=t,label=label,record=store.setting(f'node_brief:{day}:{t}'))
+           for t,label in sorted(nodes.items())]
+    for node in nodes:
+        r=node['record']
+        if node['time']=='15:10' and r and 'summary' not in r:
+            from .closing import summarize
+            r['summary']=summarize(store,day,r)
+    return dict(date=day,news=store.setting('bulletins:'+day),nodes=nodes,assessments=assessments)
 
 def journal_review(store,day):
     with store.connect() as db:
@@ -175,7 +182,9 @@ def save_brief(monitor,now=None):
                     record['observations']=[e for e in monitor.store.episodes() if e['status']=='观察中']
                 if t=='15:10':
                     if value['date'] not in value['quote_dates']:continue
+                    from .closing import summarize
                     record['review']=journal_review(monitor.store,value['date'])
+                    record['summary']=summarize(monitor.store,value['date'],record)
                 with monitor.store.connect() as db:
                     db.execute('INSERT OR IGNORE INTO settings(key,value) VALUES (?,?)',
                                (key,json.dumps(record,ensure_ascii=False,allow_nan=False)))

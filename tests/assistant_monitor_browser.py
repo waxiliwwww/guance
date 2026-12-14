@@ -26,6 +26,11 @@ def main():
      p.route('**/api/assistant/monitor',lambda route:route.fulfill(status=200 if endpoint['ok'] else 503,content_type='application/json',body=json.dumps(snapshot if endpoint['ok'] else {'error':'受控接口失败'})))
      p.goto(base);wait(p,"!!state && deskCharts.size===1")
      assert p.locator('#assistant-monitor-open').inner_text()=='AI研判已开启'
+     store.set_setting('node_brief:'+stamp[:10]+':15:10',dict(summary=['设备未守住前高'],headline='旧播报',up=2,down=1,flat=0,created=stamp))
+     p.get_by_role('button',name='看盘日志').click(timeout=4000)
+     p.locator('#market-journal').get_by_text('设备未守住前高').wait_for(timeout=4000)
+     assert '旧播报' not in p.locator('#market-journal').inner_text()
+     p.keyboard.press('Escape')
      p.get_by_role("button",name="决策中心").click()
      for title,content in [('判断复盘','支撑观察'),('策略中心','正式前向验证'),('持仓模拟','纸面模拟'),('用量预算','每日自动研判预算')]:
       p.locator('#decision-center nav').get_by_text(title).click()

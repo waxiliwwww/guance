@@ -15,6 +15,20 @@ class DailyTests(unittest.TestCase):
         self.q=dict(price=4.1,previous=4.,date='2026-12-10',timestamp='2026-12-10T10:00:00+08:00')
         self.store.put_cache('510300',{'quote':self.q})
     def tearDown(self):self.m.close();self.temp.cleanup()
+    def test_signal_review_excludes_late_events_and_keeps_terminal_result(self):
+        from etfmonitor.closing import summarize
+        day='2026-12-10'
+        self.store.event('159516','接近支撑',day+'T14:15:00+08:00','x','episode:1:预警','仅记录')
+        self.store.event('515880','观察条件',day+'T15:11:00+08:00','x','movement-crossing:'+day+':515880:rebound','仅记录')
+        r=dict(created=day+'T15:10:02+08:00',
+               quotes=[dict(code='159516',name='设备',price=.564,high=.581),dict(code='515880',name='通信',change=.01)],
+               focus=[dict(code='159516',prior_high=.58,status='等待企稳',floor=.528)])
+        lines=summarize(self.store,day,r)
+        self.assertEqual(len(lines),1)
+        for text in ('14:15','没守住前高 0.580','收盘能否超过 0.581','低于 0.528'):self.assertIn(text,lines[0])
+        r['review']=[dict(code='159516',outcome=dict(id=3),status='失效')]
+        self.assertEqual(summarize(self.store,day,r),['设备 · 收盘跌破支撑带下沿。'])
+
     def test_favorite_is_not_alert_and_duplicate_add_preserves_choice(self):
         self.assertFalse(self.store.watches()[0]['enabled'])
         self.store.add('510300','ETF',enabled=True)

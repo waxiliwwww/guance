@@ -27,6 +27,7 @@
    const events=data.assessments.filter(job=>job.kind==='event');
    content.innerHTML=data.nodes.map(({time,label,record})=>{
     const job=checkpoints.find(item=>item.key.endsWith(':'+time));
+    const summary=record?.summary?.map(line=>'<p class="journal-assessment">'+esc(line)+'</p>').join('');
     const counts=record&&time==='15:10'?'<p>自选 '+record.up+' 涨 · '+record.down+' 跌 · '+record.flat+' 平</p>':'';
     const captured=record&&record.created.slice(11,16)!==time?' <small>· '+esc(record.created.slice(11,16))+' 记录</small>':'';
     const focus=record?.focus?.length?'<ul>'+record.focus.slice(0,3).map(item=>'<li>'+esc(item.name+' · '+conciseCondition(item.missing||''))+'</li>').join('')+'</ul>':'';
@@ -36,7 +37,7 @@
      (item.outcome? ' · '+esc(item.outcome.created.slice(11,16)):'')+(item.was_in_brief?' · 盘前已记录':'')+'</li>').join('')+'</ul></details>':'';
     if(!record&&!job&&!(time==='09:15'&&data.news))return '';
     const news=time==='09:15'&&data.news?'<details><summary>隔夜财经 · '+data.news.items.length+' 条'+(data.news.failed.length?' · 部分来源不可用':'')+'</summary>'+data.news.items.map(n=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(n.link)+'">'+esc(n.title)+'</a> · '+esc(n.source+' '+n.at.slice(5,16).replace('T',' '))+'</p>').join('')+'</details>':'';
-    return '<article><h3>'+time+' '+label+captured+'</h3>'+(focus||!record?'':'<p>'+esc(record.headline.split('；')[0])+'</p>')+counts+focus+review+news+
+    return '<article><h3>'+time+' '+label+captured+'</h3>'+(summary||((focus||!record?'':'<p>'+esc(record.headline.split('；')[0])+'</p>')+counts+focus))+review+news+
      (job?'<p class="journal-assessment">'+esc(assessment(job))+'</p>':'')+'</article>';
    }).join('')+(events.length?'<details><summary>事件研判 '+events.length+' 条</summary>'+events.map(job=>
      '<p>'+esc([job.created.slice(11,16),job.code,assessment(job)].filter(Boolean).join(' · '))+'</p>').join('')+'</details>':'');
