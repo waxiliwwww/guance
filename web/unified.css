@@ -46,3 +46,9 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
  .chart-workspace:not(:has(.comparison)) #chart-timeline #live-events{max-height:510px}
 }
 #watch-remove{padding:5px 8px;font-size:13px}
+
+.timeline-support{border:0;padding:0;background:transparent;color:#92ddcb;font:inherit;text-align:left;cursor:pointer}
+#support-detail{box-sizing:border-box;width:min(380px,calc(100vw - 32px));padding:16px}
+#support-detail time{color:var(--muted);font-size:13px}
+#support-detail dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 14px;margin:12px 0 0}
+#support-detail dd{margin:0;font-variant-numeric:tabular-nums}

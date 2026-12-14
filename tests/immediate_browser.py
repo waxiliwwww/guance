@@ -20,13 +20,16 @@ def main():
     for _ in range(100):
      try:urlopen(base+'/api/state',timeout=1);break
      except OSError:time.sleep(.1)
-    store=Store(db);stamp=now_cn().isoformat();old=store.event('159516','条件触发',stamp,'此前已有提醒','baseline','仅记录')
+    store=Store(db);stamp=now_cn().replace(hour=9,minute=30,second=0,microsecond=0).isoformat();old=store.event('159516','条件触发',stamp,'此前已有提醒','baseline','仅记录')
     with sync_playwright() as pw:
      browser=pw.chromium.launch(channel='chrome',headless=True);p=browser.new_page(viewport={'width':1440,'height':1050});errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.goto(base)
      wait(p,"!!state && deskCharts.size===1")
      assert p.locator('#chart-timeline').is_visible()
      assert p.locator('#immediate-alert').count()==0
-     event=store.event('159516','接近支撑',now_cn().isoformat(),'测试标的\n接近支撑\n现价 0.561；支撑 0.545 ± 0.017\n依据：原始行情隐去\n冻结事件：隐去','near','仅记录')
+     trigger=now_cn().replace(hour=14,minute=15,second=36,microsecond=0)
+     episode,event=store.open_observation('159516',trigger.date().isoformat(),
+      dict(price=.561,value=.545,width=.016972962745303112),trigger.isoformat(),
+      '测试标的\n接近支撑\n现价 0.561；支撑 0.545 ± 0.017\n依据：原始行情隐去\n冻结事件：隐去')
      start=now_cn().replace(hour=9,minute=32,second=0,microsecond=0)
      store.set_setting('assistant:monitor',{'enabled':True,'updated':start.isoformat()})
      probe=dict(price=1.01,previous=1,high=1.01,low=1,timestamp=start.isoformat())
@@ -35,15 +38,32 @@ def main():
      mover.track_crossings('159516',{**probe,'price':1.03,'high':1.03,'timestamp':hit.isoformat()},hit)
      p.evaluate('refresh()')
      row=p.locator('#live-events article').filter(has_text='接近支撑')
-     row.wait_for();assert '现价 0.561' in row.inner_text()
+     row.wait_for();assert '支撑 0.545 · 触发价 0.561' in row.inner_text()
      assert row.locator('.citation').count()==0
      assert '冻结事件' not in row.inner_text()
      assert '依据' not in row.inner_text()
      p.locator('#live-events article').filter(has_text='今日走强').wait_for()
-     assert not p.evaluate(f"!!deskCharts.get(selected).c.getOverlayById('immediate-event-{event}')")
+     assert p.evaluate("deskCharts.get(selected).c.getOverlayById('current-support').extendData.label==='支撑 0.545 · 14:15'")
+     assert p.evaluate("deskCharts.get(selected).c.getOverlayById('current-support').points[0].value===0.545")
      assert '接近支撑' in p.locator('#live-events article').first.inner_text()
      assert p.evaluate("$('chart-timeline').getBoundingClientRect().left >= $('live-charts').getBoundingClientRect().right")
      assert p.evaluate("getComputedStyle($('live-events')).maxHeight==='510px'")
+     point=p.evaluate("""()=>{
+      const c=deskCharts.get(selected).c, rect=c.getDom('candle_pane').getBoundingClientRect();
+      const y=c.convertToPixel({value:.545},{paneId:'candle_pane'}).y;
+      return {x:rect.left+35,y:rect.top+Math.max(56,Math.min(rect.height-14,y-10))};
+     }""")
+     p.mouse.click(point['x'],point['y'])
+     detail=p.locator('#support-detail')
+     detail.wait_for(state='visible')
+     assert '14:15:36' in detail.inner_text()
+     assert '0.545（0.528–0.562）' in detail.inner_text()
+     assert '0.561' in detail.inner_text()
+     assert '依据' not in detail.inner_text() and '冻结' not in detail.inner_text()
+     detail.get_by_role('button',name='关闭').click()
+     row.get_by_role('button',name='接近支撑').click()
+     detail.wait_for(state='visible')
+     detail.get_by_role('button',name='关闭').click()
      p.screenshot(path=str(out/'desktop.png'),full_page=True)
      p.set_viewport_size({'width':390,'height':844});assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
      assert p.evaluate("getComputedStyle($('live-events')).maxHeight==='170px'")
@@ -63,7 +83,7 @@ def main():
      p.reload();wait(p,"!!state&&!watch()")
      assert p.locator('#watchlist [data-code="159516"]').count()==0
      assert not errors,errors;browser.close()
-    result=dict(persistent_timeline=True,newest_first=True,no_market_popup=True,short_observation=True,remove_persists=True,mobile=True,errors=errors)
+    result=dict(support_chart_label=True,brief_support_dialog=True,persistent_timeline=True,newest_first=True,no_market_popup=True,short_observation=True,remove_persists=True,mobile=True,errors=errors)
     (out/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result))
    finally:
     try:
