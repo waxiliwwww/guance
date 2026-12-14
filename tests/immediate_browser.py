@@ -38,12 +38,12 @@ def main():
      mover.track_crossings('159516',{**probe,'price':1.03,'high':1.03,'timestamp':hit.isoformat()},hit)
      p.evaluate('refresh()')
      row=p.locator('#live-events article').filter(has_text='接近支撑')
-     row.wait_for();assert '支撑 0.545 · 触发价 0.561' in row.inner_text()
+     row.wait_for();assert '当时报价 0.561，进入 0.528–0.562 观察区' in row.inner_text()
      assert row.locator('.citation').count()==0
      assert '冻结事件' not in row.inner_text()
      assert '依据' not in row.inner_text()
      p.locator('#live-events article').filter(has_text='今日走强').wait_for()
-     assert p.evaluate("deskCharts.get(selected).c.getOverlayById('current-support').extendData.label==='支撑 0.545 · 14:15'")
+     assert p.evaluate("deskCharts.get(selected).c.getOverlayById('current-support').extendData.triggerLabel==='14:15 报价 0.561'")
      assert p.evaluate("deskCharts.get(selected).c.getOverlayById('current-support').points[0].value===0.545")
      assert '接近支撑' in p.locator('#live-events article').first.inner_text()
      assert p.evaluate("$('chart-timeline').getBoundingClientRect().left >= $('live-charts').getBoundingClientRect().right")
@@ -54,7 +54,7 @@ def main():
      assert p.evaluate("""()=>{
       const overlay=deskCharts.get(selected).c.getOverlayById('current-support');
       const circles=overlay.createPointFigures({
-       coordinates:[{x:0,y:145},{x:170,y:90}],bounding:{width:400,height:300},overlay
+       coordinates:[{x:170,y:145},{x:170,y:170},{x:170,y:84},{x:170,y:90}],bounding:{width:400,height:300},overlay
       }).filter(mark=>mark.type==='circle');
       return circles.length===3 && circles[0].attrs.r>circles[1].attrs.r
           && circles[1].attrs.r>circles[2].attrs.r
@@ -75,16 +75,29 @@ def main():
      wait(p,"deskCharts.get(selected)?.settingsKey.includes('KDJ')")
      wait(p,aligned)
      assert p.locator('#chart-timeline').bounding_box()['height']>before+100
+     wait(p,"""()=>{
+      const c=deskCharts.get(selected).c, pane=c.getDom('candle_pane');
+      const y=c.convertToPixel({value:.5280270372546969},{paneId:'candle_pane'}).y;
+      return y>0&&y<pane.getBoundingClientRect().height;
+     }""")
      point=p.evaluate("""()=>{
       const c=deskCharts.get(selected).c, rect=c.getDom('candle_pane').getBoundingClientRect();
-      const y=c.convertToPixel({value:.545},{paneId:'candle_pane'}).y;
-      return {x:rect.left+35,y:rect.top+Math.max(56,Math.min(rect.height-14,y-10))};
+      const overlay=c.getOverlayById('current-support');
+      const quote=c.convertToPixel(overlay.points[3],{paneId:'candle_pane'});
+      const support=c.convertToPixel(overlay.points[0],{paneId:'candle_pane'});
+      if(Math.abs(quote.x-support.x)>1||quote.y>=support.y)throw Error('报价和支撑坐标不匹配');
+      const marks=overlay.createPointFigures({coordinates:overlay.points.map(p=>c.convertToPixel(p,{paneId:'candle_pane'})),
+       bounding:{width:rect.width,height:rect.height},overlay});
+      const label=marks.find(mark=>mark.type==='text'&&mark.attrs.text==='支撑中线 0.545');
+      const observed=marks.find(mark=>mark.type==='text'&&mark.attrs.text==='14:15 报价 0.561');
+      if(!label||!observed||label.attrs.y!==support.y||observed.attrs.y!==quote.y)throw Error('标签不在各自的价格线上');
+      return {x:rect.left+quote.x,y:rect.top+quote.y};
      }""")
      p.mouse.click(point['x'],point['y'])
      detail=p.locator('#support-detail')
      detail.wait_for(state='visible')
      assert '14:15:36' in detail.inner_text()
-     assert '0.545（0.528–0.562）' in detail.inner_text()
+     assert '0.528–0.562' in detail.inner_text() and '支撑中线' in detail.inner_text()
      assert '0.561' in detail.inner_text()
      assert '依据' not in detail.inner_text() and '冻结' not in detail.inner_text()
      detail.get_by_role('button',name='关闭').click()
@@ -110,7 +123,7 @@ def main():
      p.reload();wait(p,"!!state&&!watch()")
      assert p.locator('#watchlist [data-code="159516"]').count()==0
      assert not errors,errors;browser.close()
-    result=dict(support_dot_glow=True,aligned_panels=True,indicator_contrast=True,support_chart_label=True,brief_support_dialog=True,persistent_timeline=True,newest_first=True,no_market_popup=True,short_observation=True,remove_persists=True,mobile=True,errors=errors)
+    result=dict(support_axis_coordinates=True,support_dot_glow=True,aligned_panels=True,indicator_contrast=True,support_chart_label=True,brief_support_dialog=True,persistent_timeline=True,newest_first=True,no_market_popup=True,short_observation=True,remove_persists=True,mobile=True,errors=errors)
     (out/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result))
    finally:
     try:

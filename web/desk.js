@@ -47,7 +47,7 @@ function timelineEntries(code){
   const lines=e.body.split('\n');
   const title=e.kind==='观察条件'?lines[0].split(' · ')[0]:e.kind==='跟踪方案'?lines[0]:e.kind;
   const support=supportObservation(e);
-  if(support)return {id:'event-'+e.id,time:e.created,type:'观察',title,body:'支撑 '+support.level+' · 触发价 '+support.trigger,supportId:e.id};
+  if(support)return {id:'event-'+e.id,time:e.created,type:'观察',title,body:'当时报价 '+support.trigger+'，进入 '+support.range+' 观察区',supportId:e.id};
   const summary=e.kind==='观察条件'?lines.find(l=>l.startsWith('为什么看：'))?.slice(5):e.kind==='接近支撑'?lines[2]:lines[1];
   return {id:'event-'+e.id,time:e.created,type:'观察',title,body:observationSummary(summary||lines[0]||'')};
  });
@@ -157,61 +157,91 @@ function supportObservation(event){
  const q=episode?.payload;
  if(!q||![q.price,q.value,q.width].every(Number.isFinite)||q.width<0)return null;
  const format=value=>priceFor(value,event.code);
- const day=event.created.slice(0,10),clock=event.created.slice(11,16);
- return {day,clock,stamp:event.created,center:q.value,price:q.price,level:format(q.value),trigger:format(q.price),
-         range:format(q.value-q.width)+'–'+format(q.value+q.width),status:episode.status};
+ const day=event.created.slice(0,10),clock=event.created.slice(11,16),low=q.value-q.width,high=q.value+q.width;
+ return {day,clock,stamp:event.created,center:q.value,low,high,price:q.price,level:format(q.value),trigger:format(q.price),
+         range:format(low)+'–'+format(high),status:episode.status};
 }
 const supportDetail=document.createElement('dialog');
 supportDetail.id='support-detail';
-supportDetail.innerHTML='<form class="dialog-head" method="dialog"><h2>接近支撑</h2><button>关闭</button></form><time id="support-time"></time><dl><dt>支撑</dt><dd id="support-level"></dd><dt>触发价</dt><dd id="support-trigger"></dd></dl>';
+supportDetail.innerHTML='<form class="dialog-head" method="dialog"><h2>进入支撑观察区</h2><button>关闭</button></form><time id="support-time"></time><dl><dt>当时报价</dt><dd id="support-trigger"></dd><dt>观察区间</dt><dd id="support-range"></dd><dt>支撑中线</dt><dd id="support-level"></dd></dl>';
 document.body.append(supportDetail);
 function showSupportObservation(support){
  if(!support||supportDetail.open)return;
  $('support-time').textContent=support.stamp.slice(0,19).replace('T',' ')+(support.status==='观察中'?'':' · '+support.status);
- $('support-level').textContent=support.level+'（'+support.range+'）';
+ $('support-level').textContent=support.level;
+ $('support-range').textContent=support.range;
  $('support-trigger').textContent=support.trigger;
  supportDetail.showModal();
 }
+// Include the observed band in the price axis without drawing another indicator.
+const supportBoundsIndicator='support_observation_bounds';
+klinecharts.registerIndicator({name:supportBoundsIndicator,shortName:'',series:'price',visible:false,figures:[],calc:()=>[]});
+
 klinecharts.registerOverlay({
- name:'supportObservation',totalStep:2,needDefaultPointFigure:false,needDefaultXAxisFigure:false,needDefaultYAxisFigure:false,
+ name:'supportObservation',totalStep:5,needDefaultPointFigure:false,needDefaultXAxisFigure:false,needDefaultYAxisFigure:false,
  createPointFigures:({coordinates,bounding,overlay})=>{
-  if(!coordinates.length)return [];
-  const [level,trigger]=coordinates,color='#76cbb5',inside=level.y>=0&&level.y<=bounding.height;
-  const y=Math.max(56,Math.min(bounding.height-14,level.y-10));
-  const label=(inside?'':level.y>bounding.height?'↓ ':'↑ ')+overlay.extendData.label;
-  const marks=inside?[{type:'line',attrs:{coordinates:[{x:0,y:level.y},{x:bounding.width,y:level.y}]},
-                       styles:{color,style:'dashed',size:1},ignoreEvent:true}]:[];
-  if(trigger&&trigger.x>=0&&trigger.x<=bounding.width&&trigger.y>=0&&trigger.y<=bounding.height){
+  if(coordinates.length<4)return [];
+  const [level,lower,upper,trigger]=coordinates,color='#76cbb5';
+  if(trigger.x>bounding.width)return [];
+  const left=Math.max(0,trigger.x),right=bounding.width;
+  const top=Math.max(0,upper.y),bottom=Math.min(bounding.height,lower.y);
+  const shown=p=>p.y>=0&&p.y<=bounding.height;
+  const text=(p,value,fill)=>({
+   type:'text',
+   attrs:{x:p.x+(right-p.x>=154?13:-13),y:p.y,align:right-p.x>=154?'left':'right',baseline:'middle',text:value},
+   styles:{color:fill,size:12,backgroundColor:'#162640',paddingLeft:5,paddingRight:5,paddingTop:3,paddingBottom:3}
+  });
+  const line=(y,stroke)=>({type:'line',attrs:{coordinates:[{x:left,y},{x:right,y}]},
+                           styles:{color:stroke,style:'dashed',size:1},ignoreEvent:true});
+  const marks=[];
+  if(bottom>top)marks.push({type:'rect',attrs:{x:left,y:top,width:right-left,height:bottom-top},
+                           styles:{style:'fill',color:'#76cbb51c'},ignoreEvent:true});
+  if(shown(upper))marks.push(line(upper.y,'#76cbb577'));
+  if(shown(lower))marks.push(line(lower.y,'#76cbb577'));
+  if(shown(level)){
+   marks.push(line(level.y,color));
+   marks.push(text({...level,x:left},overlay.extendData.label,color));
+  }
+  if(trigger.x>=0&&shown(trigger)){
    const center={x:trigger.x,y:trigger.y};
    marks.push(
     {type:'circle',attrs:{...center,r:10},styles:{style:'fill',color:'#60f5b722'},ignoreEvent:true},
     {type:'circle',attrs:{...center,r:7},styles:{style:'fill',color:'#60f5b74d'},ignoreEvent:true},
-    {type:'circle',attrs:{...center,r:4.5},styles:{style:'stroke_fill',color:'#a4ffda',borderColor:'#182332',borderSize:1}}
+    {type:'circle',attrs:{...center,r:4.5},styles:{style:'stroke_fill',color:'#a4ffda',borderColor:'#182332',borderSize:1}},
+    text(trigger,overlay.extendData.triggerLabel,'#a4ffda')
    );
   }
-  marks.push({type:'text',attrs:{x:10,y,text:label,baseline:'middle'},styles:{color,size:12,backgroundColor:'#162640',paddingLeft:5,paddingRight:5,paddingTop:3,paddingBottom:3}});
   return marks;
  }
 });
 function drawSupportObservation(code){
  const row=deskCharts.get(code);
  if(!row)return;
- row.c.removeOverlay({groupId:'support-observation'});
  const {bars,period,adjust}=row.data;
- if(adjust==='hfq'||!['intraday','day'].includes(period)&&!/^\d+$/.test(period))return;
- const last=bars.findLast(b=>!b.placeholder&&!b.auction);
- if(!last)return;
- const day=last.date.slice(0,10);
- const current=chartEvents(code).filter(e=>e.kind==='接近支撑'&&e.created.slice(0,10)===day).sort((a,b)=>b.created.localeCompare(a.created)).map(supportObservation).find(Boolean);
- if(!current)return;
- const time=Date.parse(current.stamp);
- const interval=period==='intraday'?1:Number(period);
- const bar=period==='day'?last:bars.findLast(b=>!b.auction&&b.timestamp<=time&&time<b.timestamp+interval*60000);
- const points=[{value:current.center}];
- if(bar&&(period==='day'||time<last.timestamp+interval*60000))points.push({timestamp:bar.timestamp,value:current.price});
+ const supported=adjust!=='hfq'&&(['intraday','day'].includes(period)||/^\d+$/.test(period));
+ const last=supported?bars.findLast(b=>!b.placeholder&&!b.auction):null;
+ const day=last?.date.slice(0,10);
+ const current=day?chartEvents(code).filter(e=>e.kind==='接近支撑'&&e.created.slice(0,10)===day).sort((a,b)=>b.created.localeCompare(a.created)).map(supportObservation).find(Boolean):null;
+ const time=Date.parse(current?.stamp),interval=period==='intraday'?1:Number(period);
+ const bar=current?(period==='day'?last:bars.findLast(b=>!b.auction&&b.timestamp<=time&&time<b.timestamp+interval*60000)):null;
+ const marker=bar&&(period==='day'||time<last.timestamp+interval*60000)?bar:null;
+ const key=marker?JSON.stringify([current,marker.timestamp]):null;
+ if(row.supportObservationKey===key)return;
+ row.supportObservationKey=key;
+ row.c.removeOverlay({groupId:'support-observation'});
+ const hasBounds=!!row.c.getIndicatorByPaneId('candle_pane',supportBoundsIndicator);
+ if(!marker){
+  if(hasBounds)row.c.removeIndicator('candle_pane',supportBoundsIndicator);
+  return;
+ }
+ const bounds={name:supportBoundsIndicator,minValue:current.low,maxValue:current.high};
+ if(hasBounds)row.c.overrideIndicator(bounds,'candle_pane');
+ else row.c.createIndicator(bounds,true,{id:'candle_pane'});
  const date=current.day===state.server_time.slice(0,10)?'':current.day.slice(5)+' ';
- row.c.createOverlay({id:'current-support',groupId:'support-observation',name:'supportObservation',points,lock:true,
-                      extendData:{label:'支撑 '+current.level+' · '+date+current.clock},onClick:()=>{showSupportObservation(current);return true}});
+ row.c.createOverlay({id:'current-support',groupId:'support-observation',name:'supportObservation',lock:true,
+  points:[current.center,current.low,current.high,current.price].map(value=>({timestamp:marker.timestamp,value})),
+  extendData:{label:'支撑中线 '+current.level,triggerLabel:date+current.clock+' 报价 '+current.trigger},
+  onClick:()=>{showSupportObservation(current);return true}});
 }
 function drawAlertLines(code){drawSupportObservation(code);const row=deskCharts.get(code),q=state.watches.find(w=>w.code===code)?.data.quote;if(!row)return;row.c.removeOverlay({groupId:'notifications'});if(!q||row.data.adjust==='hfq'||q.date!==state.server_time.slice(0,10)||row.data.stale)return;for(const r of (state.price_alerts||[]).filter(r=>r.code===code&&r.expires>=q.date)){row.c.createOverlay({name:'notificationLevel',groupId:'notifications',lock:true,points:[{value:q.previous*(1+r.value/100)}],extendData:`${r.direction==='above'?'涨跌幅≥':'涨跌幅≤'}${r.value>0?'+':''}${r.value}%：${r.last_day===q.date?'今日已提醒':state.enabled?'触发提醒':'提醒已暂停'}`})}}
 
