@@ -19,7 +19,7 @@ def _root(monitor):
 
 def _read_jobs(monitor):
     path=_root(monitor)/'agent-runtime/runtime.sqlite'
-    if not path.exists():return [],[]
+    if not path.exists():raise FileNotFoundError('usage ledger')
     with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True,timeout=2)) as db:
         db.row_factory=sqlite3.Row
         jobs=[dict(row) for row in db.execute(
@@ -56,6 +56,7 @@ def _units(usage):
         # A final session total can span earlier jobs. Expose tokens, avoid charging it again.
         return None
     keys=('inputTokens','cacheReadTokens','outputTokens')
+    if not any(k in usage for k in keys):return None
     if not all(type(usage.get(key,0)) is int and usage.get(key,0)>=0 for key in keys):return None
     return dict(zip(('input','cached','output'),(usage.get(key,0) for key in keys)))
 

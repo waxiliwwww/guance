@@ -7,7 +7,7 @@ decisionPage('用量预算',async host=>{
     ' · '+row.jobs+' 个任务 · '+row.active+' 个运行中'+(row.unknown?' · '+row.unknown+' 个金额待核对':'')+'</p></article>';
   const today=data.categories.filter(row=>row.period==='today');
   const names={queued:'排队',running:'运行中',completed:'完成',failed:'失败',cancelled:'取消',yielded:'到限暂停',interrupted:'中断'};
-  host.innerHTML=total('今日',data.totals.today)+total('本月',data.totals.month)+
+  host.innerHTML=(data.error?'<p>'+esc(data.error)+'</p>':total('今日',data.totals.today)+total('本月',data.totals.month))+
    '<details><summary>今日花在哪里</summary>'+today.map(row=>'<p>'+esc(row.category)+' · '+row.jobs+' 个任务 · 已知部分 ¥'+
     amount(row.estimated_low_cny)+'–'+amount(row.estimated_high_cny)+(row.unknown?' · 金额待核对 '+row.unknown+' 项':'')+'</p>').join('')+'</details>'+
    '<form class="expense-budget"><label>每日自动研判预算（元）<input type="number" name="limit" min="0.01" max="10000" step="0.01" placeholder="未设置" value="'+(data.budget.daily_limit_cny??'')+'"></label><button>保存</button></form>'+

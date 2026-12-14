@@ -119,3 +119,12 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
  #decision-center{padding:10px}
  #decision-center nav button{font-size:12px}
 }
+
+@media(max-width:700px){
+ header{height:auto;flex-wrap:wrap;gap:4px;padding-inline:6px}
+ header .brand{font-size:14px}
+ header #watchlist-toggle,header #assistant-monitor-open,header .global-search,header .app-menu summary{font-size:12px;padding:6px 4px}
+ header .global-search{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+ .desk-controls>.tabs{display:contents}
+ .desk-controls{justify-content:flex-start}
+}

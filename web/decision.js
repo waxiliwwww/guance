@@ -26,7 +26,9 @@ const decisionPage=(()=>{
   if(box.hidden){box.textContent='';return}
   const stale=issue||w.data?.quote_error;
   const title=stale?'行情待更新':item?.status||'等待条件';
-  const detail=stale?'上次报价 '+localTime(w.data?.quote?.timestamp):(item?.missing||wait?.reason||'').replace('还需日线收盘','收盘').replace('前一交易日高点','前高').split('；')[0];
+  let detail=stale?'上次报价 '+localTime(w.data?.quote?.timestamp):(item?.missing||wait?.reason||'').replace('还需日线收盘','收盘').replace('前一交易日高点','前高').split('；')[0];
+  const levels=detail.match(/^收盘 ≥ ([0-9.]+)，且 > 前高 ([0-9.]+)$/);
+  if(levels&&Number(levels[2])>=Number(levels[1]))detail='收盘须高于前高 '+levels[2];
   box.innerHTML='<strong>'+esc(title)+'</strong> '+esc(detail);
  };
  if(typeof state!=='undefined'&&state)window.renderDecisionFocus();

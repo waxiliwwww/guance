@@ -21,6 +21,11 @@ class ExpenseTests(unittest.TestCase):
             db.execute('INSERT INTO sessions VALUES (?,?,?,?)',('s','guance-monitor','dsh','gpt-6.1-sol'))
             db.commit()
         self.now=datetime(2026,12,14,17,tzinfo=CN)
+    def test_missing_ledger_and_unknown_format_block_spend(self):
+        self.assertIsNone(expenses._units({'error':'unavailable'}))
+        self.monitor.store.set_setting(expenses.SETTING,dict(daily_limit_cny=1))
+        (self.root/'runtime.sqlite').rename(self.root/'offline.sqlite')
+        self.assertFalse(expenses.allow_automatic(self.monitor,self.now)['allowed'])
     def tearDown(self):self.temp.cleanup()
     def job(self,identity,created,usage,status='completed'):
         with closing(sqlite3.connect(self.root/'runtime.sqlite')) as db:
