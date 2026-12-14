@@ -296,10 +296,10 @@ $('live-charts').addEventListener('wheel',e=>e.stopPropagation(),{capture:true,p
 $('live-charts').addEventListener('click',e=>{const b=e.target.closest('[data-chart-zoom]');if(!b)return;const row=deskCharts.get(b.dataset.code);if(!row)return;const range=row.c.getVisibleRange();row.c.zoomAtDataIndex(Number(b.dataset.chartZoom),Math.max(0,Math.min(row.data.bars.length-1,range.to-1)),0)});
 const sidebar=$('watch-sidebar'),sidebarToggle=$('watchlist-toggle');
 const closeSidebar=document.createElement('button');closeSidebar.id='watchlist-close';closeSidebar.textContent='收起';sidebar.querySelector('.list-head').append(closeSidebar);
-function setSidebar(open){document.body.classList.toggle('watchlist-open',open);sidebarToggle.setAttribute('aria-expanded',String(open));$('watchlist-shade').hidden=!open;if(open)closeSidebar.focus();else if(matchMedia('(max-width:700px)').matches)sidebarToggle.focus()}
+function setSidebar(open){document.body.classList.toggle('watchlist-open',open);sidebarToggle.setAttribute('aria-expanded',String(open));$('watchlist-shade').hidden=!open;if(open)closeSidebar.focus();else if(matchMedia('(max-width:940px)').matches)sidebarToggle.focus()}
 sidebarToggle.onclick=()=>setSidebar(!document.body.classList.contains('watchlist-open'));closeSidebar.onclick=()=>setSidebar(false);$('watchlist-shade').onclick=()=>setSidebar(false);
-$('watchlist').addEventListener('click',e=>{if(e.target.closest('.watch')&&matchMedia('(max-width:700px)').matches)setSidebar(false)});
+$('watchlist').addEventListener('click',e=>{if(e.target.closest('.watch')&&matchMedia('(max-width:940px)').matches)setSidebar(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('watchlist-open'))setSidebar(false)});
-matchMedia('(max-width:700px)').addEventListener('change',()=>setSidebar(false));
+matchMedia('(max-width:940px)').addEventListener('change',()=>setSidebar(false));
 
 $('live-charts').addEventListener('click',e=>{const b=e.target.closest('[data-cached-daily]');if(b){deskPeriod='day';$('desk-period').value='day';localStorage.setItem('etf-chart-period','day');plot()}});

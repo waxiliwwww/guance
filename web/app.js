@@ -1,5 +1,5 @@
 'use strict';
-let state=null,selected=localStorage.getItem('etf-selected'),connected=true,stopped=false,testEventId=null,focusedEpisode=null;
+let state=null,selected=localStorage.getItem('etf-selected'),connected=true,stopped=false,focusedEpisode=null;
 const $=id=>document.getElementById(id);
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number=(x,n=3)=>Number.isFinite(x)?x.toFixed(n):'—';
@@ -12,9 +12,9 @@ function render(){
  const current=state.watches.find(w=>w.code===selected)||state.watches[0];if(current){selected=current.code;localStorage.setItem('etf-selected',selected)}
  const failures=state.watches.filter(w=>w.enabled&&w.data.health==='数据异常').length;
  $('heartbeat').textContent=state.busy?'正在检查':!state.enabled?'监控已暂停':failures?`${failures} 只数据异常`:state.phase==='closed'?'后台运行 · 非监控时段':'监控运行中';$('heartbeat').className='pill'+(failures?' bad':!state.enabled?' warn':'');
- if(testEventId){const e=state.events.find(e=>e.id===testEventId);if(e)$('test-result').textContent=e.delivery+'：'+(e.detail||'等待后台发送');}
+
  $('overview').textContent=state.watches.length?`${state.watches.length} 只自选，集中关注`:'你的 ETF 工作台';
- $('summary-text').textContent=`${state.phase==='intraday'?'交易时段':state.phase==='closing'?'收盘核对时段':'非监控时段'} · 每 ${state.parameters.interval_seconds/60} 分钟检查 · 微信${state.wechat_configured?'已配置':'尚未配置'}`;
+ $('summary-text').textContent=`${state.phase==='intraday'?'交易时段':state.phase==='closing'?'收盘核对时段':'非监控时段'} · 每 ${state.parameters.interval_seconds/60} 分钟检查`;
  $('toggle').textContent=state.enabled?'暂停监控':'恢复监控';$('check').disabled=state.busy;$('check').textContent=state.busy?'检查中…':'立即检查';
  $('watch-count').textContent=state.watches.length+' 只';$('event-count').textContent=state.events.length;
  $('watchlist').innerHTML=state.watches.map(w=>`<button class="watch ${w.code===selected?'selected':''}" data-code="${w.code}"><strong>${escapeHTML(w.name)}</strong><span class="row"><span>${w.code} · ${w.enabled?'监控':'已暂停'}</span><span>${number(w.data.quote?.price)}</span></span><small>${escapeHTML(!state.enabled||!w.enabled?'监控已暂停':w.data.health==='数据异常'?'数据异常':w.data.signal||'等待首次检查')}</small></button>`).join('');
@@ -23,8 +23,8 @@ function render(){
  if(current)renderDetail(current);
  const active=state.episodes.filter(e=>e.status==='观察中'&&(!selected||e.code===selected));
  $('observations').innerHTML=active.length?active.map(e=>`<div class="event"><span class="pill warn">${state.enabled&&current?.enabled?'等待确认':'观察已暂停'}</span><p>${escapeHTML(e.code)} · 支撑 ${number(e.payload.value)}<br>${escapeHTML(e.payload.labels.join('、'))}</p><small>${e.date} 进入观察 · ${e.payload.confirm_days} 个交易日内确认</small></div>`).join(''):'<p class="muted">当前没有等待确认的信号。满足条件时会自动进入观察。</p>';
- $('recent-events').innerHTML=state.events.filter(e=>!selected||!e.code||e.code===selected).slice(0,3).map(e=>eventCard(e)).join('')||'<p class="muted">尚无提醒。可以体验模拟流程或发送微信测试。</p>';
- $('events').innerHTML=state.events.map(e=>eventCard(e,true)).join('')||'<div class="empty"><h3>尚无提醒记录</h3><p>条件触发、数据异常和微信测试都会在这里留下记录。</p></div>';
+ $('recent-events').innerHTML=state.events.filter(e=>!selected||!e.code||e.code===selected).slice(0,3).map(e=>eventCard(e)).join('')||'<p class="muted">暂无提醒</p>';
+ $('events').innerHTML=state.events.map(e=>eventCard(e,true)).join('')||'<div class="empty"><h3>尚无提醒记录</h3><p></p></div>';
  $('last-check').textContent='最近完整检查：'+date(state.last_check);
 }
 function renderDetail(w){const d=w.data,q=d.quote,a=d.analysis;$('stock-code').textContent=w.code+' · '+(q?.kind==='stock'?'A股':'场内ETF');$('stock-name').textContent=w.name;$('price').textContent=number(q?.price);const change=q?(q.price/q.previous-1)*100:null;$('change').textContent=change===null?'':`${change>=0?'+':''}${number(change,2)}%`;$('change').className=change>=0?'up':'down';
@@ -59,11 +59,8 @@ $('watch-toggle').onclick=e=>action(()=>{const w=state.watches.find(w=>w.code===
 $('rule-mode').onchange=e=>action(()=>{const w=state.watches.find(w=>w.code===selected);return api('/api/watch/update',{code:selected,enabled:!!w.enabled,mode:e.target.value})});
 $('remove').onclick=e=>{if(confirm('移除此标的？已有提醒记录保留，正在观察的事件将停止。'))action(()=>api('/api/watch/remove',{code:selected}),e.currentTarget)};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(t=>t.classList.toggle('active',t===b));$('watch-tab').hidden=b.dataset.tab!=='watch';$('events-tab').hidden=b.dataset.tab!=='events'});
-$('settings-open').onclick=()=>{if(!state)return;const p=state.parameters;$('interval').value=p.interval_seconds;$('band').value=p.band_atr;$('days').value=p.confirm_days;$('token').value='';$('token-state').textContent=state.wechat_configured?'（已保存）':'（未配置）';$('settings').showModal()};
+$('settings-open').onclick=()=>openMonitorSettings().catch(e=>toast(e.message,true));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
-$('settings-form').onsubmit=e=>{e.preventDefault();action(async()=>{await api('/api/settings',{token:$('token').value.trim(),parameters:{interval_seconds:Number($('interval').value),band_atr:Number($('band').value),confirm_days:Number($('days').value)}});$('token').value='';toast('设置已保存');$('settings').close()},e.submitter)};
-$('test-notify').onclick=e=>action(async()=>{if($('token').value.trim()){await api('/api/settings',{token:$('token').value.trim()});$('token').value=''}const r=await api('/api/notify/test',{});testEventId=r.id;$('test-result').textContent=r.delivery+'：'+(r.detail||'等待后台发送')},e.currentTarget);
-$('clear-token').onclick=e=>{if(confirm('清除本机保存的微信 token？监控记录不会删除。'))action(async()=>{await api('/api/settings',{clear_token:true});$('token-state').textContent='（已清除）';toast('本机密钥已清除')},e.currentTarget)};
 $('shutdown').onclick=async()=>{if(!confirm('退出后台后将停止监控，直到你再次启动。确定退出？'))return;try{await api('/api/shutdown',{});stopped=true;$('settings').close();$('heartbeat').textContent='后台已退出';$('heartbeat').className='pill warn';$('summary-text').textContent='监控已停止；双击“打开ETF观察”可重新启动。';$('check').disabled=true;toast('正在退出后台，当前页面保留最后记录')}catch(e){toast(e.message,true)}};
 async function demo(){await action(async()=>{const d=await api('/api/demo');$('demo-content').innerHTML=d.steps.map((s,i)=>`<div class="demo-step"><span class="eyebrow">${i===2?'分支':'步骤 '+(i+1)}</span><p>${escapeHTML(s)}</p></div>`).join('');$('demo').showModal()})}
 $('demo-open').onclick=demo;$('empty-demo').onclick=demo;

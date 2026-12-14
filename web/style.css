@@ -3,3 +3,10 @@
 [data-event]{cursor:pointer}[data-event]:hover{border-color:#75dcca}#frozen-note:empty{display:none}#event-detail-body{white-space:pre-wrap}
 
 .research-entry{display:block;padding:12px 24px;background:#253964;color:white}
+
+#settings .setting-switch,#settings .channel-options label{display:flex;align-items:center;gap:10px;margin:13px 0;color:inherit}
+#settings input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:#5799df}
+#settings .channel-options{display:flex;gap:30px;margin:18px 0 5px;padding:0 12px;border:1px solid #475c73;border-radius:8px}
+#settings #rule-params{margin:17px 0}
+#settings #rule-params summary{cursor:pointer;color:#9dcaff}
+#monitor-save-error{color:#ff958b}

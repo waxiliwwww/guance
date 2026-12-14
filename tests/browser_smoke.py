@@ -51,22 +51,15 @@ with tempfile.TemporaryDirectory(dir=work,prefix='etf-ui-') as folder:
             page.get_by_role('button',name='保存设置',exact=True).click()
             wait_state(page,'state.parameters.band_atr===0.6 && state.parameters.confirm_days===4')
             page.locator('#settings-open').click()
-            page.locator('#band').fill('1.2');page.locator('#token').fill('invalid token with spaces')
+            assert page.locator('#token').count()==0
+            page.locator('#push-qq').uncheck()
             page.get_by_role('button',name='保存设置',exact=True).click()
-            page.locator('#toast').get_by_text('请输入有效 token',exact=False).wait_for()
-            actual=page.evaluate('async()=>await (await fetch("/api/state")).json()')
-            assert actual['parameters']['band_atr']==.6
-            page.locator('#band').fill('0.6');page.locator('#token').fill('')
-            page.locator('#test-notify').click()
-            page.locator('#test-result').get_by_text('未配置',exact=False).wait_for()
+            page.locator('#settings').wait_for(state='hidden')
+            page.locator('#settings-open').click()
+            assert not page.locator('#push-qq').is_checked() and page.locator('#push-weixin').is_checked()
             page.screenshot(path=str(shots/'04-settings.png'),full_page=True)
             page.locator('[data-close="settings"]').click()
-            page.locator('[data-tab="events"]').click();page.locator('#events').get_by_text('未配置',exact=True).wait_for()
-            page.screenshot(path=str(shots/'05-events.png'),full_page=True)
-            page.locator('#events [data-event]').first.click()
-            page.locator('#event-detail').wait_for(state='visible')
-            assert '测试通知' in page.locator('#event-detail-body').inner_text()
-            page.locator('[data-close="event-detail"]').click()
+            page.locator('[data-tab="events"]').click()
             sys.path.insert(0,str(app))
             from etfmonitor.storage import Store
             store=Store(folder)
@@ -99,14 +92,14 @@ with tempfile.TemporaryDirectory(dir=work,prefix='etf-ui-') as folder:
             page.reload();wait_state(page,'state && state.watches.length===3')
             restored=page.evaluate('state');assert restored['enabled'] is False
             assert restored['parameters']['band_atr']==.6
-            assert next(e for e in restored['events'] if e['kind']=='测试')['delivery']=='未配置'
+            assert not any(e['kind']=='测试' for e in restored['events'])
             page.screenshot(path=str(shots/'08-restored.png'),full_page=True)
             page.locator('[data-code="513120"]').click();page.locator('#remove').click()
             wait_state(page,'state.watches.length===2')
             assert '513120' not in [w['code'] for w in page.evaluate('state.watches')]
             assert not errors,errors
             result={'browser_errors':errors,'live_symbols':[{ 'code':w['code'],'name':w['name'],'bars':len(w['data']['bars']),'health':w['data']['health'],'quote_time':w['data']['quote']['timestamp']} for w in data['watches']],
-                    'flows':['add 3 ETFs','live chart','pause/resume','save settings','unconfigured notification receipt','isolated demo','mobile layout','stop/restart persistence','invalid settings remain unchanged','event detail and frozen support chart','remove watch'],
+                    'flows':['add 3 ETFs','live chart','pause/resume','save settings','notification channel saved','isolated demo','mobile layout','stop/restart persistence','event detail and frozen support chart','remove watch'],
                     'wechat_delivery_verified':False}
             (work/'etf-audit-browser-result.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
             print(json.dumps(result,ensure_ascii=False))

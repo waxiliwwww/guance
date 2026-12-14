@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>观策</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head><body><a href="/" class="research-entry">返回自选行情 →</a>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>观策</title><link rel="stylesheet" href="style.css"><script defer src="/monitor-settings.js"></script><script defer src="app.js"></script></head><body><a href="/" class="research-entry">返回自选行情 →</a>
 <header><div class="brand"><span class="logo">◈</span><div><h1>观策</h1></div></div><div class="actions"><span id="heartbeat" class="pill">连接中</span><button id="check">立即检查</button><button id="settings-open">监控设置</button></div></header>
 <div id="toast" role="status" hidden></div>
 <main><section class="summary"><div><span class="eyebrow">形态监控</span><h2 id="overview">你的 ETF 工作台</h2><p id="summary-text">正在读取监控状态…</p></div><div class="summary-actions"><button id="toggle" class="primary">暂停监控</button><button id="demo-open" class="subtle">体验提醒流程</button></div></section>
@@ -8,10 +8,14 @@
 <aside class="panel activity"><h3>正在观察</h3><div id="observations"></div><div class="divider"></div><h3>最近提醒</h3><div id="recent-events"></div><p class="muted footnote">提醒是条件记录，不是交易指令。平台接收不等于微信已送达。</p></aside></section>
 <section id="events-tab" class="panel" hidden><div class="section-title"><h3>提醒记录</h3><span class="muted">保留预警、确认、失效及通知结果 · 最近 200 条</span></div><div id="events"></div></section>
 <footer><span id="last-check">尚未检查</span><span>关闭网页不停止后台；电脑休眠、关机或退出后台会中断监控。</span></footer></main>
-<dialog id="settings"><form id="settings-form"><div class="section-title"><h2>形态监控与通知</h2><button type="button" data-close="settings">关闭</button></div>
-<div class="monitor-parameters"><label for="interval">形态检查间隔</label><select id="interval"><option value="300">5 分钟</option><option value="60">1 分钟</option><option value="900">15 分钟</option></select><label for="band">支撑带半宽（ATR 倍数）</label><input id="band" type="number" min="0.1" max="2" step="0.1" value="0.5"><label for="days">企稳观察期（交易日）</label><input id="days" type="number" min="1" max="10" value="3"></div><small>仅影响新观察，已有记录沿用原参数。</small>
-<details class="push-settings"><summary>PushPlus 公众号通知</summary>
-<a href="https://www.pushplus.plus/" target="_blank" rel="noreferrer">绑定公众号 ↗</a><label for="token">PushPlus token <span id="token-state" class="muted"></span></label><input type="password" id="token" autocomplete="off" placeholder="留空保留已保存密钥"><div class="actions"><button type="button" id="test-notify">发送微信测试</button><button type="button" id="clear-token" class="subtle">清除本机密钥</button></div><p id="test-result" role="status"></p></details>
+<dialog id="settings"><form id="settings-form"><div class="section-title"><h2>盯盘与推送</h2><button type="button" data-close="settings">关闭</button></div>
+<label class="setting-switch"><input id="rule-monitor" type="checkbox">形态盯盘</label>
+<label class="setting-switch"><input id="auto-analysis" type="checkbox">自动研判（调用模型）</label>
+<small>10:00、14:30 及关键事件，每日最多 4 次。</small>
+<fieldset class="channel-options"><legend>主动推送渠道</legend><label><input type="checkbox" id="push-weixin">微信</label><label><input type="checkbox" id="push-qq">QQ</label></fieldset>
+<small>都不选则仅记在看板。聊天仍在原渠道回复。</small>
+<details id="rule-params"><summary>形态参数</summary><div class="monitor-parameters"><label for="interval">形态检查间隔</label><select id="interval"><option value="300">5 分钟</option><option value="60">1 分钟</option><option value="900">15 分钟</option></select><label for="band">支撑带半宽（ATR 倍数）</label><input id="band" type="number" min="0.1" max="2" step="0.1" value="0.5"><label for="days">企稳观察期（交易日）</label><input id="days" type="number" min="1" max="10" value="3"></div><small>仅影响新观察，已有记录沿用原参数。</small>
+</details><p id="monitor-save-error" role="alert"></p>
 <div class="settings-actions"><button class="primary" type="submit">保存设置</button><button type="button" id="shutdown" class="danger">退出后台监控</button></div></form></dialog>
-<dialog id="demo"><div class="section-title"><h2>体验提醒流程</h2><button data-close="demo">关闭</button></div><div class="notice">合成数据演示 · 不影响你的关注列表，不发送微信</div><div id="demo-content"></div></dialog>
+<dialog id="demo"><div class="section-title"><h2>体验提醒流程</h2><button data-close="demo">关闭</button></div><div class="notice">合成数据演示 · 不影响你的关注列表，不发送消息</div><div id="demo-content"></div></dialog>
 <dialog id="event-detail"><div class="section-title"><h2>提醒详情</h2><button data-close="event-detail">关闭</button></div><p id="event-detail-body" class="notice"></p><button id="event-go" class="primary">查看 ETF 与原支撑</button></dialog></body></html>

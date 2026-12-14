@@ -26,18 +26,23 @@ class Proactive:
     def enabled(self):return self.store.setting('assistant:monitor',{}).get('enabled',False)
     def configure(self,d):
         with self.m.lock:return self._configure(d)
-    def _configure(self,d):
-        if type(d.get('enabled')) is not bool:raise ValueError('enabled必须为布尔值')
-        was_enabled=self.enabled()
-        self.store.set_setting('assistant:monitor',dict(enabled=d['enabled'],updated=now_cn().isoformat()))
-        if d['enabled'] and not was_enabled:
-            with self.store.connect() as db:
+    def _configure(self,d,settings=None):
+        enabled=d.get('enabled')
+        if type(enabled) is not bool:raise ValueError('enabled必须为布尔值')
+        stamp=now_cn().isoformat()
+        with self.store.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute("SELECT value FROM settings WHERE key='assistant:monitor'").fetchone()
+            previous=json.loads(row[0]).get('enabled',False) if row else False
+            values=dict(settings or {})
+            values['assistant:monitor']=dict(enabled=enabled,updated=stamp)
+            db.executemany('INSERT OR REPLACE INTO settings VALUES (?,?)',[(k,dumps(v)) for k,v in values.items()])
+            if enabled and not previous:
                 maximum=db.execute('SELECT COALESCE(MAX(id),0) FROM events').fetchone()[0]
                 db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('event_cursor',?)",(str(maximum),))
-        if not d['enabled']:
-            with self.store.connect() as db:
-                db.execute("UPDATE assistant_jobs SET status='cancelled',error='主动监控已暂停',finished=? WHERE status IN ('pending','running')",(now_cn().isoformat(),))
-        return self.snapshot()
+            if not enabled and (previous or settings is None):
+                db.execute("UPDATE assistant_jobs SET status='cancelled',error='主动监控已暂停',finished=? WHERE status IN ('pending','running')",(stamp,))
+        if settings is None:return self.snapshot()
     def facts(self,now):
         rows=[]
         for w in self.store.watches():

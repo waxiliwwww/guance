@@ -123,10 +123,10 @@ def main():
      assert not p.locator('#collapse-support').is_visible()
      p.screenshot(path=str(out/'desktop.png'),full_page=True)
      p.set_viewport_size({'width':390,'height':844});assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
-     assert p.evaluate("getComputedStyle($('live-events')).maxHeight==='170px'")
+     assert p.evaluate("getComputedStyle($('live-events')).maxHeight==='240px'")
      p.screenshot(path=str(out/'mobile.png'),full_page=True)
      assert p.locator('#chart-timeline').is_visible()
-     assert p.evaluate("$('chart-timeline').getBoundingClientRect().bottom <= $('live-charts').getBoundingClientRect().top")
+     assert p.evaluate("$('chart-timeline').getBoundingClientRect().top >= $('live-charts').getBoundingClientRect().bottom")
      p.set_viewport_size({'width':1440,'height':1050})
      quote=store.cache('159516')['quote']
      store.set_setting('workbench:view',dict(id='saved-chart',codes=['159516'],mode='single',period='day',instruments=[quote],indicators=['MA'],adjust='qfq',axis='percent'))

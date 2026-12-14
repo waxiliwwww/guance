@@ -8,7 +8,16 @@ class ActionsTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as t,patch.object(notifications,'DB',Path(t)/'delivery.sqlite'),patch.object(notifications,'send_qq',side_effect=TimeoutError) as send:
    a=notifications.deliver('id','消息',('qq',));b=notifications.deliver('id','消息',('qq',))
    self.assertEqual(a[0]['status'],'send_unknown');self.assertTrue(b[0]['reused']);send.assert_called_once()
- def test_success_stored_once_and_channels_independent(self):
+ def test_monitor_choices_do_not_override_chat(self):
+  with tempfile.TemporaryDirectory() as t,patch.object(notifications,'DB',Path(t)/'delivery.sqlite'),patch.object(notifications,'send_qq') as qq,patch.object(notifications,'send_weixin') as wx,patch.object(notifications.shared_history,'record'),patch('mcp_tools.api',return_value={'channels':['qq']}) as settings:
+   notifications.deliver('one','a')
+   wx.assert_not_called();qq.assert_called_once()
+   settings.return_value={'channels':[]}
+   self.assertTrue(all(r['status']=='disabled' for r in notifications.deliver('two','b')))
+   notifications.deliver('three','c',('weixin',),history_channel='weixin')
+   wx.assert_called_once();qq.assert_called_once()
+ @patch('mcp_tools.api',return_value={'channels':['weixin','qq']})
+ def test_success_stored_once_and_channels_independent(self,settings):
   with tempfile.TemporaryDirectory() as t,patch.object(notifications,'DB',Path(t)/'delivery.sqlite'),patch.object(notifications,'send_qq',return_value={}) as qq,patch.object(notifications,'send_weixin',side_effect=ValueError('context_expired')),patch.object(notifications.shared_history,'record'):
    a=notifications.deliver('id','消息');notifications.deliver('id','消息')
    self.assertEqual([r['status'] for r in a],['rejected','sent']);qq.assert_called_once()

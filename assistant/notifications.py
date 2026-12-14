@@ -36,7 +36,17 @@ def send_qq(identity,text):
  from urllib.parse import quote
  content=re.sub(r'https?://[^\s)）]+','[来源链接见观策看板]',text)
  return qq.http('https://api.sgroup.qq.com/v2/users/'+quote(row[0],safe='')+'/messages',{'content':content[:1800],'msg_type':0},qq.token())
-def deliver(identity,text,channels=('weixin','qq'),history_channel='monitor'):
+def monitor_channels():
+ from mcp_tools import api
+ selected=api('/api/settings')['channels']
+ if not isinstance(selected,list) or any(c not in ('weixin','qq') for c in selected):
+  raise ValueError('Invalid monitor channels')
+ return tuple(dict.fromkeys(selected))
+
+def deliver(identity,text,channels=None,history_channel='monitor'):
+ if channels is None:
+  channels=monitor_channels()
+  if not channels:return [dict(channel=c,status='disabled') for c in ('weixin','qq')]
  result=[]
  for channel in channels:
   if channel not in ('weixin','qq'):raise ValueError('Unsupported channel')

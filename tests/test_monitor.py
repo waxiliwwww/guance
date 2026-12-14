@@ -70,6 +70,19 @@ class ServiceTest(unittest.TestCase):
         q=dict(date=date,price=price,timestamp=date+'T10:00:00+08:00',source='受控数据')
         a=dict(supports=[dict(label='测试平台',value=1,width=.02,kind='震荡低点',date='2026-11-02')],basis_date='2026-11-02',basis_close=1.03)
         return dict(quote=q,analysis=a)
+    def test_dashboard_controls(self):
+        m=self.monitor
+        original=m.monitoring_settings()
+        with self.assertRaises(ValueError):m.configure(dict(channels=['unknown'],automatic=True,enabled=False))
+        self.assertEqual(m.monitoring_settings(),original)
+        m.configure(dict(channels=['qq'],automatic=True,enabled=False))
+        self.assertTrue(m.proactive.enabled())
+        self.assertFalse(m.monitoring_settings()['enabled'])
+        restored=Monitor(Store(self.temp.name),FakeMarket(),self.push)
+        self.assertEqual(restored.monitoring_settings()['channels'],['qq'])
+        restored.configure(dict(automatic=False,enabled=True,channels=[]))
+        self.assertFalse(m.proactive.enabled())
+        self.assertEqual(m.monitoring_settings()['channels'],[])
     def test_repeat_check_and_restart_do_not_duplicate_alert(self):
         watch=self.store.watches()[0];d=self.support_data();base=[dict(date='2026-11-02',close=1.03,high=1.05)]
         now=datetime(2026,11,3,10,tzinfo=CN)

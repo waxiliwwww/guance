@@ -56,6 +56,10 @@ class Monitor:
             self.store.put_cache(code,{**self.store.cache(code),'quote':quote,'quote_checked':now_cn().isoformat(),'quote_error':''})
         self.launch_check()
         return quote
+    def monitoring_settings(self):
+        with self.lock:
+            return dict(enabled=self.store.setting('enabled',True),parameters=self.parameters(),
+                        automatic=self.proactive.enabled(),channels=self.store.setting('assistant:channels',['weixin','qq']))
     def configure(self,data):
         with self.lock:
             values={}
@@ -70,11 +74,18 @@ class Monitor:
                 if type(band) not in (int,float) or not math.isfinite(band) or not 0.1<=band<=2 or type(days) is not int or not 1<=days<=10 or type(interval) is not int or interval not in (60,300,900):
                     raise ValueError('参数超出可调整范围。')
                 values['parameters']=dict(band_atr=band,confirm_days=days,interval_seconds=interval)
+            if 'channels' in data:
+                channels=data['channels']
+                if not isinstance(channels,list) or any(c not in ('weixin','qq') for c in channels) or len(set(channels))!=len(channels):
+                    raise ValueError('请选择微信或 QQ')
+                values['assistant:channels']=channels
+            if 'automatic' in data and type(data['automatic']) is not bool:raise ValueError('自动研判开关无效')
             if data.get('token') and data.get('clear_token'):raise ValueError('不能同时保存和清除密钥。')
             # Validate and protect credentials before committing any settings.
             if data.get('token'):self.notifier.save(data['token'])
             if data.get('clear_token'):self.notifier.clear()
-            self.store.set_settings(values)
+            if 'automatic' in data:self.proactive._configure({'enabled':data['automatic']},values)
+            else:self.store.set_settings(values)
             self.next_check=None
     def flush_notifications(self,clock=None):
         # One sender; network requests never hold the application lock.

@@ -457,6 +457,7 @@
       "packages": ["playwright"],
       "inputs": [
         "tests/assistant_monitor_browser.py",
+        "web/monitor-settings.js",
         "tests/cache_fixture_server.py",
         "web/immediate-alerts.js",
         "web/decision.js",

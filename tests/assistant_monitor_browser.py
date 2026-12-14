@@ -49,6 +49,28 @@ def main():
      assert '状态读取异常' in p.locator('#assistant-monitor-open').inner_text()
      p.locator('#assistant-monitor-open').click()
      assert '暂不能确认最新运行状态' in p.locator('#assistant-monitor-summary').inner_text()
+     for width in [720,820,1024,1200,1440,390]:
+      p.set_viewport_size({'width':width,'height':880})
+      chart=p.locator('#live-charts').bounding_box()
+      line=p.locator('#chart-timeline').bounding_box()
+      assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+      if width>=720:
+       assert line['x']>=chart['x']+chart['width']-1 and abs(line['y']-chart['y'])<2
+      else:assert line['y']>=chart['y']+chart['height']-1
+     p.locator('#assistant-monitor-close').click();p.set_default_timeout(4000)
+     p.unroute('**/api/assistant/monitor')
+     p.locator('.app-menu summary').click();p.locator('a[href="/monitor"]').click()
+     p.locator('#rule-monitor').uncheck();p.locator('#auto-analysis').check();p.locator('#push-qq').uncheck()
+     p.locator('#settings button[type=submit]').click();p.locator('#settings').wait_for(state='hidden',timeout=3000)
+     prefs=json.load(urlopen(base+'/api/settings'))
+     assert prefs['automatic'] and not prefs['enabled'] and prefs['channels']==['weixin'],prefs
+     p.goto(base+'/monitor');wait(p,'!!state',seconds=6)
+     p.locator('#settings-open').click();p.locator('#settings').wait_for()
+     assert p.locator('#auto-analysis').is_checked() and not p.locator('#push-qq').is_checked()
+     p.locator('#auto-analysis').uncheck();p.locator('#push-weixin').uncheck()
+     p.locator('#settings button[type=submit]').click();p.locator('#settings').wait_for(state='hidden',timeout=3000)
+     prefs=json.load(urlopen(base+'/api/settings'))
+     assert not prefs['automatic'] and prefs['channels']==[]
      assert not errors,errors;browser.close()
     result=dict(monitor_status=True,heartbeat_expiry=True,pause=True,short_analysis=True,no_market_popup=True,no_phone_delivery_claim=True,api_failure_visible=True,mobile=True,errors=errors)
     (out/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result))

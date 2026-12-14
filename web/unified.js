@@ -66,12 +66,9 @@ async function openInlineSettings(){
  if(!$('settings')){
   const response=await fetch('/monitor');if(!response.ok)throw Error('设置读取失败');const doc=new DOMParser().parseFromString(await response.text(),'text/html');document.body.append(doc.querySelector('#settings'));
   $('settings').querySelector('[data-close]').onclick=()=>$('settings').close();
-  $('settings-form').onsubmit=e=>{e.preventDefault();action(async()=>{await api('/api/settings',{token:$('token').value.trim(),parameters:{interval_seconds:Number($('interval').value),band_atr:Number($('band').value),confirm_days:Number($('days').value)}});$('token').value='';$('settings').close();toast('设置已保存')})};
-  $('clear-token').onclick=()=>{if(confirm('清除本机保存的微信token？'))action(async()=>{await api('/api/settings',{clear_token:true});$('token-state').textContent='（已清除）'})};
-  $('test-notify').onclick=()=>action(async()=>{if($('token').value.trim()){await api('/api/settings',{token:$('token').value.trim()});$('token').value=''}const result=await api('/api/notify/test',{});$('test-result').textContent=result.delivery+'：'+(result.detail||'已提交，发送状态见提醒记录')});
   $('shutdown').onclick=async()=>{if(confirm('退出后台将停止监控，确定退出？')){try{await api('/api/shutdown',{});$('settings').close();toast('后台已退出，页面保留最后记录')}catch(e){toast(e.message)}}};
  }
- $('settings').querySelector('details').open=false;$('test-result').textContent='';const p=state.parameters;$('interval').value=p.interval_seconds;$('band').value=p.band_atr;$('days').value=p.confirm_days;$('token').value='';$('token-state').textContent=state.wechat_configured?'（已保存）':'（未配置）';$('settings').showModal();
+ await openMonitorSettings();
 }
 document.addEventListener('guance-research-ready',()=>{
  if(!$('job-codes'))return;inlineBacktestReady=true;$('job-mode').value='applicability';jobMode();

@@ -78,6 +78,7 @@ def make_server(monitor,port=18765):
                 return self.reply(monitor.store.events(code))
             if path=='/api/annotations':return self.reply(monitor.annotations.list())
             if path=='/api/workbench':return self.reply(monitor.workbench.snapshot())
+            if path=='/api/settings':return self.reply(monitor.monitoring_settings())
             if path=='/api/assistant/monitor':return self.reply(monitor.proactive.snapshot())
             if path=='/api/demo':return self.reply(monitor.demo())
             if path in ('/api/search','/api/intraday','/api/quote'):
@@ -108,7 +109,7 @@ def make_server(monitor,port=18765):
             files.update({'/annotations.js':('annotations.js','text/javascript; charset=utf-8'),'/annotations.css':('annotations.css','text/css; charset=utf-8'),'/immediate-alerts.js':('immediate-alerts.js','text/javascript; charset=utf-8')})
             files.update({'/workbench.js':('workbench.js','text/javascript; charset=utf-8'),'/workbench.css':('workbench.css','text/css; charset=utf-8')})
             files.update({'/sparks.js':('sparks.js','text/javascript; charset=utf-8'),'/desk.js':('desk.js','text/javascript; charset=utf-8'),'/desk.css':('desk.css','text/css; charset=utf-8')})
-            for name in ('decision.js','verdicts.js','portfolio.js','expenses.js'):
+            for name in ('monitor-settings.js','decision.js','verdicts.js','portfolio.js','expenses.js'):
                 files['/'+name]=(name,'text/javascript; charset=utf-8')
             files['/market-journal.js']=('market-journal.js','text/javascript; charset=utf-8')
             files.update({'/research':('research.html','text/html; charset=utf-8'),
