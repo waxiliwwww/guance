@@ -413,6 +413,8 @@
         "etfmonitor/proactive.py",
         "etfmonitor/monitor_policy.py",
         "etfmonitor/closing.py",
+        "etfmonitor/market_brief.py",
+        "tests/test_market_brief.py",
         "etfmonitor/server.py",
         "web/market-journal.js",
         "tests/test_daily.py"
@@ -439,6 +441,8 @@
         "etfmonitor/proactive.py",
         "etfmonitor/monitor_policy.py",
         "etfmonitor/closing.py",
+        "etfmonitor/market_brief.py",
+        "tests/test_market_brief.py",
         "etfmonitor/service.py",
         "assistant/monitor_worker.py",
         "assistant/model_runtime.py",
@@ -494,6 +498,8 @@
         "etfmonitor/proactive.py",
         "etfmonitor/monitor_policy.py",
         "etfmonitor/closing.py",
+        "etfmonitor/market_brief.py",
+        "tests/test_market_brief.py",
         "etfmonitor/service.py"
       ],
       "command": [

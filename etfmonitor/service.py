@@ -282,6 +282,10 @@ class Monitor:
                 from .bulletins import collect
                 collect(self.store)
             except Exception as exc:self.store.set_setting('bulletin_error',type(exc).__name__)
+            try:
+                from .market_brief import collect as collect_market
+                collect_market(self.store)
+            except Exception as exc:self.store.set_setting('market_brief_error',type(exc).__name__)
             try:self.proactive.refresh_benchmarks()
             except Exception as exc:self.store.set_setting('assistant:benchmark_loop_error',dict(at=now_cn().isoformat(),error=type(exc).__name__))
             self.stop.wait(30)

@@ -54,6 +54,21 @@ def prior_close(store,day):
 def format_brief(store,day,key,r):
     """Render the frozen node only. On failure use dated, strictly older close data."""
     title=BRIEFS[key][1]
+    context=r.get('context_lines',[])
+    if context:
+        headline=title+' · '+day
+        if r.get('reconstructed'):headline+=' · 盘后补录'
+        if key=='close':
+            from .closing import summarize
+            signals=r.get('summary') or summarize(store,day,r)
+            for line in signals:
+                if any(s in line for s in ('收盘跌破','收盘守住','观察期内未确认')):
+                    context=[*context,line]
+                    break
+                if '下一交易日' in line:
+                    context=[*context,line.split(' · ')[0]+' · 下一交易日'+line.split('下一交易日',1)[1]]
+                    break
+        return '\n'.join([headline,*context])
     if not r.get('available'):
         if key!='morning':return ''
         r=prior_close(store,day)

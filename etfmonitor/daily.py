@@ -134,6 +134,9 @@ def journal(store,day):
            for t,label in sorted(nodes.items())]
     for node in nodes:
         r=node['record']
+        if r and node['time'] in ('09:15','15:10') and 'context_lines' not in r:
+            from .market_brief import attach
+            attach(store,day,'morning' if node['time']=='09:15' else 'close',r)
         if node['time']=='15:10' and r and 'summary' not in r:
             from .closing import summarize
             r['summary']=summarize(store,day,r)
@@ -178,6 +181,9 @@ def save_brief(monitor,now=None):
             key='node_brief:'+value['date']+':'+t
             if 0<=age<3 and not monitor.store.setting(key):
                 record={k:value[k] for k in ('created','headline','up','down','flat','available','total','focus','deferred','issues','quote_dates','quotes')}
+                if t in ('09:15','15:10'):
+                    from .market_brief import attach
+                    attach(monitor.store,value['date'],'morning' if t=='09:15' else 'close',record)
                 if t=='09:15':
                     record['observations']=[e for e in monitor.store.episodes() if e['status']=='观察中']
                 if t=='15:10':

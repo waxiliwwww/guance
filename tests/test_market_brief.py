@@ -1,0 +1,57 @@
+import unittest
+from unittest.mock import Mock,patch
+from datetime import datetime
+from etfmonitor import market_brief as m
+from etfmonitor.monitor_policy import format_brief
+
+DAY='2026-12-14'
+AT=DAY+'T15:05:00+08:00'
+
+def data():
+    return dict(as_of=AT,market=dict(date=DAY,rows=[
+        dict(symbol='sh000001',change_pct=.1,timestamp=AT),
+        dict(symbol='sh000688',change_pct=-1.1,timestamp=AT)]),
+        breadth=dict(date=DAY,up=68,down=32),
+        groups={'半导体设备':dict(at=AT,pct=-2,flow=-9.62),'通信设备':dict(at=AT,pct=.38,flow=11.9)})
+
+class BriefTests(unittest.TestCase):
+    def test_both_directions_late_headlines_and_negative_sign(self):
+        late={'半导体设备':dict(at=DAY+'T21:00:00+08:00',title='出口管制')}
+        lines,links=m.interpret(DAY,'close',data(),late,set(m.PEERS),AT)
+        self.assertFalse(links)
+        self.assertIn('资金方向相反',lines[0])
+        self.assertIn('68%',lines[1])
+        self.assertIn('风险',lines[2]);self.assertIn('净流出 9.62',lines[2])
+        self.assertIn('机会观察',lines[3])
+        self.assertEqual(m.interpret('2026-12-15','close',data(),{},set(),AT)[0],[])
+    def test_morning_and_close(self):
+        store=Mock()
+        morning='2026-12-15T09:10:00+08:00'
+        snap=dict(data(),as_of=morning,us={'纳指':1,'SOXX':-1},
+                  news={'半导体设备':dict(at=DAY+'T21:00:00+08:00',title='出口许可')})
+        store.setting.return_value=snap
+        store.connect.return_value.__enter__=Mock(return_value=Mock())
+        store.connect.return_value.__exit__=Mock(return_value=False)
+        store.connect.return_value.__enter__.return_value.execute.return_value.fetchone.return_value=None
+        r=dict(created=morning,issues=[dict(code='159516')])
+        m.attach(store,'2026-12-15','morning',r)
+        text=format_brief(store,'2026-12-15','morning',r)
+        for word in ['隔夜','出口许可','半导体设备','12-14 收盘']:self.assertIn(word,text)
+        store.setting.side_effect=[data(),dict(sector_checks={'通信设备':dict(flow=-2)})]
+        r=dict(created=AT,quotes=[dict(code='515880')],summary=['本地结果'])
+        m.attach(store,DAY,'close',r)
+        self.assertIn('由净流出转为净流入',format_brief(store,DAY,'close',r))
+    @patch('etfmonitor.market_brief.fetch')
+    def test_invalid_and_future_sector_quotes(self,fetch):
+        stamp=datetime.fromisoformat(AT)
+        row=dict(f3=-2,f62=-962000000,f124=stamp.timestamp(),f12='BK1326',f14='半导体设备')
+        fetch.return_value=dict(diff=[row,dict(row,f62='-'),dict(row,f124=stamp.timestamp()+100,f62=10)])
+        self.assertEqual(m.sectors(stamp)['半导体设备']['flow'],-9.62)
+    @patch('etfmonitor.market_brief.capture')
+    def test_collection_is_bounded(self,cap):
+        cache={};store=Mock()
+        store.setting.side_effect=cache.get
+        store.set_setting.side_effect=cache.__setitem__
+        for t in ['08:30','09:10','09:12','14:10','15:05','15:08','15:11']:
+            m.collect(store,datetime.fromisoformat(DAY+'T'+t+':00+08:00'))
+        self.assertEqual(cap.call_count,2)
