@@ -16,7 +16,11 @@ def allowed(job,snapshot=None):
  return bool((snapshot or api('/api/assistant/monitor')).get('enabled'))
 def immediate(job,event):
  if not allowed(job):return {}
- message='【观策事件提醒】'+str(event.get('name') or event.get('code') or '')+'\n'+str(event.get('body') or event.get('message') or event.get('title') or event.get('kind') or '监控事件')+'\n这是程序观察结果，正在补充研判。'
+ body=str(event.get('body') or event.get('message') or event.get('title') or event.get('kind') or '监控事件')
+ if event.get('kind')=='观察条件':
+  message='主人，盘中有条观察信号。\n'+body
+ else:
+  message='【观策事件提醒】'+str(event.get('name') or event.get('code') or '')+'\n'+body+'\n这是程序观察结果，正在补充研判。'
  return {r['channel']:r for r in notifications.deliver(job['id']+'-event',message)}
 def status(**values):
  with lock:

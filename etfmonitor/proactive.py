@@ -6,6 +6,7 @@ Workers claim bounded leases, deliver the immediate fact, then return analysis.
 import json,secrets,uuid
 from datetime import datetime,timedelta
 from .market import now_cn,session,quote_ready,BENCHMARKS
+from .movements import explain_observation
 
 def dumps(v):return json.dumps(v,ensure_ascii=False,allow_nan=False)
 
@@ -120,7 +121,7 @@ class Proactive:
                 old_id=db.execute('SELECT COALESCE(MAX(id),0) FROM events').fetchone()[0]
                 db.execute("INSERT INTO assistant_meta VALUES ('event_cursor',?)",(str(old_id),))
             else:old_id=int(last['value'])
-            events=[dict(r) for r in db.execute('SELECT * FROM events WHERE id>? ORDER BY id',(old_id,))]
+            events=[explain_observation(dict(r)) for r in db.execute('SELECT * FROM events WHERE id>? ORDER BY id',(old_id,))]
             facts=None
             for e in events:
                 if e['id']<=old_id:continue

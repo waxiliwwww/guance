@@ -3,6 +3,7 @@ import json
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from .movements import explain_observation
 
 class Store:
     def __init__(self, directory):
@@ -139,7 +140,7 @@ class Store:
             return db.execute("UPDATE events SET delivery='发送中' WHERE id=? AND delivery='等待发送'",(id,)).rowcount==1
     def events(self,code=None):
         where,params=(' WHERE code=?',(code,)) if code is not None else ('',())
-        with self.connect() as db:return [dict(r) for r in db.execute('SELECT * FROM events'+where+' ORDER BY id DESC LIMIT 200',params)]
+        with self.connect() as db:return [explain_observation(dict(r)) for r in db.execute('SELECT * FROM events'+where+' ORDER BY id DESC LIMIT 200',params)]
     def pending_deliveries(self):
         with self.connect() as db:return [dict(r) for r in db.execute("SELECT * FROM events WHERE delivery IN ('等待发送','发送中','待发送') ORDER BY id")]
 

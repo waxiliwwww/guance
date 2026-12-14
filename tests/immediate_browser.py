@@ -42,6 +42,11 @@ def main():
      wait(p,f"deskCharts.get(selected)?.c.getOverlayById('immediate-event-{signal['id']}')?.extendData.title==='今日走强'")
      assert p.evaluate(f"deskCharts.get(selected).c.getOverlayById('immediate-event-{signal['id']}').extendData.slot>0")
      assert '信号跟踪' in p.locator('#signal-tracking').inner_text()
+     preview=p.locator('#signal-followup')
+     preview.wait_for(state='visible')
+     latest=next(e for e in store.events('159516') if e['kind']=='观察条件')
+     assert preview.locator('dt').all_text_contents()==['为什么看','接下来等','停止跟踪']
+     assert preview.locator('dd').all_text_contents()==[line.split('：',1)[1] for line in latest['body'].splitlines()[1:]]
      p.locator('#live-events article').filter(has_text='今日走强').first.wait_for()
      p.screenshot(path=str(out/'desktop.png'),full_page=True)
      p.locator('#immediate-dismiss').click();p.evaluate('refresh()');assert p.locator('#immediate-alert').is_hidden()

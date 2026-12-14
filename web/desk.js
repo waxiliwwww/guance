@@ -28,7 +28,7 @@ async function loadInstrumentEvents(code){
  const current={at:Date.now(),pending:true,rows:old?.rows};instrumentEvents.set(code,current);
  try{current.rows=await api('/api/instrument-events?code='+encodeURIComponent(code))}
  catch(e){current.error=e.message}
- finally{current.pending=false;if(selected===code)renderLiveTimeline()}
+ finally{current.pending=false;if(selected===code){renderLiveTimeline();renderSignalFollowup()}}
 }
 function timelineEntries(){
  const w=state.watches.find(w=>w.code===selected);if(!w)return [];

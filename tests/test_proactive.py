@@ -40,6 +40,11 @@ class Tests(unittest.TestCase):
         events=restarted.store.events('159516')
         self.assertEqual(len(events),2)  # both strength and rebound crossed
         self.assertTrue(all(e['kind']=='观察条件' for e in events))
+        strength=next(e['body'] for e in events if e['unique_key'].endswith(':strong'))
+        rebound=next(e['body'] for e in events if e['unique_key'].endswith(':rebound'))
+        self.assertIn('为什么看：较昨收上涨 2.10%',strength)
+        self.assertIn('接下来等：',strength)
+        self.assertIn('停止跟踪：较日内低点的回升幅度低于 1.5%',rebound)
         restarted.proactive.tick(later)
         self.assertFalse(any(j['kind']=='event' for j in restarted.proactive.snapshot()['jobs']))
         self.assertFalse(restarted.store.watches()[0]['enabled'])

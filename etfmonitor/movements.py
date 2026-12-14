@@ -1,10 +1,37 @@
 """Watchlist-only quote observations; no order or notification side effects."""
-import json,math
+import json,math,re
 from datetime import datetime
 from .market import now_cn,session
 
 DEFAULTS={'strong':2.,'retreat':1.5,'rebound':1.5}
 LABELS={'strong':'今日走强','retreat':'冲高回落','rebound':'低位回升'}
+
+FOLLOWUP={
+    'strong':('较昨收上涨','看后续有效报价能否守住相对昨收的涨幅门槛','较昨收涨幅'),
+    'retreat':('较日内高点回落','看后续有效报价的回落幅度是收窄还是继续扩大','较日内高点的回落幅度'),
+    'rebound':('较日内低点回升','看后续有效报价能否守住相对日内低点的回升幅度','较日内低点的回升幅度'),
+}
+LEGACY_TRIGGER=re.compile(r'(?P<value>[0-9.]+)% 达到 (?P<threshold>[0-9.]+)% 观察阈值。(?P<quote>.+)')
+
+def observation_body(rule,title,value,threshold,quote):
+    basis,wait,metric=FOLLOWUP[rule]
+    return '\n'.join((
+        title,
+        f'为什么看：{basis} {value}%，达到 {threshold}% 的观察阈值。{quote}',
+        f'接下来等：{wait}。',
+        f'停止跟踪：{metric}低于 {threshold}% 时结束，收盘结束当日跟踪。报价失效时暂停判断。',
+    ))
+
+def explain_observation(event):
+    """Present old crossings using their saved facts without rewriting them."""
+    if event['kind']!='观察条件':return event
+    key=event.get('unique_key') or ''
+    rule=key.rsplit(':',1)[-1]
+    lines=event['body'].splitlines()
+    if key.startswith('movement-crossing:') and rule in FOLLOWUP and len(lines)>=2:
+        match=LEGACY_TRIGGER.fullmatch(lines[1])
+        if match:return {**event,'body':observation_body(rule,lines[0],**match.groupdict())}
+    return event
 
 def evaluate(q, now=None):
     now=now or now_cn()
@@ -63,8 +90,9 @@ class Movements:
             if last.date()!=stamp.date() or not 0<(stamp-last).total_seconds()<=180:return
             for rule,threshold in config.items():
                 if not previous['values'][rule]<threshold<=values[rule]:continue
-                title=LABELS[rule]
-                body=f"{title} · {watch['name']} {code}\n{values[rule]:.2f}% 达到 {threshold:g}% 观察阈值。记录价 {q['price']:.3f}，报价 {stamp:%H:%M:%S}。\n继续跟踪同一条件。当前值回到阈值以下时，这一条件即不再满足。"
+                title=f"{LABELS[rule]} · {watch['name']} {code}"
+                quote=f"记录价 {float(q['price']):.3f}，报价 {stamp:%H:%M:%S}。"
+                body=observation_body(rule,title,f'{values[rule]:.2f}',f'{threshold:g}',quote)
                 db.execute("INSERT OR IGNORE INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)",
                            (code,'观察条件',stamp.isoformat(),body,'仅记录',f'movement-crossing:{day}:{code}:{rule}'))
 

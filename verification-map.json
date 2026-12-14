@@ -427,6 +427,9 @@
         "tests/cache_fixture_server.py",
         "web/immediate-alerts.js",
         "web/context.js",
+        "web/context.css",
+        "web/desk.js",
+        "etfmonitor/storage.py",
         "etfmonitor/movements.py",
         "etfmonitor/proactive.py",
         "etfmonitor/service.py"

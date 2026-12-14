@@ -32,4 +32,21 @@ function renderSignalTracking(){
    '<span class="'+(c.met?'warning':'')+'">'+esc(c.name)+' '+c.value.toFixed(2)+'% / '+c.threshold+'% '+(c.met?'已满足':'观察中')+'</span>'
  ).join('')+'<time>'+esc(track.time.slice(11,19))+'</time>';
 }
-const signalDetail=renderDetail;renderDetail=function(){signalDetail();renderSignalTracking()};
+const signalFollowup=document.createElement('section');
+signalFollowup.id='signal-followup';
+signalFollowup.hidden=true;
+signalFollowup.setAttribute('aria-label','主图最近信号');
+signalStrip.after(signalFollowup);
+function renderSignalFollowup(){
+ const live=state?.events?.find(e=>e.code===selected&&e.kind==='观察条件');
+ const history=instrumentEvents.get(selected)?.rows?.find(e=>e.kind==='观察条件');
+ const event=history&&(!live||history.id>live.id)?history:live;
+ const [title,...lines]=(event?.body||'').split('\n');
+ const labels=['为什么看','接下来等','停止跟踪'];
+ const details=labels.map(label=>lines.find(line=>line.startsWith(label+'：'))?.slice(label.length+1));
+ signalFollowup.hidden=details.some(detail=>!detail);
+ if(signalFollowup.hidden)return;
+ signalFollowup.innerHTML='<header><strong>'+esc(title)+'</strong><time>'+esc(event.created.slice(0,19).replace('T',' '))+'</time></header><dl>'+
+   labels.map((label,i)=>'<div><dt>'+label+'</dt><dd>'+esc(details[i])+'</dd></div>').join('')+'</dl>';
+}
+const signalDetail=renderDetail;renderDetail=function(){signalDetail();renderSignalTracking();renderSignalFollowup()};
