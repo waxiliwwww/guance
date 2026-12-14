@@ -17,3 +17,19 @@ let movementFilterRestored=false;const baseRenderList=renderList;renderList=func
 $('market-cards').onclick=async e=>{const b=e.target.closest('[data-market-code]');if(!b)return;try{await api('/api/workbench/view',{codes:[b.dataset.marketCode],mode:'single',period:deskPeriod,indicators:deskPrefs.single});await refresh()}catch(err){toast(err.message)}};
 
 function setMarketStale(stale,stamp){stamp=stamp||$('market-cards').dataset.asOf;let el=$('market-cache-state');if(!el){el=document.createElement('span');el.id='market-cache-state';el.className='warning';marketTop.append(el)}el.hidden=!stale;el.textContent='更新失败 · 保留上次报价'+(stamp?' '+stamp.slice(5,16).replace('T',' '):'')}
+
+const signalStrip=document.createElement('div');
+signalStrip.id='signal-tracking';signalStrip.className='tabs sub';signalStrip.setAttribute('aria-label','信号跟踪');
+document.querySelector('.desk-controls').after(signalStrip);
+function renderSignalTracking(){
+ const track=state?.movements?.tracking?.[selected],monitor=state?.assistant_monitor;
+ signalStrip.hidden=!track;
+ if(!track)return;
+ const phase=state.phase==='intraday'?'信号跟踪':'信号跟踪 · 休市';
+ const label=monitor?.enabled?phase:'信号跟踪 · 已暂停';
+ if(!track.time){signalStrip.textContent=label+' · 暂无可用报价';return}
+ signalStrip.innerHTML='<span>'+esc(label)+'</span>'+track.conditions.map(c=>
+   '<span class="'+(c.met?'warning':'')+'">'+esc(c.name)+' '+c.value.toFixed(2)+'% / '+c.threshold+'% '+(c.met?'已满足':'观察中')+'</span>'
+ ).join('')+'<time>'+esc(track.time.slice(11,19))+'</time>';
+}
+const signalDetail=renderDetail;renderDetail=function(){signalDetail();renderSignalTracking()};

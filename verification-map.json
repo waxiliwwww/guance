@@ -394,6 +394,48 @@
         "tests/instrument_detail_browser.py"
       ],
       "timeout": 200
+    },
+    {
+      "id": "signal-followthrough",
+      "inputs": [
+        "etfmonitor/movements.py",
+        "etfmonitor/proactive.py",
+        "etfmonitor/service.py",
+        "assistant/monitor_worker.py",
+        "assistant/model_runtime.py",
+        "tests/test_context.py",
+        "tests/test_proactive.py",
+        "tests/test_assistant_actions.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_context",
+        "tests.test_proactive",
+        "tests.test_assistant_actions"
+      ],
+      "timeout": 80
+    },
+    {
+      "id": "signal-followthrough-browser",
+      "packages": [
+        "playwright"
+      ],
+      "inputs": [
+        "tests/immediate_browser.py",
+        "tests/cache_fixture_server.py",
+        "web/immediate-alerts.js",
+        "web/context.js",
+        "etfmonitor/movements.py",
+        "etfmonitor/proactive.py",
+        "etfmonitor/service.py"
+      ],
+      "command": [
+        "{python}",
+        "tests/immediate_browser.py"
+      ],
+      "timeout": 160
     }
   ]
 }

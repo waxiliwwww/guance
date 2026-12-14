@@ -1,5 +1,6 @@
 """Persistent event/observation consumer, native model, owner-only delivery."""
 import json,time,os,socket,threading
+from urllib.error import URLError
 from paths import DATA,REPO
 from mcp_tools import api
 import model_runtime,notifications
@@ -28,8 +29,17 @@ def analyse(job):
  '周期观察若没有新且重要的变化，notify=false，仍给简短记录；数据过期/失败不能产生交易建议。'
  'event任务已先发事实通知，此次只补充有价值的研判。test任务只验证工具及通道，明确是联通测试、不是市场信号，notify=true。'
  'manual按用户问题回答。actions写有依据的操作条件和失效条件，证据不足就明确下一步核查。输出指定JSON。\n'
- +json.dumps(job,ensure_ascii=False))
- return json.loads(model_runtime.run(prompt,schema=REPO/'assistant'/'analysis.schema.json',read_only=True))
+ +json.dumps({key:job[key] for key in ('id','kind','created','expires','payload')},ensure_ascii=False))
+ return json.loads(model_runtime.run(prompt,schema=REPO/'assistant'/'analysis.schema.json',read_only=True,request_id='monitor:'+job['id']))
+def failure_reason(exc):
+ text=str(exc)
+ if 'launcher not found' in text or 'executable not found' in text:return '研判运行器未找到，程序信号仍保留。'
+ if 'modelNotFound' in text or 'model is not supported' in text:return '当前研判模型不可用，程序信号仍保留。'
+ if isinstance(exc,TimeoutError):return '研判已到时间上限，程序信号仍保留。'
+ if 'interrupted' in text:return '研判进程中断，程序信号仍保留。'
+ if isinstance(exc,json.JSONDecodeError):return '模型输出无法解析，程序信号仍保留。'
+ return '研判未完成（'+type(exc).__name__+'），程序信号仍保留。'
+
 def process(job):
  identity=job['id'];lease=job['lease'];status(phase='thinking',job_id=identity)
  immediate_receipts={}
@@ -37,17 +47,24 @@ def process(job):
   event=job.get('payload',{}).get('event',{})
   immediate_receipts=immediate(job,event)
  try:result=analyse(job)
+ except URLError:
+  # The lease can recover across a temporary transport failure. Do not submit
+  # another model turn when the runtime may already have accepted this one.
+  status(phase='error',last_error='研判连接暂不可用，等待恢复原任务');return
  except Exception as e:
-  api('/api/assistant/monitor/fail',{'id':identity,'lease':lease,'error':type(e).__name__})
-  status(phase='error',last_error=type(e).__name__);return
+  reason=failure_reason(e)
+  api('/api/assistant/monitor/fail',{'id':identity,'lease':lease,'error':reason})
+  status(phase='error',last_error=reason);return
  # Durable model result before outgoing messages. Completion is idempotent.
  result['event_delivery']=immediate_receipts
  result['delivery']={}
  try:api('/api/assistant/monitor/complete',{'id':identity,'lease':lease,'result':result})
+ except URLError:
+  status(phase='error',last_error='研判结果写回暂不可用，等待恢复同一任务');return
  except Exception as e:
-  try:api('/api/assistant/monitor/fail',{'id':identity,'lease':lease,'error':'发布研判失败：'+type(e).__name__})
-  except Exception:pass # Complete may have committed, or a user cancelled the job.
-  status(phase='error',last_error='complete_'+type(e).__name__);return
+  reason='发布研判失败（'+type(e).__name__+'），程序信号仍保留。'
+  api('/api/assistant/monitor/fail',{'id':identity,'lease':lease,'error':reason})
+  status(phase='error',last_error=reason);return
  if result.get('notify'):deliver_analysis(job,result)
  status(phase='listening',last_complete=identity,last_completed_at=time.time())
 def deliver_analysis(job,result):

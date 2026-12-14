@@ -125,6 +125,7 @@ class Proactive:
             for e in events:
                 if e['id']<=old_id:continue
                 if e['kind'] in ('测试','智能体研判','助手验收'):continue
+                if e['kind']=='观察条件' and not any(w['code']==e['code'] and w['enabled'] for w in self.store.watches()):continue
                 try:age=(now-datetime.fromisoformat(e['created'])).total_seconds()
                 except (ValueError,TypeError):continue
                 if not -60<=age<=180:continue

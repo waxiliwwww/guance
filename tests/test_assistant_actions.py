@@ -13,10 +13,14 @@ class ActionsTests(unittest.TestCase):
    a=notifications.deliver('id','消息');notifications.deliver('id','消息')
    self.assertEqual([r['status'] for r in a],['rejected','sent']);qq.assert_called_once()
  def test_readonly_automatic_tool_set_does_not_activate_strategies(self):
-  with patch.object(model_runtime.shutil,'which',return_value='codex'):
-   cmd=model_runtime.command('test',Path('out'),read_only=True)
-   config=next(x for x in cmd if x.startswith('mcp_servers.guance.enabled_tools='))
-   tools=json.loads(config.split('=',1)[1]);self.assertNotIn('save_tracking_plan',tools);self.assertNotIn('activate_strategy',tools)
+  tools=model_runtime.config(True)['tool_servers']['guance']['allowed_tools']
+  self.assertNotIn('save_tracking_plan',tools);self.assertNotIn('activate_strategy',tools)
+ def test_reclaimed_monitor_job_reads_old_runtime_result_without_new_turn(self):
+  client=model_runtime.runtime_client
+  result={'id':'old','idempotency_key':'monitor:source','status':'completed','output':'{"analysis":"stored"}'}
+  with patch.object(client,'sessions',return_value=[{'key':'guance-monitor','id':'s'}]),patch.object(client,'jobs',return_value=[result]),patch.object(client,'wait',return_value=result),patch.object(client,'submit') as submit:
+   self.assertEqual(json.loads(model_runtime.run('same work',read_only=True,request_id='monitor:source'))['analysis'],'stored')
+   submit.assert_not_called()
  def test_model_result_saved_before_delivery(self):
   calls=[]
   job={'id':'one','lease':'lease','kind':'test'}

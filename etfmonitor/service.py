@@ -286,6 +286,7 @@ class Monitor:
                         if quote:
                             self.desk.evaluate_alerts(code,quote,now_cn())
                             self.movements.observe(code,quote)
+                            self.movements.track_crossings(code,quote,now_cn())
                 if not self.stop.is_set():save_brief(self)
                 first=False
             self.stop.wait(30)

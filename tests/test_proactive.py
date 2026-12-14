@@ -28,6 +28,22 @@ class Tests(unittest.TestCase):
         again=Monitor(Store(self.tmp.name),None,Notifier()).proactive
         again.tick(self.now);self.assertEqual(again.snapshot()['counts'],{'pending':2})
         again.tick(self.now+timedelta(minutes=16));self.assertEqual(again.snapshot()['counts'].get('expired'),2)
+    def test_own_watch_crossing_persists_on_chart_with_or_without_alerts(self):
+        first={**self.m.store.cache('159516')['quote'],'price':1.01,'high':1.01,'low':1.0}
+        later=self.now+timedelta(seconds=30)
+        crossing={**first,'price':1.021,'high':1.021,'timestamp':later.isoformat()}
+        self.m.movements.track_crossings('159516',first,self.now)
+        self.assertEqual(self.m.store.events(),[])
+        restarted=Monitor(Store(self.tmp.name),None,Notifier())
+        restarted.movements.track_crossings('159516',crossing,later)
+        restarted.movements.track_crossings('159516',crossing,later)
+        events=restarted.store.events('159516')
+        self.assertEqual(len(events),2)  # both strength and rebound crossed
+        self.assertTrue(all(e['kind']=='观察条件' for e in events))
+        restarted.proactive.tick(later)
+        self.assertFalse(any(j['kind']=='event' for j in restarted.proactive.snapshot()['jobs']))
+        self.assertFalse(restarted.store.watches()[0]['enabled'])
+        restarted.close()
     def test_no_periodic_work_closed_or_stale(self):
         self.p.tick(self.now.replace(hour=17))
         self.assertFalse(self.p.snapshot()['counts'])

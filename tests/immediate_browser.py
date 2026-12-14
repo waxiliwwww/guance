@@ -1,9 +1,11 @@
 """Only the new alert flow; isolated persisted events, no notification sender."""
 import os,json,sys,tempfile,subprocess,time
 from pathlib import Path
+from datetime import timedelta
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from etfmonitor.storage import Store
 from etfmonitor.market import now_cn
+from etfmonitor.movements import Movements
 from playwright.sync_api import sync_playwright
 from urllib.request import urlopen,Request
 from unified_browser import wait
@@ -29,6 +31,18 @@ def main():
      p.evaluate("deskPeriod='day';$('desk-period').value='day';plot()")
      wait(p,"deskCharts.get(selected)?.data.period==='day'")
      wait(p,f"!!deskCharts.get(selected).c.getOverlayById('immediate-event-{event}')")
+     # Observe an actual below-to-above transition, independent of today's real prices.
+     start=now_cn().replace(hour=9,minute=32,second=0,microsecond=0);hit=start+timedelta(seconds=30)
+     store.set_setting('assistant:monitor',{'enabled':True,'updated':start.isoformat()})
+     probe=dict(price=1.01,previous=1,high=1.01,low=1,timestamp=start.isoformat())
+     mover=Movements(store);mover.track_crossings('159516',probe,start)
+     mover.track_crossings('159516',{**probe,'price':1.03,'high':1.03,'timestamp':hit.isoformat()},hit)
+     signal=next(e for e in store.events('159516') if e['kind']=='观察条件' and e['body'].startswith('今日走强'))
+     p.evaluate('refresh()')
+     wait(p,f"deskCharts.get(selected)?.c.getOverlayById('immediate-event-{signal['id']}')?.extendData.title==='今日走强'")
+     assert p.evaluate(f"deskCharts.get(selected).c.getOverlayById('immediate-event-{signal['id']}').extendData.slot>0")
+     assert '信号跟踪' in p.locator('#signal-tracking').inner_text()
+     p.locator('#live-events article').filter(has_text='今日走强').first.wait_for()
      p.screenshot(path=str(out/'desktop.png'),full_page=True)
      p.locator('#immediate-dismiss').click();p.evaluate('refresh()');assert p.locator('#immediate-alert').is_hidden()
      stale=store.event('159516','条件触发','2020-01-02T10:00:00+08:00','历史不弹窗','stale','仅记录');p.evaluate('refresh()');assert p.locator('#immediate-alert').is_hidden()
