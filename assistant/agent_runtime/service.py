@@ -121,9 +121,13 @@ class RuntimeService:
                 if not evaluation and self.skills_loader and 'skills' not in config:config['skills']=self.skills_loader()
                 if not evaluation and self.config_transform:config=self.config_transform(session,config)
                 from .goal_budget import prepare,limit_text
-                exhausted=prepare(self.store,session,job,config)
+                if session['provider']=='dsh':
+                    from .dsh_goal import prepare as prepare_dsh
+                    exhausted=prepare_dsh(self.store,session,job,config)
+                else:
+                    exhausted=prepare(self.store,session,job,config)
                 if exhausted:
-                    self.store.finish(job['id'],'yielded',limit_text(exhausted))
+                    self.store.finish(job['id'],'yielded',exhausted if isinstance(exhausted,str) else limit_text(exhausted))
                     continue
                 from .session_tools import bind_session
                 config=bind_session(config,session['id'])

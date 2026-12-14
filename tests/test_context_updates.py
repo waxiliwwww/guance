@@ -69,6 +69,7 @@ class ContextTests(unittest.TestCase):
   self.assertNotEqual(missing.returncode,0);self.assertEqual(len(self.store.sessions()),1)
   self.assertNotIn('etfmonitor',sys.modules)
  def test_old_database_migrates_without_reclassifying_normal_messages(self):
+  self.service.drain(True)
   normal=self.store.submit(self.session['id'],'normal','normal-v1');claimed=self.store.claim()
   self.store.finish(claimed['id'],'completed','normal answer',native_session_id='native-context')
   with self.store.connect() as db:db.execute('ALTER TABLE jobs DROP COLUMN context_only')

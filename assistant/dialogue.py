@@ -40,6 +40,7 @@ def configure(root,session,config):
   import logging
   logging.getLogger(__name__).warning('Learned dialogue context unavailable: %s',type(exc).__name__)
  if not settings:return result
+ if session.get('provider')=='dsh':result['goal_run_limits']=settings['goal_run_limits']
  if session.get('provider','codex')=='codex':
   result['continue_goals']=settings['continue_goals']
   if settings['continue_goals']:result['goal_run_limits']=settings['goal_run_limits']

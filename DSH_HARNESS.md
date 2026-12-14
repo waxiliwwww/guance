@@ -1,6 +1,6 @@
 # DSH 原生 Harness 接入
 
-2026-12-14 本机部署记录
+2026-12-14 · v2 本机部署记录
 
 生产个人会话与独立 guance-monitor 已改用 dsh / gpt-6.1-sol。模型提供方复用本机 DSH 桌面现行 runtoken（dsh-llm-pi-ai），不调用 Codex 模型。原 provider 注册保留用于旧历史识别，不作失败自动回退。
 
@@ -28,6 +28,14 @@ MCP按原工具服务器配置装载；dsh_mcp_filter.py同时过滤tools/list�
 
 本轮证明认证HTTP进入原QQ/微信共用逻辑会话后的真实模型与工具回复，不等于手机实收。QQ微信绑定、历史、资料、监控设置与代码未清空；监控模型入口已切DSH，未制造行情任务验证研判。
 
-DSH headless图片输入、静默context_only尚未映射，明确拒绝而不降级。运行中steer不支持，沿已有服务排下一轮。原生DSH目标/子智能体工具随profile存在，但应用层Codex goal累计预算、明确/goal与取消目标语义未完成等价映射，不能宣称全部兼容；本轮未再调用子模型验证。输出schema由提示约束并本地jsonschema验证，非provider原生强制schema。
+DSH headless图片输入、静默context_only尚未映射，明确拒绝而不降级。运行中steer不支持，沿已有服务排下一轮。非 Goal 的普通对话仍走原单轮入口。输出schema由提示约束并本地jsonschema验证，非provider原生强制schema。
 
 部署环境必须使用原项目.venv解释器（含mcp），系统Python没有mcp包会令MCP启动失败。dsh.cmd由安装host-command目录自动发现，监督器PATH无需修改。私有profile只取桌面现行provider插件配置，不输出密钥。
+
+## 微信／QQ 原生 Goal
+
+在原聊天发送 `/goal 任务`。进程复用相同 DSH Session、原生 Goal 对象和原生续轮驱动。等待 Goal 明确完成才把交付结果返回原消息；轮次答复仅留原生会话。到限、等待本人或停止时保存部分成果并明确尚未完成。收到“停止当前任务”时停止当前运行，目标仍可续接。下一次 `/goal resume` 沿用目标；修改目标用 `/goal edit 新目标`，沿用旧额度。
+
+额度以逻辑会话和目标身份持久计量。迁移旧 Codex 目标时同一身份继续计费。对早期缺摘要的原生 Codex 作业，从明确的 turn/start 与用量事件补算；只读已完成 Goal 的普通聊天不计入，确证在启动前失败的调用按零模型轮处理。确实缺回执时冻结续跑，不把未知记为零。用量按实际模型回执计量，最后一个在途模型步骤可跨过用量阈值。
+
+隔离原生验收实际跨两轮创建、读回并追加文件，原生标记 complete。真实渠道接收测试必须分别核对原始入站及手机回执；仅 HTTP 或受控收件夹具不能替代手机实收证明。

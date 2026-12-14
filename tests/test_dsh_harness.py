@@ -35,4 +35,33 @@ class DshContract(unittest.TestCase):
                 result=DshAdapter().run(RunRequest('x',root,'gpt-6.1-sol',**values),lambda e:None,Event())
                 self.assertEqual(result.status,'failed')
 
+    def test_reconstructs_legacy_usage_and_excludes_already_completed_readback(self):
+        from agent_runtime.store import RuntimeStore
+        from agent_runtime.goal_budget import _goal_key, _schema, _used
+        with tempfile.TemporaryDirectory() as folder:
+            store=RuntimeStore(Path(folder)/'runtime')
+            session=store.create_session('old','codex','model',folder)
+            goal={'createdAt':100,'objective':'historical','status':'active'}
+            first=store.submit(session['id'],'historical request')
+            store.claim()
+            store.append_event(first['id'],{'type':'goal','goal':goal})
+            for turn,number in [('first',100),('second',200)]:
+                store.append_event(first['id'],{'type':'progress','native_type':'turn/started','turn_id':turn})
+                store.append_event(first['id'],{'type':'progress','native_type':'turn/started'})
+                counts={'inputTokens':number,'cachedInputTokens':number//2,'outputTokens':10}
+                store.append_event(first['id'],{'type':'usage','data':{'turnId':turn},
+                    'usage':{'total':counts,'last':{'inputTokens':100,'cachedInputTokens':50,'outputTokens':10}}})
+            store.finish(first['id'],'completed','delivery')
+            readback=store.submit(session['id'],'hello');store.claim()
+            store.append_event(readback['id'],{'type':'goal','goal':{**goal,'status':'complete'}})
+            store.finish(readback['id'],'completed','hi')
+            failed=store.submit(session['id'],'/goal resume');store.claim()
+            store.finish(failed['id'],'failed',error='ValueError: Native Codex executable not found')
+            with store.connect() as db:
+                _schema(db)
+                key=_goal_key(session['id'],goal)
+                db.execute('INSERT INTO goal_job_bindings VALUES (?,?)',(failed['id'],key))
+                spent,unknown=_used(db,session['id'],key)
+            self.assertEqual((spent['turns'],spent['usage_units'],unknown),(2,110,False))
+
 if __name__=='__main__':unittest.main()

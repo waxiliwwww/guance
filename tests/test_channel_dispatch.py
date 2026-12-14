@@ -207,6 +207,44 @@ class DispatchTests(unittest.TestCase):
             self.assertEqual(sum(d['id']==correction for d in self.deliveries),0)
             self.assertEqual(sum(d['channel']=='qq' and d['id'].startswith('followup-result:') for d in self.deliveries),1)
 
+    def test_dsh_goal_keeps_legacy_budget_and_returns_to_each_original_inbox(self):
+        from agent_runtime.dsh import DshAdapter
+        from agent_runtime.goal_budget import _schema, _used
+        self.service.drain(True)
+        calls=[];started=threading.Event()
+        class Fixture:
+            capabilities={'provider':'dsh'}
+            def run(inner,request,on_event,cancel_event):
+                plan=request.config['dsh_goal'];calls.append(plan);started.set()
+                self.gate.wait(4)
+                goal={**plan['identity'],'nativeGoalId':'goal-native','phase':'blocked','roundsStarted':2,
+                      'blockedReason':{'code':'round-limit'}}
+                on_event({'type':'goal','provider':'dsh','goal':{**goal,'status':'blocked'}})
+                return DshAdapter.goal_outcome('session-existing',plan,{'goal':goal,'text':'已保留文件',
+                    'reason':'completed','halt':None,'usage':{'turns':2,'elapsed_seconds':2,'usage_units':50}},[],cancel_event)
+        self.service.registry.register('dsh',Fixture)
+        session=self.store.create_session('owner-default','dsh','model',str(self.data/'workspace'))
+        seed=self.store.submit(session['id'],'legacy goal');self.store.claim()
+        self.store.append_event(seed['id'],{'type':'goal','goal':{'createdAt':17,'objective':'旧目标','status':'active'}})
+        self.store.finish(seed['id'],'yielded','已有成果',usage={'run':{'turns':1,'elapsed_seconds':7,'usage_units':120}})
+        with self.store.connect() as db:
+            _schema(db)
+            db.execute('INSERT INTO goal_allowances VALUES (?,?,?)',(session['id']+':17',
+                json.dumps({'max_turns':3,'max_seconds':70,'max_usage_units':1000}),seed['id']))
+        self.service.drain(False)
+        first=self.add('weixin','/goal resume')
+        self.pump();self.assertTrue(started.wait(4))
+        self.pump();self.assertEqual(self.deliveries,[])
+        self.gate.set();self.until(lambda:self.sent('weixin',first))
+        self.assertIn('累计 3 轮、9 秒、170',self.row('weixin',first)['reply'])
+        second=self.add('qq','/goal resume')
+        self.until(lambda:self.sent('qq',second))
+        self.assertIn('累计 3 轮、9 秒、170',self.row('qq',second)['reply'])
+        self.assertEqual(len(calls),1)
+        self.assertEqual(calls[0]['remaining']['max_turns'],2)
+        self.assertEqual(calls[0]['identity']['createdAt'],17)
+        self.assertEqual([d['channel'] for d in self.deliveries],['weixin','qq'])
+
     def test_goal_during_work_queues_in_same_session_without_steer_or_receipt(self):
         corrections=[]
         def steer(adapter,prompt,images=None):

@@ -17,23 +17,56 @@ def _schema(db):
     db.execute('CREATE TABLE IF NOT EXISTS goal_job_bindings(job_id TEXT PRIMARY KEY,goal_key TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS goal_allowance_grants(id TEXT PRIMARY KEY,goal_key TEXT,before_json TEXT,after_json TEXT,authorization TEXT,created REAL)')
 
+def _legacy_usage(db, row):
+    """Recover pre-metered Codex execution from explicit native turn receipts."""
+    from datetime import datetime
+    from .run_limits import RunMeter
+    events=[(r['type'],json.loads(r['payload'])) for r in db.execute(
+        'SELECT type,payload FROM events WHERE job_id=? ORDER BY id',(row['id'],))]
+    if (row['status']=='failed' and row['error']=='ValueError: Native Codex executable not found'
+            and all(kind in ('queued','running','finished') for kind,_ in events)):
+        return {'turns':0,'elapsed_seconds':0,'usage_units':0}
+    if row['status'] not in ('completed','yielded','failed','cancelled','interrupted') or not row['started'] or not row['finished']:
+        return None
+    turns={e['turn_id'] for _,e in events if e.get('native_type')=='turn/started' and e.get('turn_id')}
+    if not turns:return None
+    meter=RunMeter()
+    observed=set()
+    for kind,event in events:
+        if kind!='usage':continue
+        data=event.get('data')
+        turn=data.get('turnId') if isinstance(data,dict) else None
+        if turn not in turns:continue
+        value=event.get('usage') or {}
+        keys=('inputTokens','cachedInputTokens','outputTokens')
+        if all(type(value.get(group,{}).get(k)) is int for group in ('total','last') for k in keys):
+            meter.observe(value);observed.add(turn)
+    seconds=(datetime.fromisoformat(row['finished'])-datetime.fromisoformat(row['started'])).total_seconds()
+    return {'turns':len(turns),'elapsed_seconds':seconds,'usage_units':meter.units if observed==turns else None}
+
 def _used(db, session_id, key, current=None):
-    # Legacy native events identify the actual goal, including its first run.
-    ids={r['job_id'] for r in db.execute('SELECT job_id FROM goal_job_bindings WHERE goal_key=?',(key,))}
+    bound={r['job_id'] for r in db.execute('SELECT job_id FROM goal_job_bindings WHERE goal_key=?',(key,))}
+    recorded={}
     for row in db.execute("SELECT job_id,payload FROM events WHERE session_id=? AND type='goal'",(session_id,)):
         goal=json.loads(row['payload']).get('goal')
-        if goal and _goal_key(session_id,goal)==key:ids.add(row['job_id'])
+        if goal and _goal_key(session_id,goal)==key:
+            recorded.setdefault(row['job_id'],set()).add(goal['status'])
     used={'turns':0,'elapsed_seconds':0,'usage_units':0};unknown=False
-    for identity in ids-{current}:
-        row=db.execute('SELECT usage,status FROM jobs WHERE id=?',(identity,)).fetchone()
-        if not row:continue
+    for identity in (bound|recorded.keys())-{current}:
+        row=db.execute('SELECT * FROM jobs WHERE id=?',(identity,)).fetchone()
+        if not row:unknown=True;continue
         run=json.loads(row['usage'] or '{}').get('run')
-        if run:
-            for metric in used:
-                value=run.get(metric)
-                if value is None:unknown=True
-                else:used[metric]+=value
-        elif row['status'] in ('failed','interrupted','running'):unknown=True
+        if not run:
+            # A historical ordinary chat may merely have read an already complete
+            # goal. Count missing meters only where there was execution admission.
+            if identity not in bound and 'active' not in recorded.get(identity,()) and _owner_command(row['prompt'])!='/goal':
+                continue
+            run=_legacy_usage(db,row)
+        if not run:unknown=True;continue
+        for metric in used:
+            value=run.get(metric)
+            if value is None:unknown=True
+            else:used[metric]+=value
     return used,unknown
 
 def prepare(store, session, job, config):

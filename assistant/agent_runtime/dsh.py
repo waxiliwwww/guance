@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 from .contracts import RunResult
 from .windows_job import WindowsJob, CREATE_SUSPENDED
 from .codex import CodexAdapter
@@ -22,6 +23,7 @@ class DshAdapter:
                     'streaming': True, 'steer': False, 'images': False,
                     'subagents': True, 'interactive_approvals': False,
                     'append_context': False, 'native_tool_loop': True,
+                    'goal_continuation': 'native_dsh_goal_round_driver', 'goal_run_limits': True,
                     'owner_exit_cleanup': 'windows_job_kill_on_close'}
 
     def __init__(self, executable=None, profile='guance-headless'):
@@ -77,13 +79,28 @@ class DshAdapter:
         final = ''
         usage = {}
         child = owner = None
-        overlay = None
+        overlay = stop_path = None
+        plan=request.config.get('dsh_goal')
+        goal_result=None
         try:
             if cancel_event.is_set():
                 return RunResult(native, '', 'cancelled')
             if not self.executable:
                 raise ValueError('Installed DSH launcher not found')
             patches = self.overlay(request)
+            if plan:
+                if request.output_schema or request.images:
+                    raise ValueError('DSH Goal expects a text request without an output schema')
+                stop_file=tempfile.NamedTemporaryFile(suffix='.dsh-stop',delete=False)
+                stop_path=Path(stop_file.name)
+                stop_file.close()
+                stop_path.unlink()
+                driver=Path(__file__).with_name('dsh_goal_driver.mjs')
+                module=Path(os.environ['LOCALAPPDATA'])/'Programs/DSH Desktop/resources/app/node_modules/@deepseek-ai/dsh-agent/lib/index.js'
+                options={'objective':plan['identity']['objective'],'nativeGoalId':plan['identity'].get('nativeGoalId'),
+                         'remaining':plan['remaining'],'agentModule':str(module),'stopPath':str(stop_path)}
+                patches.extend([{'id':'headless-runner','disabled':True},{'insert':[{
+                    'id':'guance-dsh-goal','name':str(driver),'config':options}]}])
             with tempfile.NamedTemporaryFile(mode='w', suffix='.json', encoding='utf8', delete=False) as f:
                 json.dump(patches, f, ensure_ascii=False)
                 overlay = f.name
@@ -117,7 +134,7 @@ class DshAdapter:
                 threading.Thread(target=read, args=(stream, source), daemon=True).start()
             def write():
                 try:
-                    prompt = request.prompt
+                    prompt = '-' if plan else request.prompt
                     if request.output_schema:
                         prompt += '\nReturn only JSON matching this output schema:\n' + Path(request.output_schema).read_text(encoding='utf8')
                     child.stdin.write(prompt)
@@ -129,8 +146,18 @@ class DshAdapter:
             tail = []
             reason = None
             got_final = False
+            started=time.monotonic()
+            stop_at=None
             while closed < 2 or child.poll() is None or not messages.empty():
-                if cancel_event.is_set():
+                if plan:
+                    now=time.monotonic()
+                    if cancel_event.is_set() and stop_at is None:
+                        stop_path.touch()
+                        stop_at=now
+                    if (stop_at is not None and now-stop_at>15) or now-started>plan['remaining']['max_seconds']+35:
+                        CodexAdapter._stop(child)
+                        break
+                elif cancel_event.is_set():
                     CodexAdapter._stop(child)
                     return RunResult(native, final, 'cancelled', '\n'.join(tail), usage=usage)
                 try:
@@ -155,6 +182,13 @@ class DshAdapter:
                         raise ValueError('DSH resumed a different session')
                     native = found
                     on_event({'type': 'session', 'provider': 'dsh', 'native_session_id': native})
+                elif plan and kind in ('goal_view','goal_result'):
+                    view=event['goal']
+                    on_event({'type':'goal','provider':'dsh','goal':{
+                        **plan['identity'],'status':view['phase'],'nativeGoalId':view['id'],
+                        'roundsStarted':view['roundsStarted']}})
+                    if kind=='goal_result':
+                        goal_result=event
                 elif kind == 'final':
                     final = event.get('text', '')
                     got_final = True
@@ -166,6 +200,8 @@ class DshAdapter:
                             usage[key] = usage.get(key, 0) + value
                 on_event({'type': 'native_event', 'provider': 'dsh', 'native_session_id': native, 'event': event})
             code = child.wait()
+            if plan:
+                return self.goal_outcome(native,plan,goal_result,tail,cancel_event)
             if code or not got_final or (reason or {}).get('kind') != 'completed':
                 return RunResult(native, final, 'failed', 'DSH native run failed: ' + json.dumps(reason or tail, ensure_ascii=False), usage)
             if request.output_schema:
@@ -179,5 +215,34 @@ class DshAdapter:
         finally:
             if owner:
                 owner.close()
+            if stop_path:stop_path.unlink(missing_ok=True)
             if overlay:
                 Path(overlay).unlink(missing_ok=True)
+
+
+    @staticmethod
+    def goal_outcome(native,plan,result,tail,cancel):
+        from .goal_budget import limit_text
+        if result is None:
+            return RunResult(native,'DSH 目标没有留下完整的运行回执。已保存原任务，未确认的用量需要核对。',
+                             'yielded','DSH Goal receipt missing: '+str(tail[-1:])[:500],
+                             {'run':{'turns':None,'elapsed_seconds':None,'usage_units':None}})
+        usage=result['usage']
+        final=result.get('text','').strip()
+        status=result['goal']['phase']
+        halt=result.get('halt')
+        total={key:(plan['used'][key]+usage[key]) if usage.get(key) is not None else plan['used'][key]
+               for key in ('turns','elapsed_seconds','usage_units')}
+        if status=='complete' and final and result.get('reason')=='completed' and not halt and usage['usage_units'] is not None:
+            return RunResult(native,final,'completed',usage={'run':usage})
+        if cancel.is_set() or halt=='owner-stop':
+            body='目标已停止，工作记录和累计用量已保留。'
+        elif usage['usage_units'] is None or halt=='usage-unknown':
+            body=limit_text({'used':total,'limits':plan['limits'],'unknown':True})
+        elif halt in ('usage-limit','time-limit') or (result['goal'].get('blockedReason') or {}).get('code')=='round-limit':
+            body=limit_text({'used':total,'limits':plan['limits'],'unknown':False})
+        else:
+            blocker=(result['goal'].get('blockedReason') or {}).get('message','本次运行结束时目标仍未确认完成。')
+            body='目标尚未完成。'+blocker
+        if final:body+='\n\n已保留的阶段结果：\n'+final
+        return RunResult(native,body,'yielded',usage={'run':usage})
