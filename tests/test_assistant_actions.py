@@ -4,6 +4,25 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
 import notifications,model_runtime,monitor_worker
 class ActionsTests(unittest.TestCase):
+ def test_latest_inbound_wins_and_no_crossover(self):
+  import sqlite3
+  from contextlib import closing
+  with tempfile.TemporaryDirectory() as t,patch.object(notifications,'DATA',Path(t)),patch.object(notifications,'DB',Path(t)/'delivery.sqlite'),patch.object(notifications,'send_qq') as qq,patch.object(notifications,'send_weixin') as wx,patch.object(notifications.shared_history,'record'):
+   def add(folder,id,stamp):
+    path=Path(t)/folder
+    path.mkdir(exist_ok=True)
+    with closing(sqlite3.connect(path/'messages.sqlite')) as db:
+     db.execute('CREATE TABLE IF NOT EXISTS inbox(id TEXT,received REAL)')
+     db.execute('INSERT INTO inbox VALUES (?,?)',(id,stamp));db.commit()
+   prefs=dict(channels=['weixin','qq'])
+   add('qq-state','a',1);add('text-state','b',2)
+   notifications.deliver('a','first',prefs=prefs)
+   add('qq-state','c',3)
+   notifications.deliver('a','first',prefs=prefs)
+   notifications.deliver('b','second',prefs=prefs)
+   notifications.deliver('c','third',prefs=dict(prefs,push_paused=True))
+   wx.assert_called_once_with('a','first');qq.assert_called_once_with('b','second')
+
  def test_opt_in_digest_only_once(self):
   message=dict(id='brief-1',type='morning',text='盘前日报')
   prefs=dict(policy=dict(push_types=['morning']),channels=['qq'],automatic=False)
@@ -27,7 +46,7 @@ class ActionsTests(unittest.TestCase):
  @patch('mcp_tools.api',return_value={'channels':['weixin','qq']})
  def test_success_stored_once_and_channels_independent(self,settings):
   with tempfile.TemporaryDirectory() as t,patch.object(notifications,'DB',Path(t)/'delivery.sqlite'),patch.object(notifications,'send_qq',return_value={}) as qq,patch.object(notifications,'send_weixin',side_effect=ValueError('context_expired')),patch.object(notifications.shared_history,'record'):
-   a=notifications.deliver('id','消息');notifications.deliver('id','消息')
+   a=notifications.deliver('id','消息',('weixin','qq'));notifications.deliver('id','消息',('weixin','qq'))
    self.assertEqual([r['status'] for r in a],['rejected','sent']);qq.assert_called_once()
  def test_readonly_automatic_tool_set_does_not_activate_strategies(self):
   tools=model_runtime.config(True)['tool_servers']['guance']['allowed_tools']

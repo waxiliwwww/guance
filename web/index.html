@@ -33,8 +33,9 @@
 <label><input type="checkbox" name="digest" value="observation">定时研判摘要</label>
 <label><input type="checkbox" name="digest" value="event">事件研判摘要</label></fieldset>
 <small>日报和复盘由本机生成。研判摘要仅在模型完成后发送。</small>
+<label class="setting-switch"><input type="checkbox" id="push-active">允许主动推送</label>
 <fieldset class="channel-options"><legend>主动推送渠道</legend><label><input type="checkbox" id="push-weixin">微信</label><label><input type="checkbox" id="push-qq">QQ</label></fieldset>
-<small>都不选则仅记在看板。聊天仍在原渠道回复。</small>
+<small>双选只发到你最近说话的一端。单选固定渠道，都不选则仅记录。</small>
 <details id="rule-params"><summary>形态参数</summary><div class="monitor-parameters"><label for="interval">形态检查间隔</label><select id="interval"><option value="300">5 分钟</option><option value="60">1 分钟</option><option value="900">15 分钟</option></select><label for="band">支撑带半宽（ATR 倍数）</label><input id="band" type="number" min="0.1" max="2" step="0.1" value="0.5"><label for="days">企稳观察期（交易日）</label><input id="days" type="number" min="1" max="10" value="3"></div><small>仅影响新观察，已有记录沿用原参数。</small>
 </details><p id="monitor-save-error" role="alert"></p>
 <div class="settings-actions"><button class="primary" type="submit">保存设置</button><button type="button" id="shutdown" class="danger">退出后台监控</button></div></form></dialog>

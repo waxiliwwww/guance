@@ -20,10 +20,11 @@ async function openMonitorSettings(){
    push_types:selected('digest')
   },
   daily_limit_cny:$('policy-money').value===''?null:Number($('policy-money').value),
-  enabled:$('rule-monitor').checked,automatic:$('auto-analysis').checked,
+  push_paused:!$('push-active').checked,enabled:$('rule-monitor').checked,automatic:$('auto-analysis').checked,
   channels:['weixin','qq'].filter(c=>$('push-'+c).checked),
   parameters:{interval_seconds:Number($('interval').value),band_atr:Number($('band').value),confirm_days:Number($('days').value)}
  });
+ $('push-active').checked=!settings.push_paused;
  $('rule-monitor').checked=settings.enabled;
  $('auto-analysis').checked=settings.automatic;
  for(const c of ['weixin','qq'])$('push-'+c).checked=settings.channels.includes(c);
@@ -35,7 +36,7 @@ async function openMonitorSettings(){
   const events=p.event_kinds.length?Math.min(p.max_events,p.max_jobs):0;
   const n=Math.min(p.max_jobs,p.checkpoints.length+events);
   $('policy-preview').textContent=(automatic?'每日最多 '+n+' 次':'自动研判已暂停')+
-   ' · 今日已安排 '+settings.used+' 次 · '+(channels.length&&p.push_types.length?p.push_types.length+' 类订阅':'订阅仅看板可见');
+   ' · 今日已安排 '+settings.used+' 次 · '+($('push-active').checked&&channels.length&&p.push_types.length?p.push_types.length+' 类订阅':'订阅仅看板可见');
  };
  form.oninput=preview;preview();
  $('rule-params').open=false;

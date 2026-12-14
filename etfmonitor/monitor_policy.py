@@ -41,9 +41,59 @@ def today(db,now):
                       "WHERE kind IN ('observation','event') AND created>=? AND created<?",
                       (now.date().isoformat(),now.date().isoformat()+'T24')).fetchall()
 
+def prior_close(store,day):
+    import json
+    with store.connect() as db:
+        rows=db.execute("SELECT value FROM settings WHERE key LIKE 'brief:____-__-__:盘后' AND key<? ORDER BY key DESC LIMIT 5",('brief:'+day+':盘后',)).fetchall()
+    for row in rows:
+        v=json.loads(row[0])
+        if v.get('available') and v.get('created','')[:10]<day and v.get('quote_dates')==[v.get('date')]:
+            return v
+    return {}
+
+def format_brief(store,day,key,r):
+    """Render the frozen node only. On failure use dated, strictly older close data."""
+    title=BRIEFS[key][1]
+    if not r.get('available'):
+        if key!='morning':return ''
+        r=prior_close(store,day)
+        if not r:return ''
+        title+=' · 行情未更新，沿用 '+r['date']+' 收盘'
+    else:
+        dates=r.get('quote_dates') or ([day] if key=='close' else [])
+        title+=' · '+('、'.join(dates) or '报价日期未记录')
+    count=f"自选 {r['available']} 只，{r['up']} 涨 {r['down']} 跌"
+    if r['flat']:count+=f" {r['flat']} 平"
+    if r['available']<r['total']:count+=f"（共 {r['total']} 只）"
+    lines=[title,count]
+    if key=='close' and r.get('quotes'):
+        morning=store.setting('node_brief:'+day+':09:15') or {}
+        if morning and not morning.get('available'):morning=prior_close(store,day)
+        for x in morning.get('focus',[])[:2]:
+            q=next((v for v in r['quotes'] if v['code']==x['code']),None)
+            if not q:continue
+            line=f"盘前关注 · {q['name']} 收于 {q['price']:.3f}（{q['change']:+.2%}）"
+            target=re.search(r'> 前一交易日高点 ([0-9.]+)',x.get('missing',''))
+            if target:line+=('，超过' if q['price']>float(target[1]) else '，未超过')+'原观察价 '+target[1]
+            lines.append(line)
+    for item in r.get('focus',[])[:2]:
+        line=item['name']+' '+item.get('status','')
+        price=re.search(r'现价\s*([0-9.]+)',item.get('why',''))
+        if price:line+='，收于 '+price[1] if key=='close' or '沿用' in title else '，报价 '+price[1]
+        missing=item.get('missing','')
+        match=re.search(r'≥ ([0-9.]+)，且 > 前一交易日高点 ([0-9.]+)',missing)
+        if match and float(match[1])<=float(match[2]):
+            line+=f'。按当时规则，需收盘超过前一交易日高点 {match[2]}'
+        elif missing:line+='。'+missing[:56]
+        lines.append(line)
+    if key=='close':
+        for x in r.get('review',[])[:3]:
+            if x.get('outcome'):lines.append(x['code']+' · '+x['status'])
+    return '\n'.join(lines)
+
 def bulletins(store,now,jobs):
     types=read(store)['push_types']
-    if not types or now.weekday()>=5 or not store.setting('assistant:channels',['weixin','qq']):return []
+    if store.setting('assistant:push_paused',False) or not types or now.weekday()>=5 or not store.setting('assistant:channels',['weixin','qq']):return []
     since=store.setting('assistant:push_since','')
     day=now.date().isoformat()
     out=[]
@@ -53,12 +103,9 @@ def bulletins(store,now,jobs):
     for key,(at,title) in BRIEFS.items():
         if key not in types:continue
         r=store.setting(f'node_brief:{day}:{at}')
-        if not r or not fresh(r['created']) or not r['available']:continue
-        dates='、'.join(r['quote_dates'])
-        names='、'.join(x['name'] for x in r['focus'][:2])
-        text=f"{title} · 行情 {dates}\n自选 {r['available']}/{r['total']} 只 · {r['up']} 涨 {r['down']} 跌 {r['flat']} 平"
-        if names:text+='\n关注 '+names
-        if key=='close':text+=f"\n观察结果已确认 {sum(x['status']=='确认' for x in r.get('review',[]))} 项"
+        if not r or not fresh(r['created']):continue
+        text=format_brief(store,day,key,r)
+        if not text:continue
         out.append(dict(id=f'brief-{day}-{key}',type=key,text=text))
     if not store.setting('assistant:monitor',{}).get('enabled'):return out
     for j in jobs:

@@ -75,7 +75,7 @@ def overview(monitor,now=None):
             issues.append(dict(code=w['code'],name=w['name'],reason=problem or '行情尚未更新，暂不计入当前涨跌'));continue
         change=q['price']/q['previous']-1
         up+=change>0;down+=change<0;flat+=change==0
-        known.append(dict(code=w['code'],name=w['name'],change=change,date=q['date'],timestamp=q['timestamp']))
+        known.append(dict(code=w['code'],name=w['name'],price=q['price'],change=change,date=q['date'],timestamp=q['timestamp']))
         if w['enabled'] and monitor.store.setting('enabled',True) and d.get('health')=='数据异常':
             issues.append(dict(code=w['code'],name=w['name'],reason='价格可用，但形态判断失败：'+d.get('message','等待完整数据')))
     events=[e for e in monitor.store.events() if e['created'][:10]==date and e['kind'] not in ('测试','数据异常')]
@@ -100,7 +100,7 @@ def overview(monitor,now=None):
     title={'盘前':'开盘前，看什么','盘中':'现在，关注什么','盘后':'收盘后，留下什么','休市回看':'休市，整理观察清单'}[phase]
     return dict(phase=phase,title=title,headline=headline,created=now.isoformat(),date=date,
         scope='仅你的自选；基于行情和规则记录整理，不是全市场资讯总结',up=up,down=down,flat=flat,
-        quote_dates=sorted({r['date'] for r in known}),available=len(known),total=len(rows),
+        quotes=known,quote_dates=sorted({r['date'] for r in known}),available=len(known),total=len(rows),
         focus=focus,deferred=deferred,issues=issues,leaders=sorted(known,key=lambda r:abs(r['change']),reverse=True)[:3],
         events=events[:5],pending=[dict(code=e['code'],support=e['payload']['value'],since=e['date']) for e in pending[:5]],
         monitored=sum(bool(w['enabled']) for w in rows),master_enabled=monitor.store.setting('enabled',True),
@@ -170,7 +170,7 @@ def save_brief(monitor,now=None):
             h,m=map(int,t.split(':'));age=clock.hour*60+clock.minute-h*60-m
             key='node_brief:'+value['date']+':'+t
             if 0<=age<3 and not monitor.store.setting(key):
-                record={k:value[k] for k in ('created','headline','up','down','flat','available','total','focus','deferred','issues','quote_dates')}
+                record={k:value[k] for k in ('created','headline','up','down','flat','available','total','focus','deferred','issues','quote_dates','quotes')}
                 if t=='09:15':
                     record['observations']=[e for e in monitor.store.episodes() if e['status']=='观察中']
                 if t=='15:10':

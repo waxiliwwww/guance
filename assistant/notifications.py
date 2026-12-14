@@ -36,23 +36,38 @@ def send_qq(identity,text):
  from urllib.parse import quote
  content=re.sub(r'https?://[^\s)）]+','[来源链接见观策看板]',text)
  return qq.http('https://api.sgroup.qq.com/v2/users/'+quote(row[0],safe='')+'/messages',{'content':content[:1800],'msg_type':0},qq.token())
-def monitor_channels():
+def monitor_channels(prefs=None):
  from mcp_tools import api
- selected=api('/api/settings')['channels']
+ settings=prefs if prefs is not None else api('/api/settings')
+ selected=settings['channels']
  if not isinstance(selected,list) or any(c not in ('weixin','qq') for c in selected):
   raise ValueError('Invalid monitor channels')
- return tuple(dict.fromkeys(selected))
+ if settings.get('push_paused') or not selected:return ()
+ if len(selected)==1:return tuple(selected)
+ # Only authenticated inbound messages advance the route, never outbound replies.
+ latest=[]
+ for channel,folder in [('weixin','text-state'),('qq','qq-state')]:
+  path=DATA/folder/'messages.sqlite'
+  if not path.exists():continue
+  with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as inbox:
+   stamp=inbox.execute("SELECT MAX(received) FROM inbox WHERE id NOT LIKE 'followup-result:%'").fetchone()[0]
+   if stamp is not None:latest.append((stamp,channel))
+ return (max(latest)[1],) if latest else ()
 
-def deliver(identity,text,channels=None,history_channel='monitor'):
- if channels is None:
-  channels=monitor_channels()
+def deliver(identity,text,channels=None,history_channel='monitor',prefs=None):
+ routed=channels is None
+ if routed:
+  channels=monitor_channels(prefs)
   if not channels:return [dict(channel=c,status='disabled') for c in ('weixin','qq')]
  result=[]
  for channel in channels:
   if channel not in ('weixin','qq'):raise ValueError('Unsupported channel')
   with closing(connect()) as db:
    db.execute('BEGIN IMMEDIATE')
-   previous=db.execute('SELECT * FROM delivery WHERE id=? AND channel=?',(identity,channel)).fetchone()
+   if routed:
+    previous=db.execute('SELECT * FROM delivery WHERE id=? LIMIT 1',(identity,)).fetchone()
+    if previous:channel=previous['channel']
+   else:previous=db.execute('SELECT * FROM delivery WHERE id=? AND channel=?',(identity,channel)).fetchone()
    if previous:
     if previous['body']!=text:raise ValueError('同一通知ID对应不同内容，请核对发送记录，不要盲目重发')
     state=previous['status']

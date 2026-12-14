@@ -63,6 +63,7 @@ def main():
      p.locator('#policy-times').fill('09:55，14:28')
      p.locator('#policy-max_jobs').fill('3')
      p.locator('#policy-money').fill('2.50')
+     p.locator('#push-active').uncheck()
      p.locator('#policy-cooldown').fill('20')
      assert not p.locator('#policy-closing').is_checked()
      p.locator('#policy-closing').check()
@@ -76,6 +77,7 @@ def main():
      assert prefs['automatic'] and not prefs['enabled'] and prefs['channels']==['weixin'],prefs
      p.goto(base+'/monitor');wait(p,'!!state',seconds=6)
      p.locator('#settings-open').click();p.locator('#settings').wait_for()
+     assert not p.locator('#push-active').is_checked()
      assert p.locator('#policy-closing').is_checked()
      assert p.locator('#policy-cooldown').input_value()=='20' and p.locator('#policy-money').input_value()=='2.5'
      assert p.locator('#auto-analysis').is_checked() and not p.locator('#push-qq').is_checked()

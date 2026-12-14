@@ -91,6 +91,19 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(self.seen[1]['prior'],['记住第一件事'])
         self.assertIn('旧微信资料',self.seen[0]['prompt']);self.assertNotIn('旧微信资料',self.seen[1]['prompt'])
 
+    def test_push_control_without_model(self):
+        settings=dict(channels=['qq','weixin'],push_paused=False)
+        def api(path,body=None):
+            if body:settings.update(body)
+            return settings
+        with patch('mcp_tools.api',side_effect=api):
+            for channel,text,paused in [('weixin','帮我关掉推送吧',True),('qq','恢复推送',False)]:
+                identity=self.add(channel,text);self.pump()
+                self.assertTrue(self.sent(channel,identity))
+                self.assertEqual(settings['push_paused'],paused)
+            self.assertIsNone(dispatch.push_intent('怎么关闭推送？'))
+            self.assertFalse(self.store.jobs())
+
     def test_learning_uses_owner_raw_text_and_failure_does_not_block_reply(self):
         import evolution
         seen=[]

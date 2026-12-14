@@ -44,6 +44,20 @@ class Tests(unittest.TestCase):
             self.assertEqual(self.p.claim(dict(worker='check'))['job']['kind'],'event')
         self.assertEqual(len(self.p.snapshot()['jobs']),1)
 
+    def test_dated_fallback_and_review(self):
+        from etfmonitor.monitor_policy import format_brief
+        store=self.m.store
+        prev=dict(date='2026-12-10',created='2026-12-10T15:10',quote_dates=['2026-12-10'],up=0,down=1,flat=0,available=1,total=1,
+                  focus=[dict(name='通信',code='515880',missing='还需日线收盘 ≥ 0.393，且 > 前一交易日高点 0.422')])
+        store.set_setting('brief:2026-12-10:盘后',prev)
+        store.set_setting('node_brief:2026-12-11:09:15',dict(available=0))
+        self.assertIn('沿用 2026-12-10',format_brief(store,'2026-12-11','morning',dict(available=0)))
+        close=dict(available=1,total=1,up=1,down=0,flat=0,quotes=[dict(code='515880',name='通信',price=.406,change=.01)])
+        self.assertIn('未超过原观察价 0.422',format_brief(store,'2026-12-11','close',close))
+        self.m.configure(dict(push_paused=True))
+        self.assertTrue(self.m.monitoring_settings()['push_paused'])
+        self.assertTrue(self.p.enabled())
+
     def test_policy_atomic_budget_and_digest(self):
         from etfmonitor.monitor_policy import bulletins
         before=self.m.monitoring_settings()

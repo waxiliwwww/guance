@@ -71,7 +71,8 @@ def recover_deliveries():
   prefs=api('/api/settings')
   if item['type'] not in prefs['policy']['push_types'] or not prefs['channels']:continue
   if item['type'] in ('event','observation') and not prefs['automatic']:continue
-  receipts=notifications.deliver(item['id'],item['text'],channels=prefs['channels'])
+  if prefs.get('push_paused'):continue
+  receipts=notifications.deliver(item['id'],item['text'],prefs=prefs)
   status(last_delivery={r['channel']:r for r in receipts})
  for job in snapshot.get('jobs',[]):
   result=job.get('result') or {}

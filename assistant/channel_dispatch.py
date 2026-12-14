@@ -38,7 +38,24 @@ def clip(text,row,limit):
  return text[:limit-len(tail)]+tail
 
 
+def push_intent(text):
+ import re
+ match=re.fullmatch(r'(?:请|麻烦)?(?:你)?(?:帮我|给我)?(?:先|暂时)?(?:把)?(?:观策的?)?(?:(关闭|暂停|关掉|停止|取消|恢复|开启|打开)(?:观策的?)?(?:主动|消息|每日|所有)?推送|(?:主动|消息|每日)?推送(?:先)?(关掉|关闭|暂停|恢复|打开)|(?:别|不要)(?:再)?(?:给我)?推送)(?:一下|了|吧)?[。！!]*',re.sub(r'\s+','',text))
+ if match:return (match[1] or match[2]) not in ('恢复','开启','打开')
+ return None
+
 def command(text,request_id=None):
+ paused=push_intent(text)
+ if paused is not None:
+  from mcp_tools import api
+  try:
+   api('/api/settings',{'push_paused':paused})
+   prefs=api('/api/settings')
+   if prefs['push_paused']!=paused:raise ValueError()
+   if paused:return '主人，观策推送关啦，看板照常记录。'
+   if not prefs['channels']:return '主人，推送开关打开了，还没选接收渠道。'
+   return '主人，观策推送恢复啦。'
+  except Exception:return '主人，这次没能确认推送开关的状态。'
  if text in ('停止自动学习','开启自动学习'):
   try:
    import evolution
@@ -131,7 +148,7 @@ def cancel_preparing(current_db,key,stop_id,received):
    for candidate in rows:
     if db is current_db and candidate['id']==stop_id:continue
     m=json.loads(candidate['body']);text=m.get('content',m.get('text','')) or '\n'.join(i.get('text_item',{}).get('text','') for i in m.get('item_list',[]))
-    if text.strip() in CONTROL or text.strip().startswith(('/use ','/result ')):continue
+    if push_intent(text) is not None or text.strip() in CONTROL or text.strip().startswith(('/use ','/result ')):continue
     count+=db.execute("UPDATE inbox SET status='cancelled',error='用户停止了尚未提交的输入' WHERE id=? AND status IN ('pending','attachment_loading')",(candidate['id'],)).rowcount
    db.commit()
   finally:
