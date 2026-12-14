@@ -86,7 +86,7 @@ $('live-events').onclick=e=>{
 
 focus=async function(code){if(!state.watches.some(w=>w.code===code))return;selected=code;renderList();renderDetail();await plot()};
 function disposeCharts(){for(const c of deskCharts.values()){rememberView(c);c.observer?.disconnect();c.zoomObserver?.disconnect();klinecharts.dispose(c.el)}deskCharts.clear()}
-function chartStyle(isLine){return {grid:{horizontal:{color:'#233043'},vertical:{color:'#202c3d'}},candle:{type:isLine?'area':'candle_solid',bar:{upColor:'#ff646d',downColor:'#39c69e',upBorderColor:'#ff646d',downBorderColor:'#39c69e',upWickColor:'#ff646d',downWickColor:'#39c69e'},area:{lineColor:'#daefff',lineSize:2.6,backgroundColor:[{offset:0,color:'#8cb9ff00'},{offset:1,color:'#8cb9ff0d'}]},tooltip:{showRule:'follow_cross',...(isLine?{custom:[{title:'时间',value:'{time}'},{title:'参考价',value:'{close}'}]}:{}),text:{color:'#c4d5ed'}}},indicator:{bars:[{upColor:'#ff646d',downColor:'#39c69e',noChangeColor:'#8796ae'}],tooltip:{text:{color:'#bcd0eb'}}},xAxis:{tickText:{color:'#a9bdd8',size:12},axisLine:{color:'#40516b'}},yAxis:{tickText:{color:'#a9bdd8',size:12},axisLine:{color:'#40516b'}},separator:{color:'#3b4a60'},crosshair:{horizontal:{line:{color:'#8fabc9'},text:{backgroundColor:'#304966'}},vertical:{line:{color:'#8fabc9'},text:{backgroundColor:'#304966'}}}}}
+function chartStyle(isLine){return {grid:{horizontal:{color:'#233043'},vertical:{color:'#202c3d'}},candle:{type:isLine?'area':'candle_solid',bar:{upColor:'#ff646d',downColor:'#39c69e',upBorderColor:'#ff646d',downBorderColor:'#39c69e',upWickColor:'#ff646d',downWickColor:'#39c69e'},area:{lineColor:'#daefff',lineSize:1.8,backgroundColor:[{offset:0,color:'#8cb9ff00'},{offset:1,color:'#8cb9ff0d'}]},tooltip:{showRule:'follow_cross',...(isLine?{custom:[{title:'时间',value:'{time}'},{title:'参考价',value:'{close}'}]}:{}),text:{color:'#c4d5ed'}}},indicator:{bars:[{upColor:'#ff646d',downColor:'#39c69e',noChangeColor:'#8796ae'}],tooltip:{text:{color:'#bcd0eb'}}},xAxis:{tickText:{color:'#a9bdd8',size:12},axisLine:{color:'#40516b'}},yAxis:{tickText:{color:'#a9bdd8',size:12},axisLine:{color:'#40516b'}},separator:{color:'#3b4a60'},crosshair:{horizontal:{line:{color:'#8fabc9'},text:{backgroundColor:'#304966'}},vertical:{line:{color:'#8fabc9'},text:{backgroundColor:'#304966'}}}}}
 const movingAverageColors={ma5:'#f5c76b',ma10:'#60c2df',ma20:'#e398be',ma60:'#a49af1'};
 const indicatorColors=['#cdb477','#88b8af','#b7a0ce','#9a9dc2'];
 function indicatorLine(name,key){
@@ -182,7 +182,12 @@ klinecharts.registerOverlay({
   const marks=inside?[{type:'line',attrs:{coordinates:[{x:0,y:level.y},{x:bounding.width,y:level.y}]},
                        styles:{color,style:'dashed',size:1},ignoreEvent:true}]:[];
   if(trigger&&trigger.x>=0&&trigger.x<=bounding.width&&trigger.y>=0&&trigger.y<=bounding.height){
-   marks.push({type:'circle',attrs:{x:trigger.x,y:trigger.y,r:4},styles:{style:'stroke_fill',color,borderColor:'#182332',borderSize:1}});
+   const center={x:trigger.x,y:trigger.y};
+   marks.push(
+    {type:'circle',attrs:{...center,r:10},styles:{style:'fill',color:'#60f5b722'},ignoreEvent:true},
+    {type:'circle',attrs:{...center,r:7},styles:{style:'fill',color:'#60f5b74d'},ignoreEvent:true},
+    {type:'circle',attrs:{...center,r:4.5},styles:{style:'stroke_fill',color:'#a4ffda',borderColor:'#182332',borderSize:1}}
+   );
   }
   marks.push({type:'text',attrs:{x:10,y,text:label,baseline:'middle'},styles:{color,size:12,backgroundColor:'#162640',paddingLeft:5,paddingRight:5,paddingTop:3,paddingBottom:3}});
   return marks;

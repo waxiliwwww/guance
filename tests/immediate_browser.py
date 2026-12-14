@@ -50,7 +50,16 @@ def main():
      p.locator('#quick-indicators [data-indicator="BOLL"]').click()
      wait(p,"deskCharts.get(selected)?.settingsKey.includes('BOLL')")
      assert p.evaluate("new Set(['ma5','ma10','ma20','ma60'].map(k=>indicatorLine('MA',k).color)).size===4")
-     assert p.evaluate("chartStyle(true).candle.area.lineSize>indicatorLine('MA','ma5').size && indicatorLine('BOLL','upper').style==='dashed'")
+     assert p.evaluate("chartStyle(true).candle.area.lineSize===1.8 && chartStyle(true).candle.area.lineColor==='#daefff' && indicatorLine('BOLL','upper').style==='dashed'")
+     assert p.evaluate("""()=>{
+      const overlay=deskCharts.get(selected).c.getOverlayById('current-support');
+      const circles=overlay.createPointFigures({
+       coordinates:[{x:0,y:145},{x:170,y:90}],bounding:{width:400,height:300},overlay
+      }).filter(mark=>mark.type==='circle');
+      return circles.length===3 && circles[0].attrs.r>circles[1].attrs.r
+          && circles[1].attrs.r>circles[2].attrs.r
+          && circles[0].ignoreEvent && circles[1].ignoreEvent && !circles[2].ignoreEvent;
+     }""")
      aligned="""()=>{
       const box=id=>$(id).getBoundingClientRect(),chart=box('live-charts'),timeline=box('chart-timeline'),
             watch=box('watch-sidebar'),workspace=document.querySelector('.detail-panel').getBoundingClientRect();
@@ -101,7 +110,7 @@ def main():
      p.reload();wait(p,"!!state&&!watch()")
      assert p.locator('#watchlist [data-code="159516"]').count()==0
      assert not errors,errors;browser.close()
-    result=dict(aligned_panels=True,indicator_contrast=True,support_chart_label=True,brief_support_dialog=True,persistent_timeline=True,newest_first=True,no_market_popup=True,short_observation=True,remove_persists=True,mobile=True,errors=errors)
+    result=dict(support_dot_glow=True,aligned_panels=True,indicator_contrast=True,support_chart_label=True,brief_support_dialog=True,persistent_timeline=True,newest_first=True,no_market_popup=True,short_observation=True,remove_persists=True,mobile=True,errors=errors)
     (out/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result))
    finally:
     try:
