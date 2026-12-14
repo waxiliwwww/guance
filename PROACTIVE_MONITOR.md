@@ -1,6 +1,6 @@
 # 主动观察与研判队列
 
-2026-12-14 · v1.5
+2026-12-14 · v1.6
 
 复用原后台行情缓存、规则事件、动态观察与跟踪方案。此模块不另取标的行情，不运行回测、不更改策略资格、不生成券商订单。模型由本机助手 worker 领取执行。行情自动观察仅呈现在看板历史记录。
 
@@ -12,7 +12,7 @@
 
 当前策略池尚未提供通过独立验证的可执行适配器与个人仓位计划，因此所有行情观察均只保存。主动买卖推送须有方向、价位、数量或目标仓位和核心理由。手动发起的通道测试可发送并保留回执。
 
-暂停会取消待处理和正在研判的任务，迟到complete拒绝。已经完成但尚未发送的结果由worker在外发前再次核对启停，暂停后不继续主动发送；显式用户手动检查可在暂停状态单独提交。普通周期观察notify=false仅写讨论及结果，不制造主图事件或弹卡；重要notify=true、事件解读及手动研判才生成图上事件，test仅验收记录。
+暂停会取消待处理和正在研判的任务，迟到complete拒绝。已经完成但尚未发送的结果由worker在外发前再次核对启停，暂停后不继续主动发送；显式用户手动检查可在暂停状态单独提交。常规周期观察只写讨论及结果。需要留意的变化、事件解读和手动研判可以生成后台记录，浏览器从历史记录查看。通道测试用于验收。
 
 状态和结果在同一data/monitor.sqlite3的assistant_jobs/assistant_meta及既有settings、events中。GET `/api/assistant/monitor` 返回worker最近poll/claim/complete、队列结果和错误。主state含assistant_monitor。任务payload冻结当时已有事实，并明确尚无通过个人适配和独立未来验证的可执行策略。
 
@@ -23,7 +23,7 @@ POST沿原本机CSRF：
 - `/api/assistant/monitor/claim`：`{"worker":"local-assistant"}` → `{"job":null}` 或job含id、kind、created、expires、lease、lease_until、payload。
 - `/api/assistant/monitor/complete`：`{"id":"...","lease":"...","result":{"analysis":"...","notify":false,"sources":[],"actions":[]}}`。analysis最多6000字，sources与actions序列化合计最多1700字；完整result可附投递回执摘要，禁止放凭据。返回note_id/event_ids与reused。
 - `/api/assistant/monitor/fail`：`{"id":"...","lease":"...","error":"..."}`，明确失败不伪装无异动。
-- `/api/assistant/monitor/delivery`：`{"id":"...","delivery":{"weixin":{"status":"sent","error":""},"qq":{"status":"sent","error":""}}}`，仅回填已完成任务；按渠道合并，重复更新幂等。接口回执不等于手机显示已核验。worker从snapshot.jobs恢复有效期内notify=true但缺delivery的已完成任务，依本地投递账本去重。
+- `/api/assistant/monitor/delivery`：`{"id":"...","delivery":{"weixin":{"status":"sent","error":""},"qq":{"status":"sent","error":""}}}`，仅回填已完成任务；按渠道合并，重复更新幂等。接口回执不等于手机显示已核验。worker仅恢复有效期内尚未记录回执的已完成通道测试，依本地投递账本去重。
 
 MCP提供get_assistant_monitor、configure_assistant_monitor、request_assistant_check。手动提交不代表已完成或已收到通知，需回读任务与通道实际回执。
 
