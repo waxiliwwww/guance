@@ -37,15 +37,30 @@ def main():
      hit=start+timedelta(seconds=30)
      mover.track_crossings('159516',{**probe,'price':1.03,'high':1.03,'timestamp':hit.isoformat()},hit)
      p.evaluate('refresh()')
-     row=p.locator('#live-events article').filter(has_text='接近支撑')
-     row.wait_for();assert '当时报价 0.561，进入 0.528–0.562 观察区' in row.inner_text()
+     row=p.locator('#live-events article').filter(has_text='进入观察区')
+     row.wait_for();assert '报价 0.561 · 距支撑 0.016' in row.inner_text()
+     assert '0.528–0.562' not in row.inner_text()
+     no_overlay="""()=>{
+      const c=deskCharts.get(selected)?.c;
+      return !!c&&!c.getOverlayById('current-support')&&!c.getIndicatorByPaneId('candle_pane','support_observation_bounds');
+     }"""
+     assert p.evaluate(no_overlay)
+     assert not p.locator('#collapse-support').is_visible()
+     detail=p.locator('#support-detail')
+     row.get_by_role('button',name='进入观察区').click()
+     detail.wait_for(state='visible')
+     assert '14:15:36' in detail.inner_text() and '0.528–0.562' in detail.inner_text()
+     assert p.evaluate(no_overlay)
+     detail.get_by_role('button',name='在图上看区间').click()
+     assert not detail.is_visible()
+     assert p.locator('#collapse-support').is_visible()
      assert row.locator('.citation').count()==0
      assert '冻结事件' not in row.inner_text()
      assert '依据' not in row.inner_text()
      p.locator('#live-events article').filter(has_text='今日走强').wait_for()
      assert p.evaluate("deskCharts.get(selected).c.getOverlayById('current-support').extendData.triggerLabel==='14:15 报价 0.561'")
      assert p.evaluate("deskCharts.get(selected).c.getOverlayById('current-support').points[0].value===0.545")
-     assert '接近支撑' in p.locator('#live-events article').first.inner_text()
+     assert '进入观察区' in p.locator('#live-events article').first.inner_text()
      assert p.evaluate("$('chart-timeline').getBoundingClientRect().left >= $('live-charts').getBoundingClientRect().right")
      p.locator('#quick-indicators [data-indicator="BOLL"]').click()
      wait(p,"deskCharts.get(selected)?.settingsKey.includes('BOLL')")
@@ -103,9 +118,9 @@ def main():
      assert '0.561' in detail.inner_text()
      assert '依据' not in detail.inner_text() and '冻结' not in detail.inner_text()
      detail.get_by_role('button',name='关闭').click()
-     row.get_by_role('button',name='接近支撑').click()
-     detail.wait_for(state='visible')
-     detail.get_by_role('button',name='关闭').click()
+     p.locator('#collapse-support').click()
+     wait(p,no_overlay)
+     assert not p.locator('#collapse-support').is_visible()
      p.screenshot(path=str(out/'desktop.png'),full_page=True)
      p.set_viewport_size({'width':390,'height':844});assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
      assert p.evaluate("getComputedStyle($('live-events')).maxHeight==='170px'")
@@ -125,7 +140,7 @@ def main():
      p.reload();wait(p,"!!state&&!watch()")
      assert p.locator('#watchlist [data-code="159516"]').count()==0
      assert not errors,errors;browser.close()
-    result=dict(support_axis_coordinates=True,support_dot_glow=True,aligned_panels=True,indicator_contrast=True,support_chart_label=True,brief_support_dialog=True,persistent_timeline=True,newest_first=True,no_market_popup=True,short_observation=True,remove_persists=True,mobile=True,errors=errors)
+    result=dict(progressive_disclosure=True,support_axis_coordinates=True,support_dot_glow=True,aligned_panels=True,indicator_contrast=True,support_chart_label=True,brief_support_dialog=True,persistent_timeline=True,newest_first=True,no_market_popup=True,short_observation=True,remove_persists=True,mobile=True,errors=errors)
     (out/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result))
    finally:
     try:

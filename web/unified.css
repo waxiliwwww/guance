@@ -53,6 +53,7 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
 #support-detail time{color:var(--muted);font-size:13px}
 #support-detail dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 14px;margin:12px 0 0}
 #support-detail dd{margin:0;font-variant-numeric:tabular-nums}
+#expand-support:not([hidden]){display:block;margin:16px 0 0 auto}
 
 @media(min-width:701px){
  .desk:has(#instrument:not([hidden])) #watch-sidebar{grid-row:1;align-self:stretch;position:relative;top:auto;contain:size;min-height:0;display:flex;flex-direction:column}

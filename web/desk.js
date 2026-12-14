@@ -47,7 +47,7 @@ function timelineEntries(code){
   const lines=e.body.split('\n');
   const title=e.kind==='观察条件'?lines[0].split(' · ')[0]:e.kind==='跟踪方案'?lines[0]:e.kind;
   const support=supportObservation(e);
-  if(support)return {id:'event-'+e.id,time:e.created,type:'观察',title,body:'当时报价 '+support.trigger+'，进入 '+support.range+' 观察区',supportId:e.id};
+  if(support)return {id:'event-'+e.id,time:e.created,type:'观察',title:'进入观察区',body:'报价 '+support.trigger+' · 距支撑 '+support.distance,supportId:e.id};
   const summary=e.kind==='观察条件'?lines.find(l=>l.startsWith('为什么看：'))?.slice(5):e.kind==='接近支撑'?lines[2]:lines[1];
   return {id:'event-'+e.id,time:e.created,type:'观察',title,body:observationSummary(summary||lines[0]||'')};
  });
@@ -123,7 +123,12 @@ function setupChart(code,d,el,settingsKey){const w=state.watches.find(w=>w.code=
  c.subscribeAction('onCrosshairChange',param=>{const i=param?.dataIndex;if(!Number.isInteger(i)||!row.data.bars[i])return;const b=row.data.bars[i];if(b.placeholder)return;const prev=row.data.bars[i-1]?.close;const box=el.closest('.live-chart').querySelector('.cross-values');box.textContent=b.auction?`${b.date.slice(11,16)} 竞价参考价 ${num(b.close)} · ${pct(b.close/ref-1)}`:`${b.date.replace('T',' ')}　开 ${num(b.open)}　高 ${num(b.high)}　低 ${num(b.low)}　收 ${num(b.close)}　${ref?'较参考 '+pct(b.close/ref-1):''}　量 ${money(b.volume)} 手`;});
  c.subscribeAction('onCandleBarClick',e=>{if(!deskMeasuring)return;const i=e?.dataIndex;if(!Number.isInteger(i))return;const b=row.data.bars[i];if(!b)return;$('range-start').value=b.date.slice(0,10);$('range-end').value=b.date.slice(0,10)});
  return row}
-plot=async function(){if(!state||!watch()){disposeCharts();$('live-charts').innerHTML='';$('live-charts').dataset.key='';return}$('live-charts').classList.toggle('intraday',deskPeriod==='intraday');const ticket=++deskGeneration;deskCompare=deskCompare.filter(c=>state.watches.some(w=>w.code===c));if(!deskCompare.length)deskCompare=state.watches.slice(0,3).map(w=>w.code);const codes=deskMode==='single'?[selected]:deskCompare;$('live-charts').className=[deskMode==='compare'?'comparison':'',deskPeriod==='intraday'?'intraday':'',deskMode==='compare'&&codes.length===2?'two-charts':''].join(' ');const inds=deskMode==='single'?deskPrefs.single:deskPrefs.multi;const key=JSON.stringify([codes,deskPeriod,deskPrefs.adjust,deskPrefs.axis,inds]);$('compare-picks').hidden=deskMode!=='compare';$('compare-picks').innerHTML=state.watches.map(w=>`<label><input type="checkbox" data-compare="${w.code}" ${codes.includes(w.code)?'checked':''}> ${esc(w.name)}</label>`).join('');renderQuick();
+plot=async function(){
+ if(expandedSupport&&(expandedSupport.code!==selected||expandedSupport.chartPeriod!==deskPeriod||expandedSupport.chartAdjust!==deskPrefs.adjust||deskMode!=='single')){
+  expandedSupport=null;
+  $('collapse-support').hidden=true;
+ }
+ if(!state||!watch()){disposeCharts();$('live-charts').innerHTML='';$('live-charts').dataset.key='';return}$('live-charts').classList.toggle('intraday',deskPeriod==='intraday');const ticket=++deskGeneration;deskCompare=deskCompare.filter(c=>state.watches.some(w=>w.code===c));if(!deskCompare.length)deskCompare=state.watches.slice(0,3).map(w=>w.code);const codes=deskMode==='single'?[selected]:deskCompare;$('live-charts').className=[deskMode==='compare'?'comparison':'',deskPeriod==='intraday'?'intraday':'',deskMode==='compare'&&codes.length===2?'two-charts':''].join(' ');const inds=deskMode==='single'?deskPrefs.single:deskPrefs.multi;const key=JSON.stringify([codes,deskPeriod,deskPrefs.adjust,deskPrefs.axis,inds]);$('compare-picks').hidden=deskMode!=='compare';$('compare-picks').innerHTML=state.watches.map(w=>`<label><input type="checkbox" data-compare="${w.code}" ${codes.includes(w.code)?'checked':''}> ${esc(w.name)}</label>`).join('');renderQuick();
  if($('live-charts').dataset.key!==key){disposeCharts();$('live-charts').innerHTML=codes.map(code=>{const w=state.watches.find(w=>w.code===code);return `<article class="live-chart" data-code="${code}"><div class="chart-heading"><h3>${esc(w.name)}</h3><span class="${tone(w.data.quote?w.data.quote.price/w.data.quote.previous-1:0)}">${w.data.quote?pct(w.data.quote.price/w.data.quote.previous-1):'—'}</span></div><div class="chart-meta">正在读取真实行情…</div><div class="auction-strip" hidden></div><div class="cross-values" hidden></div><div class="chart-stage"><div class="live-canvas" id="live-${code}"></div><div class="zoom-buttons chart-zoom"><button ${code===codes[0]?'id="zoom-out"':''} data-chart-zoom="0.8" data-code="${code}" aria-label="缩小区间" title="缩小：查看更多行情">−</button><button ${code===codes[0]?'id="zoom-in"':''} data-chart-zoom="1.25" data-code="${code}" aria-label="放大区间" title="放大：查看行情细节">＋</button></div></div></article>`}).join('');$('live-charts').dataset.key=key}
  await Promise.all(codes.map(async code=>{const card=$('live-'+code)?.closest('.live-chart');if(!card)return;renderAuction(code,card,ticket);try{const data=withAuction(await api(`/api/chart?code=${code}&period=${deskPeriod}&adjust=${deskPrefs.adjust}`),code);if(ticket!==deskGeneration)return;const q=state.watches.find(w=>w.code===code)?.data.quote;const heading=card.querySelector('.chart-heading span');heading.textContent=q?pct(q.price/q.previous-1):'—';heading.className=tone(q?q.price/q.previous-1:0);card.querySelector('.chart-meta').classList.remove('warning');card.querySelector('.chart-meta').textContent=`${data.kind} · ${data.source} · ${({'qfq':'前复权','hfq':'后复权','none':'不复权'})[data.adjust]} · 至 ${data.bars.findLast(b=>!b.placeholder).date.replace('T',' ')}${data.adjust==='hfq'?' · 后复权显示价格轴':deskPrefs.axis==='percent'?' · 纵轴相对当前昨收':''} · 末根可能未完成`;
  if(data.stale){card.querySelector('.chart-meta').textContent='更新失败 · 显示已保存行情，截至 '+(data.data_as_of||data.bars.findLast(b=>!b.placeholder).date).replace('T',' ');card.querySelector('.chart-meta').classList.add('warning')}
@@ -158,19 +163,40 @@ function supportObservation(event){
  if(!q||![q.price,q.value,q.width].every(Number.isFinite)||q.width<0)return null;
  const format=value=>priceFor(value,event.code);
  const day=event.created.slice(0,10),clock=event.created.slice(11,16),low=q.value-q.width,high=q.value+q.width;
- return {day,clock,stamp:event.created,center:q.value,low,high,price:q.price,level:format(q.value),trigger:format(q.price),
-         range:format(low)+'–'+format(high),status:episode.status};
+ return {id:event.id,code:event.code,day,clock,stamp:event.created,center:q.value,low,high,price:q.price,level:format(q.value),trigger:format(q.price),
+         range:format(low)+'–'+format(high),distance:format(Math.abs(q.price-q.value)),status:episode.status};
 }
 const supportDetail=document.createElement('dialog');
 supportDetail.id='support-detail';
-supportDetail.innerHTML='<form class="dialog-head" method="dialog"><h2>进入支撑观察区</h2><button>关闭</button></form><time id="support-time"></time><dl><dt>当时报价</dt><dd id="support-trigger"></dd><dt>观察区间</dt><dd id="support-range"></dd><dt>支撑中线</dt><dd id="support-level"></dd></dl>';
+supportDetail.innerHTML='<form class="dialog-head" method="dialog"><h2>进入支撑观察区</h2><button>关闭</button></form><time id="support-time"></time><dl><dt>当时报价</dt><dd id="support-trigger"></dd><dt>观察区间</dt><dd id="support-range"></dd><dt>支撑中线</dt><dd id="support-level"></dd></dl><button id="expand-support" type="button">在图上看区间</button>';
 document.body.append(supportDetail);
+let expandedSupport=null;
+const collapseSupport=document.createElement('button');
+collapseSupport.id='collapse-support';
+collapseSupport.textContent='收起观察区间';
+collapseSupport.hidden=true;
+$('alert-open').closest('details').before(collapseSupport);
+collapseSupport.onclick=()=>{
+ const eventId=expandedSupport?.id;
+ expandedSupport=null;
+ drawSupportObservation(selected);
+ $('live-events').querySelector('[data-support-event="'+eventId+'"]')?.focus({preventScroll:true});
+};
 function showSupportObservation(support){
  if(!support||supportDetail.open)return;
  $('support-time').textContent=support.stamp.slice(0,19).replace('T',' ')+(support.status==='观察中'?'':' · '+support.status);
  $('support-level').textContent=support.level;
  $('support-range').textContent=support.range;
  $('support-trigger').textContent=support.trigger;
+ const row=deskCharts.get(support.code),expand=$('expand-support');
+ expand.hidden=!supportMarker(row,support)||expandedSupport?.id===support.id;
+ expand.onclick=()=>{
+  if(!supportMarker(deskCharts.get(support.code),support))return;
+  expandedSupport={...support,chartPeriod:deskPeriod,chartAdjust:deskPrefs.adjust};
+  supportDetail.close();
+  drawSupportObservation(support.code);
+  collapseSupport.focus();
+ };
  supportDetail.showModal();
 }
 // Include the observed band in the price axis without drawing another indicator.
@@ -199,7 +225,7 @@ klinecharts.registerOverlay({
                            styles:{color:stroke,style:'dashed',size:1},ignoreEvent:true});
   const marks=[];
   if(bottom>top)marks.push({type:'rect',attrs:{x:left,y:top,width:right-left,height:bottom-top},
-                           styles:{style:'fill',color:'#76cbb51c'},ignoreEvent:true});
+                           styles:{style:'fill',color:'#76cbb510'},ignoreEvent:true});
   if(shown(upper))marks.push(line(upper.y,'#76cbb577'));
   if(shown(lower))marks.push(line(lower.y,'#76cbb577'));
   if(shown(level)){
@@ -218,17 +244,23 @@ klinecharts.registerOverlay({
   return marks;
  }
 });
+function supportMarker(row,support){
+ if(!row||!support||support.code!==selected||deskMode!=='single')return null;
+ const {bars,period,adjust}=row.data;
+ if(period!==deskPeriod||adjust==='hfq')return null;
+ const last=bars.findLast(b=>!b.placeholder&&!b.auction);
+ if(last?.date.slice(0,10)!==support.day)return null;
+ if(period==='day')return last;
+ const time=Date.parse(support.stamp),interval=period==='intraday'?1:Number(period);
+ if(!Number.isFinite(interval)||time>=last.timestamp+interval*60000)return null;
+ return bars.findLast(b=>!b.auction&&b.timestamp<=time&&time<b.timestamp+interval*60000);
+}
 function drawSupportObservation(code){
  const row=deskCharts.get(code);
+ const current=expandedSupport?.code===code?expandedSupport:null;
+ const marker=supportMarker(row,current);
+ if(code===selected)collapseSupport.hidden=!marker;
  if(!row)return;
- const {bars,period,adjust}=row.data;
- const supported=adjust!=='hfq'&&(['intraday','day'].includes(period)||/^\d+$/.test(period));
- const last=supported?bars.findLast(b=>!b.placeholder&&!b.auction):null;
- const day=last?.date.slice(0,10);
- const current=day?chartEvents(code).filter(e=>e.kind==='接近支撑'&&e.created.slice(0,10)===day).sort((a,b)=>b.created.localeCompare(a.created)).map(supportObservation).find(Boolean):null;
- const time=Date.parse(current?.stamp),interval=period==='intraday'?1:Number(period);
- const bar=current?(period==='day'?last:bars.findLast(b=>!b.auction&&b.timestamp<=time&&time<b.timestamp+interval*60000)):null;
- const marker=bar&&(period==='day'||time<last.timestamp+interval*60000)?bar:null;
  const key=marker?JSON.stringify([current,marker.timestamp]):null;
  if(row.supportObservationKey===key)return;
  row.supportObservationKey=key;
