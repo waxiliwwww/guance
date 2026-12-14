@@ -407,6 +407,18 @@
       "timeout": 200
     },
     {
+      "id": "observation-notification-policy",
+      "inputs": [
+        "etfmonitor/service.py",
+        "etfmonitor/storage.py",
+        "etfmonitor/research.py",
+        "tests/test_monitor.py",
+        "tests/test_audit.py"
+      ],
+      "command": ["{python}", "-m", "unittest", "tests.test_monitor", "tests.test_audit"],
+      "timeout": 85
+    },
+    {
       "id": "signal-followthrough",
       "inputs": [
         "etfmonitor/movements.py",

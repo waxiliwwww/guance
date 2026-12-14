@@ -129,15 +129,15 @@ class Store:
             cur=db.execute("INSERT INTO episodes(code,date,status,payload) VALUES (?,?,'观察中',?)",(code,date,json.dumps(payload,ensure_ascii=False)))
             episode_id=cur.lastrowid
             event=db.execute('INSERT INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)',
-                             (code,'接近支撑',created,body,'等待发送',f'episode:{episode_id}:预警'))
+                             (code,'接近支撑',created,body,'仅记录',f'episode:{episode_id}:预警'))
             return episode_id,event.lastrowid
-    def close_observation(self,id,status,created,body,push):
+    def close_observation(self,id,status,created,body):
         with self.connect() as db:
             row=db.execute('SELECT code,status FROM episodes WHERE id=?',(id,)).fetchone()
             if not row or row['status']!='观察中':return None
             db.execute('UPDATE episodes SET status=? WHERE id=?',(status,id))
             event=db.execute('INSERT INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)',
-                             (row['code'],status,created,body,'等待发送' if push else '仅记录',f'episode:{id}:{status}'))
+                             (row['code'],status,created,body,'仅记录',f'episode:{id}:{status}'))
             return event.lastrowid
     def finish(self,id,status):
         with self.connect() as db:db.execute('UPDATE episodes SET status=? WHERE id=?',(status,id))
@@ -165,10 +165,10 @@ class Store:
             return json.loads(row[0]) if row else None
     def research_list(self):
         with self.connect() as db:return [dict(r) for r in db.execute('SELECT id,created,code FROM research ORDER BY created DESC LIMIT 30')]
-    def commit_strategy(self,code,sub,signals,created,push):
+    def commit_strategy(self,code,sub,signals,created):
         with self.connect() as db:
             db.execute('INSERT OR REPLACE INTO settings VALUES (?,?)',('strategy:'+code,json.dumps(sub,ensure_ascii=False,allow_nan=False)))
             for s in signals:
                 db.execute('INSERT OR IGNORE INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)',
                     (code,'策略入场候选' if s['action']=='entry' else '策略退出候选',created,s['body'],
-                     '等待发送' if push else '仅记录',f"strategy:{sub['run_id']}:{sub['activated']}:{s['date']}:{s['action']}"))
+                     '仅记录',f"strategy:{sub['run_id']}:{sub['activated']}:{s['date']}:{s['action']}"))

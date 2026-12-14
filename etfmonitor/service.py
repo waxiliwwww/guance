@@ -85,17 +85,10 @@ class Monitor:
                 if e['delivery']!='等待发送':continue
                 with self.lock:
                     now=clock or now_cn()
-                    watch=next((w for w in self.store.watches() if w['code']==e['code']),None)
-                    if e['kind']=='涨跌幅条件' and not any(r['id'] in e['unique_key'] for r in self.desk.alerts()):
-                        self.store.delivery(e['id'],'已取消','条件已删除');continue
-                    if e['kind'].startswith('策略') and not self.store.setting('strategy:'+e['code'],{}).get('enabled'):
-                        self.store.delivery(e['id'],'已取消','策略已暂停或替换');continue
-                    if e['kind']=='跟踪方案':
-                        parts=e['unique_key'].split(':');plan=next((p for p in self.workbench.records('plans') if p['id']==parts[1]),None)
-                        if not plan or plan['status']!='active' or str(plan['revision'])!=parts[2] or plan['expires']<now.date().isoformat() or not self.store.setting('enabled',True):
-                            self.store.delivery(e['id'],'已取消','方案暂停、修改、到期或总提醒已暂停');continue
-                    if e['kind']!='跟踪方案' and e['code'] and (not self.store.setting('enabled',True) or not watch or (not watch['enabled'] and e['kind']!='涨跌幅条件')):
-                        self.store.delivery(e['id'],'已取消','监控已暂停或关注项已移除');continue
+                    # No live strategy adapter has passed admission. Old market
+                    # candidates in the delivery queue become timeline records.
+                    if e['kind']!='测试':
+                        self.store.delivery(e['id'],'仅记录','');continue
                     try:age=(now-datetime.fromisoformat(e['created'])).total_seconds()
                     except (ValueError,TypeError):age=float('inf')
                     if age>900 or age < -60:
@@ -108,7 +101,7 @@ class Monitor:
             self.flush_notifications()
             self.stop.wait(.5)
     def notify_event(self,code,kind,body,key,push=True):
-        id=self.store.event(code,kind,now_cn().isoformat(),body,key,'等待发送' if push else '仅记录')
+        id=self.store.event(code,kind,now_cn().isoformat(),body,key,'等待发送' if push and kind=='测试' else '仅记录')
         return id
     def deliver(self,id,kind,body):
         try:status,detail=self.notifier.send('观策 · '+kind,body)
@@ -197,8 +190,7 @@ class Monitor:
             if result:
                 status,date,reason=result
                 body=f"{watch['name']} {code}\n{status} · {date}\n{reason}\n支撑 {e['payload']['value']:.3f}；来源 {'、'.join(e['payload']['labels'])}"
-                push=status in ('确认','失效','基准变化')
-                event_id=self.store.close_observation(e['id'],status,now.isoformat(),body,push)
+                event_id=self.store.close_observation(e['id'],status,now.isoformat(),body)
                 data['signal']=status
             else:data['signal']='等待收盘企稳确认'
         active=[e for e in self.store.episodes(code) if e['status']=='观察中']
@@ -223,8 +215,7 @@ class Monitor:
             if result:
                 status,date,reason=result;data['signal']=status
                 body=f"{watch['name']} {code}\n{reason}\n收盘 {q['price']:.3f}；支撑 {support['value']:.3f}"
-                push=status in ('确认','失效')
-                event_id=self.store.close_observation(id,status,now.isoformat(),body,push)
+                event_id=self.store.close_observation(id,status,now.isoformat(),body)
     def scheduler(self):
         while not self.stop.is_set():
             now=now_cn()

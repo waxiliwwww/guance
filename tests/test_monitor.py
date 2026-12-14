@@ -79,8 +79,8 @@ class ServiceTest(unittest.TestCase):
         restored=Monitor(Store(self.temp.name),FakeMarket(),self.push)
         restored.flush_notifications(clock=now)
         restored.evaluate(watch,d,base,'intraday',now)
-        self.assertEqual(len(self.store.episodes()),1);self.assertEqual(len(self.push.sent),1)
-        self.assertEqual(self.store.events()[0]['delivery'],'平台已接收')
+        self.assertEqual(len(self.store.episodes()),1);self.assertEqual(len(self.push.sent),0)
+        self.assertEqual(self.store.events()[0]['delivery'],'仅记录')
     def test_existing_event_uses_frozen_parameters(self):
         watch=self.store.watches()[0];d=self.support_data();base=[dict(date='2026-11-02',close=1.03,high=1.05)]
         self.monitor.evaluate(watch,d,base,'intraday',datetime(2026,11,3,10,tzinfo=CN))
@@ -91,11 +91,11 @@ class ServiceTest(unittest.TestCase):
         self.monitor.evaluate(watch,self.support_data('2026-11-04',1.04),completed,'closing',datetime(2026,11,4,16,tzinfo=CN))
         self.assertEqual(self.store.episodes()[0]['status'],'确认')
         self.monitor.flush_notifications(clock=datetime(2026,11,4,16,tzinfo=CN))
-        self.assertEqual(len(self.push.sent),2)
+        self.assertEqual(len(self.push.sent),0)
     def test_failed_market_does_not_claim_condition_not_met(self):
         self.monitor.check(clock=datetime(2026,12,8,10,tzinfo=CN))
         c=self.store.cache('159516');self.assertEqual(c['health'],'数据异常');self.assertEqual(c['signal'],'本次未判断')
-        self.monitor.check(clock=datetime(2026,12,8,10,5,tzinfo=CN));self.monitor.flush_notifications();self.assertEqual(len(self.push.sent),1)
+        self.monitor.check(clock=datetime(2026,12,8,10,5,tzinfo=CN));self.monitor.flush_notifications();self.assertEqual(len(self.push.sent),0)
     def test_crashed_notification_is_marked_unknown_not_resent(self):
         id=self.store.event('159516','预警','now','body','key')
         Monitor(self.store,FakeMarket(),self.push)
@@ -107,20 +107,21 @@ class ServiceTest(unittest.TestCase):
         self.store.update_watch('159516',False,'range')
         self.assertFalse(Store(self.temp.name).watches()[0]['enabled'])
         self.store.remove('159516');self.assertEqual(Store(self.temp.name).watches(),[])
-    def test_pending_event_survives_crash_before_send(self):
+    def test_observations_persist_without_mobile_delivery(self):
         payload={**self.support_data()['analysis']['supports'][0], 'labels':['测试平台'], 'basis_date':'2026-11-02','basis_close':1.03,'date':'2026-11-03','confirm_days':3}
         now=datetime(2026,11,3,10,tzinfo=CN)
         episode,event=self.store.open_observation('159516','2026-11-03',payload,now.isoformat(),'prewarning')
         restored=Monitor(Store(self.temp.name),FakeMarket(),self.push)
         self.assertEqual(self.push.sent,[]) # Construction must never send.
         restored.flush_notifications(clock=now)
-        self.assertEqual(len(self.push.sent),1)
-        self.store.close_observation(episode,'确认',now.isoformat(),'confirmed',True)
+        self.assertEqual(len(self.push.sent),0)
+        self.store.close_observation(episode,'确认',now.isoformat(),'confirmed')
         restored=Monitor(Store(self.temp.name),FakeMarket(),self.push)
         restored.flush_notifications(clock=now)
-        self.assertEqual(len(self.push.sent),2)
+        self.assertEqual(len(self.push.sent),0)
         restored.flush_notifications(clock=now)
-        self.assertEqual(len(self.push.sent),2)
+        self.assertEqual(len(self.push.sent),0)
+        self.assertEqual({e['delivery'] for e in self.store.events()},{'仅记录'})
     def test_pause_or_remove_during_failed_request_does_not_notify(self):
         for remove in (False,True):
             with self.subTest(remove=remove):

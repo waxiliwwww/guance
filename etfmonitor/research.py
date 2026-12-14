@@ -150,5 +150,4 @@ class Research:
                 s['body']=(f"{code} · {'入场候选' if s['action']=='entry' else '退出候选'}\n{s['reason']}\n"
                     f"日线 {b['date']}；下一交易日开盘参考\n支撑 {s['support']:.3f}；失效参考 {s['stop']:.3f}\n"
                     '按策略模拟持仓判断，不代表实际持仓或已下单。')
-            fresh=b['date']==now.date().isoformat() and now.hour==15 and 10<=now.minute<=30
-            self.monitor.store.commit_strategy(code,sub,signals,now.isoformat(),fresh)
+            self.monitor.store.commit_strategy(code,sub,signals,now.isoformat())

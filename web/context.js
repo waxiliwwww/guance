@@ -17,36 +17,3 @@ let movementFilterRestored=false;const baseRenderList=renderList;renderList=func
 $('market-cards').onclick=async e=>{const b=e.target.closest('[data-market-code]');if(!b)return;try{await api('/api/workbench/view',{codes:[b.dataset.marketCode],mode:'single',period:deskPeriod,indicators:deskPrefs.single});await refresh()}catch(err){toast(err.message)}};
 
 function setMarketStale(stale,stamp){stamp=stamp||$('market-cards').dataset.asOf;let el=$('market-cache-state');if(!el){el=document.createElement('span');el.id='market-cache-state';el.className='warning';marketTop.append(el)}el.hidden=!stale;el.textContent='更新失败 · 保留上次报价'+(stamp?' '+stamp.slice(5,16).replace('T',' '):'')}
-
-const signalStrip=document.createElement('div');
-signalStrip.id='signal-tracking';signalStrip.className='tabs sub';signalStrip.setAttribute('aria-label','信号跟踪');
-document.querySelector('.desk-controls').after(signalStrip);
-function renderSignalTracking(){
- const track=state?.movements?.tracking?.[selected],monitor=state?.assistant_monitor;
- signalStrip.hidden=!track;
- if(!track)return;
- const phase=state.phase==='intraday'?'信号跟踪':'信号跟踪 · 休市';
- const label=monitor?.enabled?phase:'信号跟踪 · 已暂停';
- if(!track.time){signalStrip.textContent=label+' · 暂无可用报价';return}
- signalStrip.innerHTML='<span>'+esc(label)+'</span>'+track.conditions.map(c=>
-   '<span class="'+(c.met?'warning':'')+'">'+esc(c.name)+' '+c.value.toFixed(2)+'% / '+c.threshold+'% '+(c.met?'已满足':'观察中')+'</span>'
- ).join('')+'<time>'+esc(track.time.slice(11,19))+'</time>';
-}
-const signalFollowup=document.createElement('section');
-signalFollowup.id='signal-followup';
-signalFollowup.hidden=true;
-signalFollowup.setAttribute('aria-label','主图最近信号');
-signalStrip.after(signalFollowup);
-function renderSignalFollowup(){
- const live=state?.events?.find(e=>e.code===selected&&e.kind==='观察条件');
- const history=instrumentEvents.get(selected)?.rows?.find(e=>e.kind==='观察条件');
- const event=history&&(!live||history.id>live.id)?history:live;
- const [title,...lines]=(event?.body||'').split('\n');
- const labels=['为什么看','接下来等','停止跟踪'];
- const details=labels.map(label=>lines.find(line=>line.startsWith(label+'：'))?.slice(label.length+1));
- signalFollowup.hidden=details.some(detail=>!detail);
- if(signalFollowup.hidden)return;
- signalFollowup.innerHTML='<header><strong>'+esc(title)+'</strong><time>'+esc(event.created.slice(0,19).replace('T',' '))+'</time></header><dl>'+
-   labels.map((label,i)=>'<div><dt>'+label+'</dt><dd>'+esc(details[i])+'</dd></div>').join('')+'</dl>';
-}
-const signalDetail=renderDetail;renderDetail=function(){signalDetail();renderSignalTracking();renderSignalFollowup()};

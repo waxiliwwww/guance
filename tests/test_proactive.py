@@ -63,7 +63,7 @@ class Tests(unittest.TestCase):
             body=dict(id=claim['id'],lease=claim['lease'],result=dict(analysis='先核对事实和条件，不生成仓位',notify=True,sources=['本机事件'],actions=['条件失效时不执行']))
             with self.assertRaises(ValueError):self.p.complete({**body,'lease':'wrong'})
             first=self.p.complete(body);second=self.p.complete(body)
-            self.assertFalse(first['reused']);self.assertTrue(second['reused'])
+            self.assertFalse(first['reused']);self.assertTrue(second['reused']);self.assertFalse(first['result']['notify'])
             self.assertEqual(len(self.m.workbench.records('notes')),1)
             self.assertEqual(len([e for e in self.m.store.events() if e['kind']=='智能体研判']),1)
             self.assertEqual(self.m.workbench.records('notes')[0]['source_event_id'],claim['payload']['event']['id'])

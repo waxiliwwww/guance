@@ -193,7 +193,7 @@ class Proactive:
                     key='assistant:'+row['id']+':'+code
                     db.execute("INSERT OR IGNORE INTO events(code,kind,created,body,delivery,unique_key) VALUES (?,?,?,?,?,?)",(code,'智能体研判',now.isoformat(),body,'仅记录',key))
                     event_ids.append(db.execute('SELECT id FROM events WHERE unique_key=?',(key,)).fetchone()[0])
-            final={**result,'note_id':note_id,'note_status':'saved' if note_id else 'capacity_reached_result_preserved','event_ids':event_ids}
+            final={**result,'notify':row['kind']=='test' and notify,'note_id':note_id,'note_status':'saved' if note_id else 'capacity_reached_result_preserved','event_ids':event_ids}
             db.execute("UPDATE assistant_jobs SET status='complete',result=?,finished=? WHERE id=?",(dumps(final),now.isoformat(),row['id']))
             db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('worker_complete',?)",(dumps(dict(worker=row['worker'],at=now.isoformat(),id=row['id'])),))
             return dict(id=row['id'],status='complete',result=final,reused=False)

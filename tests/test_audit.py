@@ -7,7 +7,7 @@ from unittest.mock import patch
 from etfmonitor.market import CN
 from etfmonitor.service import Monitor
 from etfmonitor.storage import Store
-from test_monitor import RecordingNotifier
+from tests.test_monitor import RecordingNotifier
 
 def bars_until(day):
     dates=[];d=day
@@ -52,7 +52,7 @@ class CrossSessionTests(unittest.TestCase):
 class ReliabilityTests(unittest.TestCase):
     setUp=CrossSessionTests.setUp
     def test_old_or_paused_outbox_is_not_sent_on_restart(self):
-        for enabled,created,expected in [(False,'2026-12-08T10:00:00+08:00','已取消'),(True,'2026-11-08T10:00:00+08:00','已过期')]:
+        for enabled,created,expected in [(False,'2026-12-08T10:00:00+08:00','仅记录'),(True,'2026-11-08T10:00:00+08:00','仅记录')]:
             self.store.set_setting('enabled',enabled)
             eid=self.store.event('159516','接近支撑',created,'old alert',str(enabled),'等待发送')
             m=Monitor(self.store,ChangingMarket(datetime(2026,12,8,10,tzinfo=CN)),self.push)
@@ -85,7 +85,7 @@ class ReliabilityTests(unittest.TestCase):
             def send(self,title,body):entered.set();release.wait(3);return super().send(title,body)
         n=SlowNotifier();m=Monitor(self.store,ChangingMarket(datetime(2026,12,8,10,tzinfo=CN)),n)
         now=datetime(2026,12,8,10,tzinfo=CN)
-        for i in range(2):self.store.event('159516','接近支撑',now.isoformat(),'body',str(i),'等待发送')
+        self.store.event(None,'测试',now.isoformat(),'body','test','等待发送')
         worker=threading.Thread(target=lambda:m.flush_notifications(clock=now));worker.start()
         try:
             self.assertTrue(entered.wait(2))
@@ -93,7 +93,7 @@ class ReliabilityTests(unittest.TestCase):
             m.flush_notifications(clock=now)
         finally:release.set();worker.join(4)
         self.assertFalse(worker.is_alive());self.assertEqual(len(n.sent),1)
-        self.assertEqual(self.store.events()[0]['delivery'],'已取消')
+        self.assertEqual(self.store.events()[0]['delivery'],'平台已接收')
 
     def test_single_instance_lock_releases_and_rejects_second_owner(self):
         from etfmonitor.instance import InstanceLock

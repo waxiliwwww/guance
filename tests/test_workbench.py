@@ -63,19 +63,19 @@ class WorkbenchTests(unittest.TestCase):
  def test_notification_cancelled_without_watchlist_dependency(self):
   p=self.draft();self.w.plan(dict(id=p['id'],action='activate'));self.wait();current=self.w.records('plans')[0]
   id=self.m.notify_event('518880','跟踪方案','测试','plan:'+p['id']+':'+str(current['revision'])+':518880:'+now_cn().date().isoformat(),True)
-  self.w.plan(dict(id=p['id'],action='pause'));self.m.flush_notifications();self.assertEqual(next(e for e in self.m.store.events() if e['id']==id)['delivery'],'已取消')
- def test_plan_notification_can_deliver_without_favorite(self):
+  self.w.plan(dict(id=p['id'],action='pause'));self.m.flush_notifications();self.assertEqual(next(e for e in self.m.store.events() if e['id']==id)['delivery'],'仅记录')
+ def test_plan_match_is_recorded_without_favorite(self):
   p=self.draft();self.w.plan(dict(id=p['id'],action='activate'));self.wait();current=self.w.records('plans')[0];sent=[]
   self.m.notifier.send=lambda title,body:(sent.append((title,body)) or ('平台已接收','受控通道'))
   id=self.m.notify_event('518880','跟踪方案','测试通知','plan:'+p['id']+':'+str(current['revision'])+':518880:'+now_cn().date().isoformat(),True)
-  self.m.flush_notifications();self.assertEqual(len(sent),1);self.assertEqual(next(e for e in self.m.store.events() if e['id']==id)['delivery'],'平台已接收');self.assertFalse(self.m.store.watches())
+  self.m.flush_notifications();self.assertFalse(sent);self.assertEqual(next(e for e in self.m.store.events() if e['id']==id)['delivery'],'仅记录');self.assertFalse(self.m.store.watches())
  def test_new_hits_merge_to_one_notification_per_scan(self):
   from unittest.mock import patch
   p=self.draft()
   with patch('etfmonitor.workbench.session',return_value='intraday'):
    # Explicit pool with several matching codes: one digest, individual records.
    p=self.w.plan(dict(id=p['id'],title='多个命中',thesis='合并通知',scope='codes',codes=['159516','518880','513120'],conditions=[dict(field='amount',op='>=',value=0)],expires=now_cn().date().isoformat(),notify=True,activate=True));self.wait()
-   events=self.m.store.events();self.assertEqual(len([e for e in events if e['delivery']=='等待发送']),1);self.assertEqual(len([e for e in events if e['code'] is not None]),3)
+   events=self.m.store.events();self.assertEqual(len([e for e in events if e['delivery']=='等待发送']),0);self.assertEqual(len([e for e in events if e['code'] is not None]),3)
    self.w.check(p['id']);self.wait();self.assertEqual(len(self.m.store.events()),4)
  def test_invalid_view_and_frequency(self):
   for v in [dict(codes=['159516','518880'],mode='single'),dict(codes=['159516'],indicators=['FAKE']),dict(codes=['159516'],period='wrong')]:

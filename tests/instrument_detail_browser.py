@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory() as directory:
             page.locator('#history-open').click()
             page.locator('#live-events article').filter(has_text='北证50验收关联记录').wait_for()
             page.get_by_text('历史事件按标的读取',exact=False).first.wait_for()
-            citation=page.locator('#live-events article').filter(has_text='历史事件按标的读取').first
+            citation=page.locator('#live-events article').filter(has_text='北证50验收关联记录').first
             citation.locator('.citation').click()
             assert citation.locator('.source-note').is_visible()
             page.evaluate('refresh()')
