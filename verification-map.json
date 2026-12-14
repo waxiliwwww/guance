@@ -361,6 +361,7 @@
         "etfmonitor/storage.py",
         "web/desk.js",
         "web/daily.js",
+        "web/workbench.js",
         "tests/test_read_cache.py",
         "tests/test_workbench.py"
       ],
@@ -385,7 +386,8 @@
         "etfmonitor/server.py",
         "etfmonitor/storage.py",
         "web/desk.js",
-        "web/daily.js"
+        "web/daily.js",
+        "web/workbench.js"
       ],
       "command": [
         "{python}",

@@ -42,7 +42,9 @@ with tempfile.TemporaryDirectory() as directory:
             page=browser.new_page(viewport={'width':1440,'height':1000})
             errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
             page.goto(url)
+            wait_for(page,'!!state?.workbench')
             page.locator('[data-market-code="bj899050"]').click()
+            wait_for(page,"selected==='bj899050' && !!watch()")
             result={}
             for period in ('day','week','month'):
                 page.locator('[data-period-shortcut="'+period+'"]').click()
@@ -52,6 +54,8 @@ with tempfile.TemporaryDirectory() as directory:
             page.locator('#live-events article').filter(has_text='北证50验收关联记录').wait_for()
             page.get_by_text('历史事件按标的读取',exact=False).first.wait_for()
             wait_for(page,"document.querySelector('#market-summary')?.dataset.ready==='bj899050'")
+            assert page.locator('#wb-favorite').is_hidden()
+            assert '点' in page.locator('#change').inner_text()
             page.screenshot(path=str(out/'bse50.png'),full_page=True)
             page.locator('#search-open').click()
             page.locator('#search').fill('600519')
