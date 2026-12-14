@@ -103,7 +103,7 @@
 | Windows服务硬退出须终止其原生子进程树；未知会话不可静默新建 | tests/test_native_codex.py 的真实子进程/硬退出及ID反例 |
 
 2026-12-11 日常助手扩展：生产codex provider使用原生app-server thread/resume + turn/steer，保持旧native ID，不以取消重跑冒充补充。通用附件工具独立于观策；私人附件和账本在data/assistant下。后台监督和登录启动见SUPERVISOR.md，暂停意图持久化，不重放旧任务、不结束其他来源进程。
-| 运行中补充接收/拒绝/未知分开，跨渠道补充可收到最终回复；旧图不串新话题、停止覆盖待下载输入 | tests/test_agent_steering.py、test_codex_appserver.py、test_channel_dispatch.py |
+| 运行中补充接收/拒绝/未知分开，跨渠道提问在同一会话排队并各回原聊天；旧图不串新话题、停止覆盖待下载输入 | tests/test_agent_steering.py、test_codex_appserver.py、test_channel_dispatch.py |
 | 附件按本人收发，未知发送不重试，下载崩溃可恢复，内容更换不能复用旧回执 | tests/test_attachments.py含真实子进程硬退出与四种手机实收记录 |
 | 监督器退出恢复有退避，外来端口不动，暂停与当前用户登录入口可撤销 | tests/test_supervisor.py真实进程终止恢复与隔离Shortcut读回 |
 
@@ -112,7 +112,7 @@
 
 | 新消息继续已归档的绑定原生会话时，恢复同一ID后才启动一次turn；其他错误不能靠换会话掩盖 | tests/test_codex_appserver.py 归档恢复、权限错误、恢复失败与错误ID反例 |
 
-| 正常收件/成功补充/附件等待不发机械回执；补充记录保留且最终答复到参与渠道 | tests/test_channel_dispatch.py 静默补充与附件等待、重启去重；旧回执回植会失败 |
+| 正常收件/成功补充/附件等待不发机械回执；补充记录保留且最终答复只回原聊天 | tests/test_channel_dispatch.py 静默补充与附件等待、重启去重；旧回执回植会失败 |
 
 | 微信QQ不转发模型过程事件；人设以接话体现，背景资料不默认复述 | test_channel_dispatch的过程消息静默与最终回复测试；真实失败会话分叉重放验收 |
 

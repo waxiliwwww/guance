@@ -33,6 +33,15 @@ class UpdateTests(unittest.TestCase):
    with self.assertRaises(TypeError):personal_updates.send_update('qq','旧接口未声明通知用途','old')
    send.assert_not_called()
 
+ def test_inflight_update_cannot_mirror_the_other_inbox(self):
+  import runtime_client
+  active={'status':'running','idempotency_key':'weixin:inbox-id'}
+  with patch.object(runtime_client,'jobs',return_value=[active]),patch.object(notifications,'deliver',return_value=[]) as send:
+   with self.assertRaises(ValueError):personal_updates.send_update('qq','结论','same-task','conclusion',session_id='shared')
+   send.assert_not_called()
+   personal_updates.send_update('weixin','结论','same-task','conclusion',session_id='shared')
+   send.assert_called_once_with('agent-update:same-task','结论',('weixin',),history_channel='weixin')
+
  def test_real_owner_decision_can_notify(self):
   with tempfile.TemporaryDirectory() as t,patch.object(notifications,'DB',Path(t)/'delivery.sqlite'),patch.object(shared_history,'DB',Path(t)/'history.sqlite'),patch.object(notifications,'send_qq') as send:
    result=personal_updates.send_update('qq','这个数据源需要你登录后才能继续。','owner-decision','blocked',True)

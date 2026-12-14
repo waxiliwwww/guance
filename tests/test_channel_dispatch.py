@@ -197,15 +197,32 @@ class DispatchTests(unittest.TestCase):
             corrections.append((prompt,images));return {'status':'accepted','accepted':True}
         with patch.object(ControlledHarness,'steer',steer,create=True):
             first=self.add('weixin','BLOCK');self.until(lambda:bool(self.seen))
-            correction=self.add('qq','改用新的条件');self.until(lambda:self.row('qq',correction)['status']=='steered')
+            correction=self.add('weixin','改用新的条件');self.until(lambda:self.row('weixin',correction)['status']=='steered')
             self.assertEqual(len(self.store.jobs()),1);self.assertEqual(len(corrections),1)
-            self.assertIn('改用新的条件',corrections[0][0]);self.assertIsNone(self.row('qq',correction)['reply'])
+            self.assertIn('改用新的条件',corrections[0][0]);self.assertIsNone(self.row('weixin',correction)['reply'])
             self.assertEqual(self.deliveries,[])
             self.assertTrue(any(x['text']=='改用新的条件' for x in shared_history.recent()))
-            dispatch.migrate(self.inboxes['qq']);self.pump();self.assertEqual(len(corrections),1)
-            self.gate.set();self.until(lambda:self.sent('weixin',first) and any(d['channel']=='qq' and d['id'].startswith('followup-result:') for d in self.deliveries))
-            self.assertEqual(sum(d['id']==correction for d in self.deliveries),0)
-            self.assertEqual(sum(d['channel']=='qq' and d['id'].startswith('followup-result:') for d in self.deliveries),1)
+            dispatch.migrate(self.inboxes['weixin']);self.pump();self.assertEqual(len(corrections),1)
+            self.gate.set();self.until(lambda:self.sent('weixin',first))
+            self.assertEqual([(d['channel'],d['id']) for d in self.deliveries],[('weixin',first)])
+
+    def test_other_inbox_queues_its_own_question_and_old_mirror_is_retired(self):
+        first=self.add('weixin','BLOCK');self.until(lambda:bool(self.seen))
+        first_job=self.row('weixin',first)['agent_job_id']
+        mirror='followup-result:'+first_job
+        db=self.inboxes['qq']
+        db.execute("INSERT INTO inbox(id,body,status,received,agent_job_id) VALUES (?,?,?,?,?)",
+                   (mirror,json.dumps({'text':'旧补充'}),'agent_running',time.time(),first_job))
+        db.commit();dispatch.migrate(db)
+        question=self.add('qq','独立的新问题')
+        self.until(lambda:self.row('qq',question)['status']=='agent_queued')
+        self.assertEqual(self.row('qq',mirror)['status'],'cancelled')
+        self.assertEqual(self.deliveries,[])
+        self.gate.set();self.until(lambda:self.sent('weixin',first) and self.sent('qq',question))
+        self.assertEqual({(d['channel'],d['id']) for d in self.deliveries},{('weixin',first),('qq',question)})
+        self.assertEqual(len(self.deliveries),2)
+        self.assertEqual(self.seen[1]['native'],self.seen[0]['native'])
+        self.assertEqual(self.seen[1]['prior'],['BLOCK'])
 
     def test_dsh_goal_keeps_legacy_budget_and_returns_to_each_original_inbox(self):
         from agent_runtime.dsh import DshAdapter

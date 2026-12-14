@@ -14,7 +14,10 @@ def migrate(db):
  if 'progress_cursor' not in columns:db.execute('ALTER TABLE inbox ADD COLUMN progress_cursor INTEGER NOT NULL DEFAULT 0')
  db.execute("UPDATE inbox SET status='pending' WHERE status IN ('processing','attachment_loading')")
  db.execute("UPDATE inbox SET ack_status='send_unknown' WHERE ack_status='sending'")
- db.execute("UPDATE inbox SET status='send_unknown' WHERE status='sending'");db.commit()
+ db.execute("UPDATE inbox SET status='send_unknown' WHERE status='sending'")
+ # Keep historic delivery records. Retire only pending copies of another inbox's reply.
+ db.execute("UPDATE inbox SET status='cancelled' WHERE id LIKE 'followup-result:%' AND status IN ('agent_following','agent_running','agent_queued')")
+ db.commit()
 def state_db():
  p=DATA/'agent-runtime'/'channel-state.sqlite';p.parent.mkdir(parents=True,exist_ok=True)
  db=sqlite3.connect(p,timeout=15);db.execute('CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY,value TEXT)');return db
@@ -172,29 +175,28 @@ def pending(db,channel,text_of,deliver,row):
   deliver(row,'附件没收成功，暂时还看不到内容。'+context.get('text',''), 'attachment_failed');return
  images=context.get('image_paths',[])
  body=(text or '请查看这份附件，并根据当前对话协助处理。')+('\n'+context['text'] if context.get('text') else '')
- prompt=row['agent_prompt'] or ('当前回复渠道：'+channel+'。用户要求发送文件时可用send_file回复到此渠道。\n'+prompt_for(body,key))
+ prompt=row['agent_prompt'] or ('当前回复渠道：'+channel+'。只在此渠道答复或发送这次任务的更新。用户要求发送文件时可用send_file回复到此渠道。\n'+prompt_for(body,key))
  config=json.loads(row['agent_config']) if row['agent_config'] else model_runtime.config(False)
  db.execute('UPDATE inbox SET agent_prompt=?,agent_session=?,agent_config=? WHERE id=?',(prompt,key,json.dumps(config),row['id']));db.commit()
  session=runtime_client.ensure_session(key,config)
+ request_id=channel+':'+row['id']
  running=next((j for j in runtime_client.jobs(session['id']) if j['status']=='running'),None)
+ # Only steer a running request from this inbox. Other channels share the
+ # conversation, but their messages get their own reply and stay in order.
  # /goal must reach the adapter's run entry, where native activation is verified.
- # Steering it would only append prose to an existing turn and skip activation.
  explicit_goal=bool(text.split() and text.split()[0].lower()=='/goal')
- target=None if explicit_goal else row['steer_target'] or (running['id'] if running else None)
+ same_channel=running and (running.get('idempotency_key') or '').startswith(channel+':') and running['idempotency_key']!=request_id
+ target=None if explicit_goal else row['steer_target'] or (running['id'] if same_channel else None)
  if target:
   db.execute('UPDATE inbox SET steer_target=? WHERE id=?',(target,row['id']));db.commit()
   receipt=runtime_client.request('/jobs/steer',{'id':target,'request_id':channel+':'+row['id'],'prompt':prompt,'images':images})['steer']
   if receipt['status'] in ('accepted','unknown'):
    if receipt['status']=='accepted':
-    # A correction from the other channel follows the final result there too.
-    # One result subscription per job/channel, regardless of correction count.
-    if not db.execute('SELECT 1 FROM inbox WHERE agent_job_id=?',(target,)).fetchone():
-     db.execute("INSERT OR IGNORE INTO inbox(id,body,status,received,agent_job_id,agent_session,ack_status) VALUES (?,?,?,?,?,?,?)",('followup-result:'+target,row['body'],'agent_following',row['received'],target,key,None));db.commit()
     shared_history.record(channel,row['id'],text,'',row['received'])
     db.execute("UPDATE inbox SET status='steered',reply=NULL,error=NULL WHERE id=?",(row['id'],));db.commit()
    else:deliver(row,'刚才那条补充还不能确认是否传过去了，先别重复发。', 'steer_unknown')
    return
- job=runtime_client.submit(prompt,key,channel+':'+row['id'],config,images=images)
+ job=runtime_client.submit(prompt,key,request_id,config,images=images)
  db.execute("UPDATE inbox SET status='agent_queued',agent_job_id=?,error=NULL WHERE id=?",(job['id'],row['id']));db.commit()
 
 def send_progress_once(db,row,text,ack,expected_status=None):
@@ -216,7 +218,7 @@ def pump(db,channel,text_of,deliver,ack=None,update=None):
    db.execute('UPDATE inbox SET error=? WHERE id=?',('dispatch:'+type(exc).__name__,row['id']));db.commit()
    if ack and not row['ack_status'] and time.time()-row['received']>=8:
     send_progress_once(db,row,'这条消息暂时没处理成功，内容已保存。',ack)
- for row in db.execute("SELECT * FROM inbox WHERE status IN ('agent_queued','agent_running','agent_following') ORDER BY received,id").fetchall():
+ for row in db.execute("SELECT * FROM inbox WHERE status IN ('agent_queued','agent_running') ORDER BY received,id").fetchall():
   try:
    job=runtime_client.get_job(row['agent_job_id'])
    if job['status'] in ('completed','failed','cancelled','interrupted','yielded'):

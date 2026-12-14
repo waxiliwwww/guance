@@ -32,7 +32,7 @@ def analyse(job):
  '区分程序信号/已核验事实/模型判断；不编造价位、不自动交易、不宣称策略合格。sources仅真实查到的来源。'
  '周期观察若没有新且重要的变化，notify=false，仍给简短记录；数据过期/失败不能产生交易建议。'
  'event任务已先发事实通知，此次只补充有价值的研判。test任务只验证工具及通道，明确是联通测试、不是市场信号，notify=true。'
- 'manual按用户问题回答。actions写有依据的操作条件和失效条件，证据不足就明确下一步核查。输出指定JSON。\n'
+ 'manual按用户问题回答。analysis首句给核心结论，只保留一两条会影响判断的依据。actions写明确的观察或操作条件和失效条件。输出指定JSON。\n'
  +json.dumps({key:job[key] for key in ('id','kind','created','expires','payload')},ensure_ascii=False))
  return json.loads(model_runtime.run(prompt,schema=REPO/'assistant'/'analysis.schema.json',read_only=True,request_id='monitor:'+job['id']))
 def failure_reason(exc):
