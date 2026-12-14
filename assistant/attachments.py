@@ -372,6 +372,16 @@ def _upload_weixin(data, owner, image):
     media = dict(encrypt_query_param=headers['x-encrypted-param'], aes_key=base64.b64encode(key.hex().encode()).decode(), encrypt_type=1)
     return dict(type=2, image_item={'media':media,'mid_size':len(encrypted)}) if image else dict(type=4, file_item={'media':media,'len':str(len(data))})
 
+def send_reply_image(session_id, channel, path, *, caption=''):
+    """One optional image scoped to the running owner chat reply."""
+    import runtime_client
+    active=next((job for job in runtime_client.jobs(session_id) if job['status']=='running'),None) if session_id else None
+    origin=((active or {}).get('idempotency_key') or '').partition(':')[0]
+    if origin not in ('weixin','qq') or origin!=channel:
+        raise AttachmentError('reply_image_requires_origin_channel')
+    return send_file(channel,path,request_id='reply-image:'+active['id'],caption=caption,image=True,explicit=True)
+
+
 def send_file(channel, path, *, request_id, caption='', image=None, explicit=False):
     """Explicit owner-only send. Same ID is never automatically sent twice.
 

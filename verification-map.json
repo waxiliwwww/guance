@@ -116,6 +116,16 @@
       "timeout": 45
     },
     {
+      "id": "chat-attachments",
+      "inputs": [
+        "assistant/attachments.py",
+        "assistant/attachment_transport.py",
+        "tests/test_attachments.py"
+      ],
+      "command": ["{python}", "-m", "unittest", "tests.test_attachments"],
+      "timeout": 60
+    },
+    {
       "id": "personal-tools",
       "packages": [
         "mcp"

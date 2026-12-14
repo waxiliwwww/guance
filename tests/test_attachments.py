@@ -20,6 +20,27 @@ class AttachmentTests(unittest.TestCase):
     def tearDown(self):
         for p in reversed(self.patches):p.stop()
         self.temp.cleanup()
+    def test_optional_reply_image_uses_one_stable_slot_in_the_origin_chat(self):
+        import runtime_client
+        path=a.WORKSPACE/'chart.png'
+        path.write_bytes(png())
+        active={'id':'one','status':'running','idempotency_key':'qq:original'}
+        with patch.object(runtime_client,'jobs',return_value=[active]),patch.object(a,'_owner',return_value='owner'),patch.object(a,'_qq_api',side_effect=[{'file_info':'accepted'},{}]) as send:
+            with self.assertRaisesRegex(a.AttachmentError,'origin_channel'):
+                a.send_reply_image('same-conversation','weixin',path)
+            with self.assertRaisesRegex(a.AttachmentError,'origin_channel'):
+                a.send_reply_image('','qq',path)
+            send.assert_not_called()
+            receipt=a.send_reply_image('same-conversation','qq',path)
+            self.assertEqual(receipt['status'],'sent')
+            repeat=a.send_reply_image('same-conversation','qq',path)
+            self.assertTrue(repeat['reused'])
+            self.assertEqual(send.call_count,2)
+        with patch.object(runtime_client,'jobs',return_value=[active]),patch.object(a,'_owner',return_value='owner'):
+            other=a.WORKSPACE/'not-image.txt';other.write_text('文字',encoding='utf8')
+            with self.assertRaisesRegex(a.AttachmentError,'invalid_image_content'):
+                a.send_reply_image('same-conversation','qq',other)
+
     def test_plain_text_has_no_storage_or_network_side_effect(self):
         with patch.object(a,'_owner') as owner,patch.object(a,'connect') as db,patch.object(a,'exchange') as network:
             self.assertEqual(a.receive('qq',{'text':'hello'}),[])
