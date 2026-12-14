@@ -25,6 +25,24 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
 #independent-evidence td{color:#d7e3ef}#independent-evidence td:not(:first-child):not(:last-child){white-space:nowrap;min-width:64px}#independent-evidence td:last-child{min-width:220px;max-width:340px}#independent-evidence th{color:#b7cadf}
 #assistant-monitor-open{font-size:13px;padding:6px 10px;white-space:nowrap}#assistant-monitor-detail{width:min(650px,calc(100vw - 36px));max-height:85vh;overflow:auto;box-sizing:border-box}#assistant-monitor-detail p{white-space:pre-wrap;overflow-wrap:anywhere}#assistant-monitor-detail details{color:#b9c9dc}#assistant-last-delivery{font-size:13px;color:#a8bdd5}@media(max-width:500px){#assistant-monitor-open{font-size:12px;padding:5px 7px}header{gap:8px}}
 
-#history-dialog{box-sizing:border-box;width:min(660px,calc(100vw - 32px));max-height:80vh}
-#history-dialog .dialog-head{margin-bottom:10px}
+.chart-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+#chart-timeline{grid-column:auto;margin:0;min-width:0;align-self:start}
+#chart-timeline .list-head{padding:8px 12px;gap:4px 10px;flex-wrap:nowrap}
+#timeline-instrument{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted)}
+#chart-timeline h2{white-space:nowrap;font-size:15px}
+#chart-timeline #live-events{max-height:170px;overflow:auto;overflow-wrap:anywhere;padding:0 12px}
+#chart-timeline .timeline-item{grid-template-columns:38px minmax(0,1fr);gap:12px;padding:8px 0}
+#chart-timeline .timeline-item time,#chart-timeline .timeline-item .event-type{font-size:11px}
+#chart-timeline .timeline-item .event-type{display:inline}
+#chart-timeline .timeline-item h3{font-size:13px;margin:0 0 2px}
+#chart-timeline .timeline-item p{font-size:12px;line-height:1.55}
+#chart-timeline .timeline-item:before{left:40px;top:15px;width:5px;height:5px}
+#chart-timeline .timeline-item:after{left:42px;top:23px;bottom:-4px}
+#chart-timeline .timeline-empty{padding:0 12px}
+@media(min-width:1280px){
+ .chart-workspace:not(:has(.comparison)){grid-template-columns:minmax(0,1fr) minmax(245px,18%);align-items:start}
+ .chart-workspace:not(:has(.comparison)) #chart-timeline{grid-column:2;grid-row:1}
+ .chart-workspace:not(:has(.comparison)) #live-charts{grid-column:1;grid-row:1}
+ .chart-workspace:not(:has(.comparison)) #chart-timeline #live-events{max-height:510px}
+}
 #watch-remove{padding:5px 8px;font-size:13px}

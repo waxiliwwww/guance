@@ -37,7 +37,9 @@ function observationSummary(body){
  return sentence.length<=96?sentence:sentence.slice(0,95)+'…';
 }
 function timelineEntries(code){
- const records=(instrumentEvents.get(code)?.rows||state.events).filter(e=>e.code===code&&!['测试','数据异常'].includes(e.kind)&&/条件|策略|接近|确认|失效|跟踪/.test(e.kind)).slice(0,35);
+ const byId=new Map((instrumentEvents.get(code)?.rows||[]).map(e=>[e.id,e]));
+ for(const e of state.events){if(e.code===code)byId.set(e.id,e)}
+ const records=[...byId.values()].filter(e=>!['测试','数据异常'].includes(e.kind)&&/条件|策略|接近|确认|失效|跟踪/.test(e.kind)).sort((a,b)=>b.id-a.id).slice(0,35);
  const entries=records.map(e=>{
   const lines=e.body.split('\n');
   const title=e.kind==='观察条件'?lines[0].split(' · ')[0]:e.kind==='跟踪方案'?lines[0]:e.kind;
@@ -56,21 +58,22 @@ function timelineEntries(code){
   }
  }
  for(const p of state.workbench?.plans||[]){if(!(p.scope==='all'||p.scope==='watchlist'&&state.watches.some(x=>x.code===code&&!x.ephemeral)||p.scope==='group'&&metadata(code).group_name===p.group||p.codes.includes(code)))continue;entries.push({id:'plan-'+p.id,time:p.updated,type:'方案变更',title:p.title+' · '+({draft:'待启用',active:'跟踪中',paused:'已暂停',archived:'已归档'}[p.status]),body:p.conditions.map(c=>(typeof fieldLabels!=='undefined'?fieldLabels[c.field]:c.field)+' '+c.op+' '+c.value).join('；'),source:p.thesis+'\n方案版本 '+p.revision+' · 有效至 '+p.expires})}
- return entries.sort((a,b)=>a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
+ return entries.sort((a,b)=>b.time.localeCompare(a.time)||b.id.localeCompare(a.id));
 }
-function renderLiveTimeline(){const panel=$('history-dialog');if(!state||!panel.open)return;const code=panel.dataset.code,events=timelineEntries(code),host=$('live-events');if(host.dataset.code!==code){host.replaceChildren();host.dataset.code=code}const existing=new Map([...host.children].map(el=>[el.dataset.key,el]));
+function renderLiveTimeline(){
+ if(!state||!selected)return;
+ const panel=$('chart-timeline'),code=selected,events=timelineEntries(code),host=$('live-events');
+ $('timeline-instrument').textContent=watch()?.name||code;
+ if(host.dataset.code!==code){host.replaceChildren();host.dataset.code=code;host.scrollTop=0}
+ const existing=new Map([...host.children].map(el=>[el.dataset.key,el]));
  events.forEach((e,i)=>{const key=e.id,old=existing.get(key),row=old||document.createElement('article');const open=old?.querySelector('.citation')?.getAttribute('aria-expanded')==='true';const html=`<time datetime="${esc(e.time)}">${e.time.slice(0,10)!==state.server_time.slice(0,10)?'<small>'+esc(e.time.slice(5,10))+'</small>':''}${esc(e.time.slice(11,16))}</time><div><h3>${esc(e.title)}<span class="event-type">${esc(e.type)}</span></h3><p>${esc(e.body)}${e.source?'<button class="citation" aria-label="查看引用 '+(i+1)+'" aria-expanded="'+open+'">['+(i+1)+']</button>':''}</p>${e.source?'<p class="source-note" '+(open?'':'hidden')+'>'+esc(e.source)+(e.url?'<br><a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">原始来源 ↗</a>':'')+'</p>':''}</div>`;
- if(row.dataset.content!==JSON.stringify({...e,index:i})){row.innerHTML=html;row.dataset.content=JSON.stringify({...e,index:i})}row.dataset.key=key;if(!old){row.className='timeline-item is-new';row.addEventListener('animationend',()=>row.classList.remove('is-new'),{once:true})}host.append(row);existing.delete(key)});for(const row of existing.values())row.remove();
+ if(row.dataset.content!==JSON.stringify({...e,index:i})){row.innerHTML=html;row.dataset.content=JSON.stringify({...e,index:i})}row.dataset.key=key;if(!old){row.className='timeline-item is-new';row.addEventListener('animationend',()=>row.classList.remove('is-new'),{once:true})}const position=host.children[i];if(position!==row)host.insertBefore(row,position||null);existing.delete(key)});for(const row of existing.values())row.remove();
  let empty=panel.querySelector('.timeline-empty');
  if(!empty){empty=document.createElement('p');empty.className='timeline-empty sub';host.after(empty)}
  const history=instrumentEvents.get(code);
  empty.hidden=events.length>0&&!history?.error;
  empty.textContent=history?.pending||!history?'正在读取关联记录…':history.error?'关联记录暂时无法读取':'暂无已保存的关联记录';
 }
-$('history-open').onclick=()=>{
- const panel=$('history-dialog');panel.dataset.code=selected;
- panel.showModal();renderLiveTimeline();loadInstrumentEvents(selected);
-};
 $('live-events').onclick=e=>{const b=e.target.closest('.citation');if(b){const note=b.closest('.timeline-item').querySelector('.source-note');note.hidden=!note.hidden;b.setAttribute('aria-expanded',String(!note.hidden))}};
 
 focus=async function(code){if(!state.watches.some(w=>w.code===code))return;selected=code;renderList();renderDetail();await plot()};
