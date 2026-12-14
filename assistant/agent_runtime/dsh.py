@@ -25,7 +25,12 @@ class DshAdapter:
                     'owner_exit_cleanup': 'windows_job_kill_on_close'}
 
     def __init__(self, executable=None, profile='guance-headless'):
-        self.executable = str(executable or shutil.which('dsh') or '')
+        found = executable or shutil.which('dsh')
+        if not found:
+            root = Path(os.environ.get('APPDATA', '')) / 'DSH Desktop/host-commands/desktop/generations'
+            candidates = sorted(root.glob('*/bin/dsh.cmd'), key=lambda p: p.stat().st_mtime, reverse=True)
+            found = candidates[0] if candidates else None
+        self.executable = str(found or '')
         self.profile = profile
 
     def overlay(self, request):
