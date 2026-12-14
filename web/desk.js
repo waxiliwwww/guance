@@ -175,7 +175,11 @@ function showSupportObservation(support){
 }
 // Include the observed band in the price axis without drawing another indicator.
 const supportBoundsIndicator='support_observation_bounds';
-klinecharts.registerIndicator({name:supportBoundsIndicator,shortName:'',series:'price',visible:false,figures:[],calc:()=>[]});
+klinecharts.registerIndicator({
+ name:supportBoundsIndicator,shortName:'',series:'price',visible:false,
+ figures:[{key:'low',type:'line'},{key:'high',type:'line'}],
+ calc:(bars,indicator)=>bars.map(()=>indicator.extendData)
+});
 
 klinecharts.registerOverlay({
  name:'supportObservation',totalStep:5,needDefaultPointFigure:false,needDefaultXAxisFigure:false,needDefaultYAxisFigure:false,
@@ -234,9 +238,12 @@ function drawSupportObservation(code){
   if(hasBounds)row.c.removeIndicator('candle_pane',supportBoundsIndicator);
   return;
  }
- const bounds={name:supportBoundsIndicator,minValue:current.low,maxValue:current.high};
- if(hasBounds)row.c.overrideIndicator(bounds,'candle_pane');
- else row.c.createIndicator(bounds,true,{id:'candle_pane'});
+ const bounds={low:current.low,high:current.high};
+ if(!hasBounds||row.supportBounds?.low!==bounds.low||row.supportBounds?.high!==bounds.high){
+  if(hasBounds)row.c.removeIndicator('candle_pane',supportBoundsIndicator);
+  row.c.createIndicator({name:supportBoundsIndicator,extendData:bounds},true,{id:'candle_pane'});
+  row.supportBounds=bounds;
+ }
  const date=current.day===state.server_time.slice(0,10)?'':current.day.slice(5)+' ';
  row.c.createOverlay({id:'current-support',groupId:'support-observation',name:'supportObservation',lock:true,
   points:[current.center,current.low,current.high,current.price].map(value=>({timestamp:marker.timestamp,value})),

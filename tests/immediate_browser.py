@@ -77,8 +77,10 @@ def main():
      assert p.locator('#chart-timeline').bounding_box()['height']>before+100
      wait(p,"""()=>{
       const c=deskCharts.get(selected).c, pane=c.getDom('candle_pane');
+      const bounds=c.getIndicatorByPaneId('candle_pane','support_observation_bounds');
       const y=c.convertToPixel({value:.5280270372546969},{paneId:'candle_pane'}).y;
-      return y>0&&y<pane.getBoundingClientRect().height;
+      return bounds?.result.some(r=>Math.abs(r.low-.5280270372546969)<1e-8&&Math.abs(r.high-.5619729627453032)<1e-8)
+          &&y>0&&y<pane.getBoundingClientRect().height;
      }""")
      point=p.evaluate("""()=>{
       const c=deskCharts.get(selected).c, rect=c.getDom('candle_pane').getBoundingClientRect();
