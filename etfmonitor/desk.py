@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 from statistics import mean,pstdev,median
 from .auction import fetch_tdx
 from .read_cache import ReadCache
-from .market import CN,now_cn,get_text,symbol_for,validate_prices,quote_ready,session,minute_samples,daily_bars
+from .market import INDEXES,CN,now_cn,get_text,symbol_for,validate_prices,quote_ready,session,minute_samples,daily_bars
 
 PERIODS=('intraday','1','5','15','30','60','day','week','month','year')
 INDICATORS=('MA','BOLL','VOL','MACD','RSI','KDJ','ATR','CCI','ROC','OBV')
@@ -68,7 +68,33 @@ class Desk:
     def bars(self,code,period='day',adjust='qfq'):
         symbol_for(code)
         if period not in PERIODS or adjust not in ('qfq','hfq','none'):raise ValueError('周期或复权参数无效。')
-        return self.display.fetch('chart:'+code+':'+period+':'+adjust,lambda:self._load_bars(code,period,adjust),fallback=lambda:self._saved_history(code,period,adjust))
+        return self.display.fetch('chart:'+code+':'+period+':'+adjust,lambda:self._load_bars(code,period,adjust),fallback=lambda:self._saved_history(code,period,adjust),
+                                  accept_cached=(lambda d:len(d.get('bars',[]))>1) if code in INDEXES and period in ('day','week','month','year') else None)
+    def _index_history(self,code):
+        """Display-only index fallback. The index itself has no adjustment basis."""
+        try:
+            if code=='bj899050':
+                raise ValueError('北证50的腾讯日线数据不完整')
+            rows=daily_bars(code,'none',640,get_text)
+            if len(rows)<2:raise ValueError('指数历史日线不足')
+            return dict(bars=rows,source='腾讯公开行情')
+        except (ValueError,TypeError,KeyError,IndexError):
+            market='1' if code.startswith('sh') else '0'
+            params=dict(secid=market+'.'+code[-6:],klt=101,fqt=0,lmt=640,end='20500101',
+                        fields1='f1,f2,f3',fields2='f51,f52,f53,f54,f55,f56')
+            payload=json.loads(get_text('https://push2his.eastmoney.com/api/qt/stock/kline/get?'+urlencode(params)))
+            data=payload.get('data') or {}
+            if str(data.get('code'))!=code[-6:]:raise ValueError('指数历史行情代码不匹配')
+            rows=[]
+            for line in data.get('klines',[]):
+                day,op,close,high,low,volume=line.split(',')
+                datetime.strptime(day,'%Y-%m-%d')
+                row=dict(date=day,open=float(op),close=float(close),high=float(high),low=float(low),volume=float(volume),price_basis='day')
+                validate_prices(row);rows.append(row)
+            dates=[row['date'] for row in rows]
+            if len(dates)<2 or dates!=sorted(set(dates)):raise ValueError('指数历史日线不足或日期异常')
+            return dict(bars=rows,source='东方财富 · 指数日线')
+
     def _saved_history(self,code,period,adjust):
         if not self.monitor or period not in ('day','week','month','year') or adjust=='hfq':return None
         old=self.monitor.store.cache(code);history=old.get('bars',[])
@@ -107,7 +133,7 @@ class Desk:
         symbol=symbol_for(code)
         if period not in PERIODS or adjust not in ('qfq','hfq','none'):raise ValueError('周期或复权参数无效。')
         key=(code,period,adjust)
-        actual=adjust;rows=[]
+        actual=adjust;rows=[];label='腾讯公开行情'
         if period=='intraday':
             provider=getattr(self.monitor,'market',None)
             data=provider.samples(code) if hasattr(provider,'samples') else minute_samples(code,get_text);day=data['date']
@@ -121,7 +147,14 @@ class Desk:
             if period.isdigit():
                 field='m'+period;raw=json.loads(get_text('https://ifzq.gtimg.cn/appstock/app/kline/mkline?param='+symbol+','+field+',,320'))['data'][symbol];source=raw.get(field,[]);actual='none';kind=period+'分钟K'
             else:
-                source=daily_bars(code,adjust,640,get_text);actual=adjust if source[0]['price_basis']!='day' else 'none';kind={'day':'日K','week':'周K','month':'月K','year':'年K'}[period]
+                if code in INDEXES:
+                    data=self.display.fetch('index-daily:'+code,lambda:self._index_history(code))
+                    source=data['bars'];label=data['source'];actual='none'
+                    if data.get('stale'):raise ValueError(data['refresh_error'])
+                else:
+                    source=daily_bars(code,adjust,640,get_text)
+                    actual=adjust if source[0]['price_basis']!='day' else 'none'
+                kind={'day':'日K','week':'周K','month':'月K','year':'年K'}[period]
             for f in source:
                 date=f[0] if period.isdigit() else f['date']
                 stamp=datetime.strptime(date,'%Y%m%d%H%M').replace(tzinfo=CN) if period.isdigit() else datetime.strptime(date,'%Y-%m-%d').replace(hour=15,tzinfo=CN)
@@ -136,7 +169,7 @@ class Desk:
         if not rows:raise ValueError('该周期暂无可用行情。')
         if any(rows[i]['timestamp']>=rows[i+1]['timestamp'] for i in range(len(rows)-1)):raise ValueError('行情时间顺序异常。')
         for row in rows:validate_prices(row)
-        result=dict(code=code,period=period,kind=kind,adjust=actual,requested_adjust=adjust,source='腾讯公开行情',fetched_at=now_cn().isoformat(),bars=rows,indicators=indicators(rows),volume_unit='手',last_bar_may_be_incomplete=True)
+        result=dict(code=code,period=period,kind=kind,adjust=actual,requested_adjust=adjust,source=label,fetched_at=now_cn().isoformat(),bars=rows,indicators=indicators(rows),volume_unit='手',last_bar_may_be_incomplete=True)
         if period=='intraday':
             q=self.monitor.store.cache(code).get('quote',{}) if self.monitor else {}
             if q.get('date')==rows[-1]['date'][:10]:result['previous']=q['previous']
@@ -156,10 +189,10 @@ class Desk:
     def _load_overview(self,code):
 
         symbol=symbol_for(code);q=self.monitor.store.cache(code).get('quote')
-        if not q:raise ValueError('尚无报价。')
-        result=dict(code=code,date=q['date'],returns={},activity=None,errors={})
+        if not q or not any(w['code']==code for w in self.monitor.store.watches()):q=self.quote(code)
+        result=dict(code=code,date=q['date'],quote=q,returns={},activity=None,errors={})
         try:
-            d=self.bars(code,'day','qfq');bars=d['bars'];result.update(stale=d.get('stale',False),data_as_of=d.get('data_as_of'))
+            d=self.bars(code,'day','qfq');bars=d['bars'];result.update(stale=bool(d.get('stale') or q.get('stale')),data_as_of=d.get('data_as_of'))
             if bars[-1]['date'][:10]!=q['date']:raise ValueError('日线与报价日期未对齐。')
             if len(bars)<2 or abs(bars[-2]['close']-q['previous'])>=0.00051:raise ValueError('近期涨幅的复权基准尚未对齐。')
             aligned=bars[:-1]+[{**bars[-1],'close':q['price'],'date':q['timestamp']}]

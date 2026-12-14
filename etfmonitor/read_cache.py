@@ -21,7 +21,7 @@ class ReadCache:
         if self.store:
             with self.store.connect() as db:db.execute('INSERT OR REPLACE INTO display_cache VALUES (?,?)',(key,json.dumps(data,ensure_ascii=False,allow_nan=False)))
         return data
-    def fetch(self,key,load,ttl=30,fallback=None):
+    def fetch(self,key,load,ttl=30,fallback=None,accept_cached=None):
         with self.lock:lock=self.locks.setdefault(key,threading.Lock())
         with lock:
             old=self.memory.get(key)
@@ -33,7 +33,7 @@ class ReadCache:
                 if data is None and fallback:
                     data=fallback()
                     if data is not None:data=self.save(key,data)
-                if data is None:raise
+                if data is None or (accept_cached and not accept_cached(data)):raise
                 data=copy.deepcopy(data);data.update(stale=True,refresh_error=str(e),last_attempt_at=now_cn().isoformat())
             self.memory[key]=dict(at=time.monotonic(),data=data)
             return copy.deepcopy(data)

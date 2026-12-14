@@ -7,7 +7,7 @@ import os
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
-from .market import TencentMarket
+from .market import TencentMarket,symbol_for
 from .notify import PushPlus
 from .service import Monitor
 from .storage import Store
@@ -63,6 +63,11 @@ def make_server(monitor,port=18765):
                 q=parse_qs(urlparse(self.path).query)
                 try:return self.reply(monitor.workbench.revision(q.get('kind',[''])[0],q.get('id',[''])[0],int(q.get('revision',['0'])[0])))
                 except (ValueError,TypeError) as e:return self.reply({'error':str(e)},400)
+            if path=='/api/instrument-events':
+                code=parse_qs(urlparse(self.path).query).get('code',[''])[0]
+                try:symbol_for(code)
+                except ValueError as exc:return self.reply({'error':str(exc)},400)
+                return self.reply(monitor.store.events(code))
             if path=='/api/annotations':return self.reply(monitor.annotations.list())
             if path=='/api/workbench':return self.reply(monitor.workbench.snapshot())
             if path=='/api/assistant/monitor':return self.reply(monitor.proactive.snapshot())

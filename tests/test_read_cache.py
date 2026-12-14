@@ -1,4 +1,4 @@
-import tempfile,unittest
+import tempfile,unittest,json
 from unittest.mock import patch
 from etfmonitor.storage import Store
 from etfmonitor.desk import Desk
@@ -29,4 +29,22 @@ class ReadCacheTests(unittest.TestCase):
    c=ReadCache(Store(d));c.fetch('x',lambda:dict(value=12));c=ReadCache(Store(d))
    def invalid():raise ValueError('bad units')
    self.assertEqual(c.fetch('x',invalid)['value'],12);self.assertEqual(c.peek('x')['value'],12)
+ def test_benchmark_rejects_old_single_bar_cache_and_recovers_full_history(self):
+  with tempfile.TemporaryDirectory() as d:
+   store=Store(d)
+   desk=Desk(type('Monitor',(),{'store':store})())
+   desk.display.save('chart:bj899050:day:qfq',{'bars':[{'date':'2026-12-14'}]})
+   with patch('etfmonitor.desk.get_text',side_effect=OSError('offline')):
+    with self.assertRaises(OSError):desk.bars('bj899050')
+   rows=['2026-12-11,801,810,814,797,100','2026-12-14,821,827,829,820,110']
+   with patch('etfmonitor.desk.get_text',return_value=json.dumps({'data':{'code':'899050','klines':rows}})) as fetch:
+    result=Desk(type('Monitor',(),{'store':store})()).bars('bj899050')
+    self.assertIn('secid=0.899050',fetch.call_args.args[0])
+    self.assertEqual(result['adjust'],'none')
+    self.assertIn('东方财富',result['source'])
+    self.assertEqual([row['close'] for row in result['bars']],[810,827])
+   with patch('etfmonitor.desk.get_text',side_effect=OSError('offline')):
+    restored=Desk(type('Monitor',(),{'store':store})()).bars('bj899050')
+    self.assertTrue(restored['stale'])
+    self.assertEqual(len(restored['bars']),2)
 if __name__=='__main__':unittest.main()

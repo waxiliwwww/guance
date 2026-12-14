@@ -351,6 +351,47 @@
         "tests.test_learning_control"
       ],
       "timeout": 30
+    },
+    {
+      "id": "instrument-detail",
+      "inputs": [
+        "etfmonitor/desk.py",
+        "etfmonitor/read_cache.py",
+        "etfmonitor/server.py",
+        "etfmonitor/storage.py",
+        "web/desk.js",
+        "web/daily.js",
+        "tests/test_read_cache.py",
+        "tests/test_workbench.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_read_cache",
+        "tests.test_workbench"
+      ],
+      "timeout": 70
+    },
+    {
+      "id": "instrument-detail-browser",
+      "packages": [
+        "playwright"
+      ],
+      "inputs": [
+        "tests/instrument_detail_browser.py",
+        "etfmonitor/desk.py",
+        "etfmonitor/read_cache.py",
+        "etfmonitor/server.py",
+        "etfmonitor/storage.py",
+        "web/desk.js",
+        "web/daily.js"
+      ],
+      "command": [
+        "{python}",
+        "tests/instrument_detail_browser.py"
+      ],
+      "timeout": 200
     }
   ]
 }
