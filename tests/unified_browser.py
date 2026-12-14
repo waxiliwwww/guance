@@ -53,11 +53,18 @@ def main():
      exported=json.loads(Path(download.value.path()).read_text(encoding='utf8'));assert exported==record
     assert jobs[0]!=jobs[1];page.evaluate('scrollTo(0,0)');page.screenshot(path=str(out/'backtest-desktop.png'),full_page=True)
     before=len(m.research.jobs.list()['jobs']);page.locator('#job-codes').fill('600487');page.locator('#job-plan').click();wait(page,"document.querySelector('#job-feedback').textContent.includes('可用的ETF')");assert len(m.research.jobs.list()['jobs'])==before
-    page.locator('[data-workspace="tracking"]').click();page.locator('#note-create').click();page.locator('#wb-title').fill('同页讨论验收');page.locator('#wb-body').fill('记录研究结论，不启用交易');page.locator('#wb-save').click();wait(page,"document.querySelector('#workbench-list').textContent.includes('同页讨论验收')");assert page.url==base+'/'
+    page.locator('[data-workspace="tracking"]').click();page.locator('#plan-create').click()
+    assert page.locator('#wb-scope').input_value()=='watchlist' and not page.is_visible('#wb-group') and not page.is_visible('#wb-codes')
+    page.select_option('#wb-scope','codes');assert page.is_visible('#wb-codes')
+    page.select_option('#wb-scope','group');assert page.is_visible('#wb-group') and not page.is_visible('#wb-codes')
+    page.keyboard.press('Escape')
+    page.locator('#note-create').click();assert page.is_visible('#wb-codes');page.locator('#wb-title').fill('同页讨论验收');page.locator('#wb-body').fill('记录研究结论，不启用交易');page.locator('#wb-save').click();wait(page,"document.querySelector('#workbench-list').textContent.includes('同页讨论验收')");assert page.url==base+'/'
     page.locator('[data-workspace="quote"]').click();assert page.evaluate('selected')=='518850';wait(page,'deskCharts.size===1')
     page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(200);assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(out/'quote-mobile.png'),full_page=True)
     page.locator('[data-workspace="backtest"]').click();page.locator('#job-codes').fill('518850');page.wait_for_timeout(100);assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(out/'backtest-mobile.png'),full_page=True)
-    page.locator('.app-menu summary').click();page.locator('a[href="/monitor"]').click();page.locator('#settings').wait_for(state='visible');assert page.url==base+'/';page.locator('#settings [data-close]').click();assert not errors,errors;browser.close()
+    page.locator('.app-menu summary').click();page.locator('a[href="/monitor"]').click();page.locator('#settings').wait_for(state='visible');assert page.url==base+'/';assert page.is_visible('#interval') and not page.is_visible('#token')
+    page.locator('#settings .push-settings summary').click();assert page.is_visible('#token')
+    page.locator('#settings [data-close]').click();assert not errors,errors;browser.close()
    (out/'result.json').write_text(json.dumps(dict(same_page=True,search_group_persisted=True,frequent_periods_visible=True,desktop_widths=[1440,820,701],mobile_width=390,real_backtest_jobs=jobs,repeat_reused=True,exports_exact=True,unsupported_stock_rejected=True,discussion_saved=True,console_errors=errors),indent=2),encoding='utf8')
    print('PASS unified same-page search/group/periods/selected backtests/discussion/desktop/mobile')
   finally:m.close();server.shutdown();server.server_close()

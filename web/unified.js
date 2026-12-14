@@ -25,13 +25,13 @@ function applyWorkspaceVisibility(){
 function syncWorkspaceContext(){
  if(!state)return;workspaceContext.textContent=watch()?watch().name+' · '+selected:'尚未选择标的';
  if(inlineBacktestReady&&inlineInstrument!==selected){
-  inlineInstrument=selected;$('job-codes').value=selected;currentResearchJob=null;
+  inlineInstrument=selected;$('job-codes').value=selected;currentResearchJob=null;activeResearchJob=null;$('job-error').textContent='';
   $('job-summary-results').hidden=true;$('job-seal').textContent='';$('job-state').textContent='';$('job-identity').textContent='';
   $('job-export').hidden=$('job-resume').hidden=$('job-use-selection').hidden=true;jobMessage('');
  }
  if(workspaceTab==='backtest'&&inlineBacktestReady)syncBacktestContext();
 }
-function syncBacktestContext(){const codes=$('job-codes').value.split(/[,，\s]+/).filter(Boolean);const names=codes.map(c=>(jobCapabilities.instruments?.find(i=>i.code===c)?.name||c)+' '+c);workspaceContext.textContent='回测标的：'+names.slice(0,3).join('、')+(codes.length>3?' 等 '+codes.length+' 只':'');workspaceContext.title=names.join('、');}
+function syncBacktestContext(){const codes=$('job-codes').value.split(/[,，\s]+/).filter(Boolean);const names=codes.map(c=>jobCapabilities.instruments?.find(i=>i.code===c)?.name||c);workspaceContext.textContent=names.slice(0,3).join('、')+(codes.length>3?' 等 '+codes.length+' 只':'');workspaceContext.title=names.join('、');}
 async function switchWorkspace(tab){
  if(!['quote','backtest','tracking'].includes(tab))return;workspaceTab=tab;
  workspaceTabs.querySelectorAll('button').forEach(b=>{const active=b.dataset.workspace===tab;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active))});
@@ -60,7 +60,7 @@ function syncPeriodButtons(){periodButtons.querySelectorAll('button').forEach(b=
 periodButtons.onclick=e=>{const b=e.target.closest('[data-period-shortcut]');if(b){originalPeriod.value=b.dataset.periodShortcut;originalPeriod.dispatchEvent(new Event('change'));periodMenu.open=false}};
 syncPeriodButtons();
 // Route existing secondary entry points into the same workspace.
-for(const a of document.querySelectorAll('a[href="/research"]')){a.textContent='回测';a.onclick=e=>{e.preventDefault();a.closest('details')?.removeAttribute('open');switchWorkspace('backtest')}}
+$('open-chart-prefs').onclick=e=>{e.currentTarget.closest('details').open=false;$('desk-settings-open').click()};
 for(const a of document.querySelectorAll('a[href="/monitor"]'))a.onclick=async e=>{e.preventDefault();a.closest('details')?.removeAttribute('open');try{await openInlineSettings()}catch(error){toast(error.message)}};
 async function openInlineSettings(){
  if(!$('settings')){
@@ -71,7 +71,7 @@ async function openInlineSettings(){
   $('test-notify').onclick=()=>action(async()=>{if($('token').value.trim()){await api('/api/settings',{token:$('token').value.trim()});$('token').value=''}const result=await api('/api/notify/test',{});$('test-result').textContent=result.delivery+'：'+(result.detail||'已提交，发送状态见提醒记录')});
   $('shutdown').onclick=async()=>{if(confirm('退出后台将停止监控，确定退出？')){try{await api('/api/shutdown',{});$('settings').close();toast('后台已退出，页面保留最后记录')}catch(e){toast(e.message)}}};
  }
- const p=state.parameters;$('interval').value=p.interval_seconds;$('band').value=p.band_atr;$('days').value=p.confirm_days;$('token').value='';$('token-state').textContent=state.wechat_configured?'（已保存）':'（未配置）';$('settings').showModal();
+ $('settings').querySelector('details').open=false;$('test-result').textContent='';const p=state.parameters;$('interval').value=p.interval_seconds;$('band').value=p.band_atr;$('days').value=p.confirm_days;$('token').value='';$('token-state').textContent=state.wechat_configured?'（已保存）':'（未配置）';$('settings').showModal();
 }
 document.addEventListener('guance-research-ready',()=>{
  if(!$('job-codes'))return;inlineBacktestReady=true;$('job-mode').value='applicability';jobMode();
@@ -79,7 +79,7 @@ document.addEventListener('guance-research-ready',()=>{
  $('backtest-instruments').innerHTML=(jobCapabilities.instruments||[]).map(x=>`<option value="${x.code}">${esc(x.name)}</option>`).join('');
  $('job-preset').innerHTML='<option value="">选择标的预设…</option><option value="current">当前标的</option><option value="watchlist">我的自选</option>'+jobCapabilities.profiles.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}（${p.count}只）</option>`).join('');
  inlineInstrument='';syncWorkspaceContext();$('job-submit').textContent='开始回测';$('job-plan').textContent='检查数据';
- if(jobCapabilities.costs){const c=jobCapabilities.costs;const note=document.createElement('p');note.className='sub';note.textContent=`固定费用：单边佣金万${(c.commission_each_side*10000).toFixed(2)}；基础滑点 ${c.base_slippage}；压力滑点 ${c.stress_slippage}。两档均计算，结果表默认压力档。`;document.querySelector('.advanced-fields').append(note)}
+ if(jobCapabilities.costs){const c=jobCapabilities.costs;const note=document.createElement('p');note.className='sub';note.textContent=`单边佣金万${(c.commission_each_side*10000).toFixed(2)}；基础滑点 ${c.base_slippage}；压力滑点 ${c.stress_slippage}。`;document.querySelector('.advanced-fields').append(note)}
  $('job-strategy').onchange=()=>renderRuleDescription();
  $('job-form').addEventListener('input',()=>{if(currentResearchJob)jobMessage('参数已修改；下方仍是上次结果，运行后更新。')});
 });
@@ -90,19 +90,22 @@ async function loadInlineBacktest(){
   const response=await fetch('/research');if(!response.ok)throw Error('无法读取回测组件');
   const parsed=new DOMParser().parseFromString(await response.text(),'text/html'),section=parsed.querySelector('.research-jobs');if(!section)throw Error('回测组件缺失');
   backtestPanel.replaceChildren(section);const details=$('research-jobs');details.open=true;$('jobs-title').hidden=true;
-  const heading=document.createElement('div');heading.className='backtest-heading';heading.innerHTML='<div><h2>回测</h2><span class="sub">选标的 → 选策略 → 运行 → 比较结果</span></div><button id="existing-strategies">查看已有策略对比</button>';section.prepend(heading);
+  const heading=document.createElement('div');heading.className='backtest-heading';heading.innerHTML='<button id="existing-strategies">代表池对比</button>';$('job-form').after(heading);
   const fields=section.querySelector('.job-fields'),codes=document.createElement('label');codes.className='backtest-code-field';codes.innerHTML='<span class="code-label-row">回测标的<details class="menu"><summary>批量选择</summary><div class="menu-body"><select id="job-preset" aria-label="标的预设"></select></div></details></span><input id="job-codes" list="backtest-instruments" placeholder="ETF代码；多只用逗号分隔"><datalist id="backtest-instruments"></datalist>';
   fields.prepend(codes);$('job-profile').closest('label').hidden=true;
-  const advanced=document.createElement('details');advanced.className='backtest-advanced';advanced.innerHTML='<summary>研究验证与数据管理</summary><div class="advanced-fields"></div>';
+  const advanced=document.createElement('details');advanced.className='backtest-advanced';advanced.innerHTML='<summary>验证方式与数据</summary><div class="advanced-fields"></div>';
   const advancedBody=advanced.querySelector('div');advancedBody.append($('job-mode').closest('label'),$('job-selection-label'),$('job-refresh-data'),$('job-data-state'),$('job-data-error'));
-  $('job-form').after(advanced);const rule=document.createElement('p');rule.id='rule-description';$('job-strategy-label').append(rule);
+  heading.after(advanced);const rule=document.createElement('p');rule.id='rule-description';$('job-strategy-label').append(rule);
   advancedBody.append($('job-refresh'));const actions=$('job-submit').parentElement;actions.prepend($('job-submit'));
   const insight=document.createElement('div');insight.id='job-insight';$('job-summary-note').after(insight);
   const label=fields.querySelector('label:has(#job-capital)');label.firstChild.textContent='每只初始资金（元）';
   const dataNote=$('job-dataset');dataNote.classList.add('sub');
   $('job-codes').oninput=syncBacktestContext;
+  $('job-export').textContent='导出结果';
+  $('job-history').closest('details').querySelector('summary').textContent='历史任务';
+
   $('job-preset').onchange=()=>{const v=$('job-preset').value;const codes=v==='current'?[selected]:v==='watchlist'?state.watches.filter(w=>!w.ephemeral).map(w=>w.code):jobCapabilities.profiles.find(p=>p.id===v)?.codes;if(codes)$('job-codes').value=codes.join(', ');$('job-preset').value='';$('job-preset').closest('details').open=false;syncBacktestContext()};
-  $('existing-strategies').onclick=showExistingStrategies;
+  $('existing-strategies').onclick=()=>{if($('profile-research'))$('profile-research').hidden=true;showExistingStrategies()};
   const profileButton=document.createElement('button');profileButton.id='profile-results-open';profileButton.textContent='个人适配验证';$('existing-strategies').before(profileButton);profileButton.onclick=openProfileResearch;
   await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/jobs.js';script.onload=resolve;script.onerror=()=>reject(Error('回测控制器加载失败'));document.body.append(script)});
  })();return inlineBacktestLoading;
@@ -112,7 +115,7 @@ async function showExistingStrategies(){
   const list=await api('/api/research/jobs');const source=list.jobs.find(j=>j.status==='completed'&&j.request.profile==='representative'&&j.request.strategies==='all');
   if(!source){jobMessage('尚无完整代表池比较结果。可以从标的预设选择代表ETF，再比较全部策略。');return}
   const value=await api('/api/research/jobs/job?id='+source.job_id);renderResearchJob(value);fillJobRequest(value.request,value.codes);syncBacktestContext();
-  jobMessage('已打开代表池的历史比较。它不代表当前单只标的，也不是新的样本外验证。');
+  jobMessage('');
   $('job-summary-results').scrollIntoView({behavior:'smooth',block:'start'});
  }catch(e){jobMessage(e.message,true)}
 }

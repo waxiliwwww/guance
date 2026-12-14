@@ -128,3 +128,31 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
  .desk-controls>.tabs{display:contents}
  .desk-controls{justify-content:flex-start}
 }
+
+#settings{width:min(450px,94vw);max-height:89dvh;overflow:auto}
+#settings .section-title,#settings .settings-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#settings h2{font-size:18px;margin:0}
+.monitor-parameters{display:grid;grid-template-columns:1fr minmax(90px,38%);gap:12px;align-items:center;margin:18px 0 8px}
+#settings .monitor-parameters>*{margin:0;min-width:0}
+#settings small,#settings .danger{color:#aebfd5;font-size:12px}
+.push-settings{margin:16px 0;padding:10px 0;border-block:1px solid #35475e}
+.push-settings summary,#workspace-backtest summary,#workspace-tracking summary{cursor:pointer;color:#a9caec}
+.push-settings a{display:block;margin-top:12px}
+#settings .primary,#plan-create{background:#335b87;color:white}
+#workspace-backtest p:empty,#job-insight:empty,#workspace-backtest .job-actions:not(:has(button:not([hidden]))){display:none}
+#workspace-backtest .backtest-heading{justify-content:flex-start;gap:6px;flex-direction:row;flex-wrap:wrap;margin-bottom:6px}
+.backtest-heading button,#job-refresh{background:transparent;color:#a9caec;font-size:13px}
+#workspace-context{margin:4px 0 10px;font-weight:600}
+#job-dataset{font-size:12px;margin:10px 0}
+#workspace-tracking article{overflow-wrap:anywhere}
+#workspace-tracking .wb-line span{font-size:12px;color:#a8bed7}
+#workspace-tracking .wb-text{max-height:36vh;overflow:auto;white-space:pre-wrap}
+#wb-editor{max-height:90dvh;overflow:auto}
+@media(max-width:700px){
+ #workspace-backtest .job-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #workspace-backtest .job-fields>label{grid-column:1/-1}
+ #workspace-backtest .job-fields>label:has(#job-start),#workspace-backtest .job-fields>label:has(#job-end){grid-column:span 1}
+ #workspace-backtest .advanced-fields label{flex-wrap:wrap}
+ #workspace-backtest .advanced-fields select{max-width:100%}
+ #workspace-tracking .tabs{flex-wrap:wrap}
+}

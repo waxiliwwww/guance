@@ -10,6 +10,8 @@ const decisionPage=(()=>{
  modal.innerHTML='<form method="dialog" class="dialog-head"><h2>决策中心</h2><button>关闭</button></form><nav aria-label="决策栏目"></nav><section aria-live="polite"></section>';
  document.body.append(modal);
  open.textContent='决策中心';workspaceTabs.append(open);
+ const review=document.createElement('button');review.textContent='查看研判';review.onclick=()=>open.click();
+ $('note-create').after(review);
  const tabs=modal.querySelector('nav'),slot=modal.querySelector('section');
  open.onclick=()=>{modal.showModal();tabs.firstElementChild.click()};
  return (name,draw)=>{
