@@ -407,6 +407,18 @@
       "timeout": 200
     },
     {
+      "id": "market-journal",
+      "inputs": [
+        "etfmonitor/daily.py",
+        "etfmonitor/proactive.py",
+        "etfmonitor/server.py",
+        "web/market-journal.js",
+        "tests/test_daily.py"
+      ],
+      "command": ["{python}", "-m", "unittest", "tests.test_daily"],
+      "timeout": 45
+    },
+    {
       "id": "observation-notification-policy",
       "inputs": [
         "etfmonitor/service.py",

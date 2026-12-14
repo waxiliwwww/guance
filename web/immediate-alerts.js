@@ -19,7 +19,7 @@ function renderAssistantMonitor(){
  if(assistantMonitorError)monitorButton.textContent='盯盘：状态读取异常';
  $('assistant-monitor-summary').textContent=(enabled?'自动监控已开启':'自动监控已暂停')+' · '+(m.phase==='intraday'?'交易时段':m.phase==='closing'?'收盘核对时段':'非交易时段')+(assistantMonitorError?'；'+assistantMonitorError:'');
  $('assistant-monitor-worker').textContent=beat?'研判进程最近心跳：'+new Date(beat).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'})+'；'+(stale?'心跳已过期，不能确认进程在线':'心跳有效'):'尚未收到研判进程心跳，不能确认自动研判可用';
- $('assistant-monitor-frequency').textContent='事件扫描 '+m.event_scan_seconds+' 秒；交易时段定期观察 '+m.periodic_seconds/60+' 分钟；最近扫描 '+localTime(m.last_tick)+'。'+(m.external_news_collection?'':'外部新闻持续采集尚未接入。');
+ $('assistant-monitor-frequency').textContent=m.checkpoints?'固定研判 '+m.checkpoints.join('、')+' · 事件研判每日最多 '+m.daily_event_limit+' 次':'最近扫描 '+localTime(m.last_tick);
  $('assistant-monitor-queue').textContent='待研判 '+(m.counts?.pending||0)+' · 处理中 '+(m.counts?.running||0)+' · 失败 '+(m.counts?.failed||0)+' · 过期 '+(m.counts?.expired||0);
  const newest=m.jobs?.[0];
  const progress=({pending:'待领取',running:'正在研判',failed:'研判失败',expired:'已过期',cancelled:'已停止',complete:'已完成'})[newest?.status];

@@ -54,6 +54,22 @@ class Tests(unittest.TestCase):
         self.assertFalse(self.p.snapshot()['counts'])
         self.p.tick(self.now+timedelta(days=3))
         self.assertFalse(self.p.snapshot()['counts'])
+    def test_only_checkpoints_and_material_events_enter_model_queue(self):
+        self.event('wide-band',kind='接近支撑')
+        self.event('movement',kind='观察条件')
+        for index in range(3):self.event('confirm-'+str(index))
+        self.p.tick(self.now)
+        self.p.tick(self.now.replace(hour=10,minute=15))
+        later=self.now.replace(hour=14,minute=31)
+        self.m.store.put_cache('159516',dict(quote=dict(price=1,previous=1,date='2026-12-11',timestamp=later.isoformat()),quote_error=''))
+        self.p.tick(later)
+        self.p.tick(later.replace(hour=15,minute=12))
+        with self.m.store.connect() as db:
+            keys={r['unique_key'] for r in db.execute('SELECT unique_key FROM assistant_jobs')}
+        self.assertEqual(len([key for key in keys if key.startswith('event:')]),2)
+        self.assertEqual({key for key in keys if key.startswith('checkpoint:')},
+                         {'checkpoint:2026-12-11:10:00','checkpoint:2026-12-11:14:30'})
+
     def test_claim_lease_idempotent_completion_and_chart_record(self):
         self.p.tick(self.now);self.event('new');self.p.tick(self.now)
         with patch('etfmonitor.proactive.now_cn',return_value=self.now):
@@ -86,6 +102,8 @@ class Tests(unittest.TestCase):
         base='http://127.0.0.1:'+str(server.server_port)
         try:
             state=json.load(urllib.request.urlopen(base+'/api/state'))
+            log=json.load(urllib.request.urlopen(base+'/api/market-journal?date=2026-12-11'))
+            self.assertEqual([n['time'] for n in log['nodes']],['09:15','10:00','14:30','15:10'])
             def post(path,data,token):
                 req=urllib.request.Request(base+'/api/assistant/monitor/'+path,data=json.dumps(data).encode(),headers={'Content-Type':'application/json','X-App-Token':token})
                 return json.load(urllib.request.urlopen(req))
@@ -106,7 +124,7 @@ class Tests(unittest.TestCase):
         self.m.store.put_cache('159516',cache);self.p.tick(later);self.p.tick(later)
         errors=[e for e in self.m.store.events() if e['kind']=='数据异常'];self.assertEqual(len(errors),1)
         self.assertFalse(self.m.store.watches()[0]['enabled']) # favorites also covered
-        self.assertEqual(self.p.snapshot()['counts'].get('pending'),1) # no stale periodic job
+        self.assertEqual(self.p.snapshot()['counts'].get('pending',0),0) # data-health records stay out of the model queue
         restored=later+timedelta(seconds=31);cache.update(quote_error='',quote_checked=restored.isoformat(),quote={**cache['quote'],'timestamp':restored.isoformat()})
         self.m.store.put_cache('159516',cache);self.p.tick(restored);self.p.tick(restored)
         self.assertEqual(len([e for e in self.m.store.events() if e['kind']=='数据恢复']),1)

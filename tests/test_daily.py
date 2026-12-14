@@ -2,7 +2,7 @@ import tempfile,unittest
 from datetime import datetime
 from etfmonitor.storage import Store
 from etfmonitor.service import Monitor
-from etfmonitor.daily import overview,save_brief
+from etfmonitor.daily import journal,overview,save_brief
 from etfmonitor.market import CN
 
 class Notifier:
@@ -61,6 +61,20 @@ class DailyTests(unittest.TestCase):
         snapshot=self.store.setting('node_brief:2026-12-10:10:00')
         save_brief(self.m,datetime(2026,12,10,10,2,tzinfo=CN))
         self.assertEqual(snapshot,self.store.setting('node_brief:2026-12-10:10:00'))
+    def test_journal_links_frozen_observation_to_close_outcome(self):
+        day='2026-12-10'
+        identity,_=self.store.open_observation('510300',day,dict(value=4.,width=.05),day+'T09:15:00+08:00','观察')
+        save_brief(self.m,datetime(2026,12,10,9,16,tzinfo=CN))
+        self.store.close_observation(identity,'确认',day+'T15:08:00+08:00','条件满足')
+        self.store.put_cache('510300',{'quote':{**self.q,'timestamp':day+'T15:00:00+08:00'}})
+        save_brief(self.m,datetime(2026,12,10,15,10,tzinfo=CN))
+        morning,_,_,close=journal(self.store,day)['nodes']
+        self.assertEqual(morning['record']['observations'][0]['payload']['value'],4.)
+        review=close['record']['review'][0]
+        self.assertEqual((review['episode_id'],review['status'],review['was_in_brief']),(identity,'确认',True))
+        self.assertTrue(review['outcome']['id'])
+        self.assertTrue(all(node['record'] is None for node in journal(self.store,'2026-12-11')['nodes']))
+
     def test_fresh_price_does_not_hide_failed_rule_evaluation(self):
         self.store.update_watch('510300',True,'both')
         self.store.put_cache('510300',{'quote':self.q,'health':'数据异常','message':'历史复权不一致'})

@@ -1,0 +1,58 @@
+'use strict';
+
+{
+ const button=document.createElement('button');
+ button.type='button';
+ button.textContent='看盘日志';
+ workspaceTabs.append(button);
+
+ const dialog=document.createElement('dialog');
+ dialog.id='market-journal';
+ dialog.innerHTML='<form method="dialog" class="dialog-head"><h2>看盘日志</h2><button>关闭</button></form><label>日期 <input type="date"></label><div class="journal-content" aria-live="polite"></div>';
+ document.body.append(dialog);
+ const date=dialog.querySelector('input'), content=dialog.querySelector('.journal-content');
+ let generation=0;
+ const statusLabels={pending:'等待研判',running:'研判中',failed:'研判失败',expired:'已错过',cancelled:'已暂停',complete:'已记录'};
+ const assessment=job=>job.analysis?observationSummary(job.analysis):statusLabels[job.status]||'待核对';
+
+ async function renderJournal(){
+  if(!date.value)return;
+  const request=++generation;
+  content.textContent='读取记录中…';
+  try{
+   const data=await api('/api/market-journal?date='+encodeURIComponent(date.value));
+   if(request!==generation)return;
+   const checkpoints=data.assessments.filter(job=>job.kind==='observation');
+   const events=data.assessments.filter(job=>job.kind==='event');
+   content.innerHTML=data.nodes.map(({time,label,record})=>{
+    const job=checkpoints.find(item=>item.key.endsWith(':'+time));
+    const counts=record&&time==='15:10'?'<p>自选 '+record.up+' 涨 · '+record.down+' 跌 · '+record.flat+' 平</p>':'';
+    const captured=record?' <small>· '+esc(record.created.slice(11,16))+' 记录</small>':'';
+    const focus=record?.focus?.length?'<ul>'+record.focus.slice(0,3).map(item=>'<li>'+esc(item.name+' · '+item.missing)+'</li>').join('')+'</ul>':'';
+    const review=record?.review?.length?'<details><summary>核对 '+record.review.length+' 条观察</summary><ul>'+record.review.map(item=>
+     '<li>'+(state.watches.some(w=>w.code===item.code)?
+      '<button type="button" data-journal-code="'+esc(item.code)+'">'+esc(item.code)+'</button>':esc(item.code))+' '+esc(item.status)+
+     (item.outcome? ' · '+esc(item.outcome.created.slice(11,16)):'')+(item.was_in_brief?' · 盘前已记录':'')+
+     (item.outcome?.body?'<details><summary>查看规则记录</summary><p>'+esc(item.outcome.body)+'</p></details>':'')+'</li>').join('')+'</ul></details>':'';
+    return '<article><h3>'+time+' '+label+captured+'</h3><p>'+esc(record?.headline||'该时段无记录')+'</p>'+counts+focus+review+
+     (job?'<p class="journal-assessment">'+esc(assessment(job))+'</p>':'')+'</article>';
+   }).join('')+(events.length?'<details><summary>事件研判 '+events.length+' 条</summary>'+events.map(job=>
+     '<p>'+esc([job.created.slice(11,16),job.code,assessment(job)].filter(Boolean).join(' · '))+'</p>').join('')+'</details>':'');
+  }catch(err){if(request===generation)content.textContent='读取失败：'+err.message}
+ }
+
+ button.onclick=()=>{
+  date.max=state.server_time.slice(0,10);
+  date.value=date.max;
+  dialog.showModal();
+  renderJournal();
+ };
+ date.onchange=renderJournal;
+ content.onclick=event=>{
+  const target=event.target.closest('[data-journal-code]');
+  if(!target)return;
+  dialog.close();
+  switchWorkspace('quote');
+  focus(target.dataset.journalCode);
+ };
+}

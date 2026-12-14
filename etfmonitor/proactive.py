@@ -8,6 +8,10 @@ from datetime import datetime,timedelta
 from .market import now_cn,session,quote_ready,BENCHMARKS
 from .movements import explain_observation
 
+MODEL_CHECKPOINTS=('10:00','14:30')
+MODEL_EVENT_KINDS={'确认','失效','条件触发'}
+DAILY_EVENT_LIMIT=2
+
 def dumps(v):return json.dumps(v,ensure_ascii=False,allow_nan=False)
 
 class Proactive:
@@ -123,25 +127,28 @@ class Proactive:
             else:old_id=int(last['value'])
             events=[explain_observation(dict(r)) for r in db.execute('SELECT * FROM events WHERE id>? ORDER BY id',(old_id,))]
             facts=None
+            day=now.date().isoformat()
+            phase=session(now)
+            event_count=db.execute("SELECT COUNT(*) FROM assistant_jobs WHERE kind='event' AND created>=? AND created<?",
+                (day,(now.date()+timedelta(days=1)).isoformat())).fetchone()[0]
             for e in events:
-                if e['id']<=old_id:continue
-                if e['kind'] in ('测试','智能体研判','助手验收'):continue
-                if e['kind']=='观察条件' and not any(w['code']==e['code'] and w['enabled'] for w in self.store.watches()):continue
+                if phase not in ('intraday','closing') or event_count>=DAILY_EVENT_LIMIT:break
+                if e['kind'] not in MODEL_EVENT_KINDS or e['created'][:10]!=day:continue
                 try:age=(now-datetime.fromisoformat(e['created'])).total_seconds()
                 except (ValueError,TypeError):continue
                 if not -60<=age<=180:continue
                 if facts is None:facts=self.facts(now)
                 self._insert(db,'event','event:'+str(e['id']),dict(event=e,**facts),now)
+                event_count+=1
             db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('event_cursor',?)",(str(events[-1]['id'] if events else old_id),))
-            # Only live trading sessions create periodic work. A stale trading-day
-            # quote cannot make a holiday or a suspended instrument look current.
-            if session(now)!='intraday':return
+            db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('last_tick',?)",(now.isoformat(),))
+            if phase!='intraday':return
+            checkpoint=next((t for t in MODEL_CHECKPOINTS
+                if 0<=now.hour*60+now.minute-int(t[:2])*60-int(t[3:])<3),None)
+            if checkpoint is None:return
             if facts is None:facts=self.facts(now)
             if not any(w['ready'] and not w['quote_error'] for w in facts['watches']):return
-            minutes=now.hour*60+now.minute
-            slot=now.date().isoformat()+':'+str(minutes//30)
-            self._insert(db,'observation','observation:'+slot,facts,now)
-            db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('last_tick',?)",(now.isoformat(),))
+            self._insert(db,'observation',f'checkpoint:{day}:{checkpoint}',dict(checkpoint=checkpoint,**facts),now)
     def request(self,d):
         kind=d.get('kind','manual')
         if kind not in ('manual','test'):raise ValueError('手动任务kind仅支持manual或test')
@@ -231,4 +238,4 @@ class Proactive:
             last=db.execute("SELECT value FROM assistant_meta WHERE key='last_tick'").fetchone()
             worker={r['key'].removeprefix('worker_'):json.loads(r['value']) for r in db.execute("SELECT key,value FROM assistant_meta WHERE key LIKE 'worker_%'")}
             sources={r['key'].removeprefix('source_health:'):json.loads(r['value']) for r in db.execute("SELECT key,value FROM assistant_meta WHERE key LIKE 'source_health:%'")}
-        return dict(enabled=self.enabled(),phase=session(now_cn()),periodic_seconds=1800,event_scan_seconds=5,event_max_age_seconds=180,job_ttl_seconds=900,lease_seconds=360,last_tick=last['value'] if last else None,loop_error=self.store.setting('assistant:loop_error'),benchmark_loop_error=self.store.setting('assistant:benchmark_loop_error'),source_health=sources,worker=worker,counts=counts,jobs=jobs,external_news_collection=False,model_worker_required=True)
+        return dict(enabled=self.enabled(),phase=session(now_cn()),checkpoints=MODEL_CHECKPOINTS,daily_event_limit=DAILY_EVENT_LIMIT,event_scan_seconds=5,event_max_age_seconds=180,job_ttl_seconds=900,lease_seconds=360,last_tick=last['value'] if last else None,loop_error=self.store.setting('assistant:loop_error'),benchmark_loop_error=self.store.setting('assistant:benchmark_loop_error'),source_health=sources,worker=worker,counts=counts,jobs=jobs,external_news_collection=False,model_worker_required=True)

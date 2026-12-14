@@ -1,5 +1,6 @@
 """Small, evidence-based watchlist briefs. No market-wide or AI conclusions."""
-from datetime import datetime
+from datetime import date as calendar_date, datetime
+import json
 from .market import now_cn
 
 NODES=[('09:15','盘前检查'),('09:30','开盘'),('10:00','早盘观察'),('11:30','午间回看'),
@@ -105,15 +106,64 @@ def overview(monitor,now=None):
         monitored=sum(bool(w['enabled']) for w in rows),master_enabled=monitor.store.setting('enabled',True),
         next_node=next_node,nodes=[dict(time=t,label=label,record=monitor.store.setting('node_brief:'+date+':'+t)) for t,label in NODES])
 
+JOURNAL_NODES={'09:15':'盘前日报','10:00':'早盘检查','14:30':'尾盘检查','15:10':'收盘复盘'}
+EPISODE_OUTCOMES={'确认','失效','到期'}
+
+def journal(store,day):
+    # Validate before constructing persisted setting keys.
+    if calendar_date.fromisoformat(day).isoformat()!=day:raise ValueError('日期须为 YYYY-MM-DD')
+    with store.connect() as db:
+        jobs=db.execute(
+            "SELECT unique_key,kind,created,status,result,payload FROM assistant_jobs WHERE substr(created,1,10)=? "
+            "AND (unique_key LIKE 'checkpoint:%' OR kind='event') ORDER BY created", (day,)
+        ).fetchall()
+    assessments=[]
+    for row in jobs:
+        event=json.loads(row['payload']).get('event') or {}
+        assessments.append(dict(key=row['unique_key'],kind=row['kind'],created=row['created'],status=row['status'],
+                                event_id=event.get('id'),code=event.get('code'),
+                                analysis=(json.loads(row['result']).get('analysis') if row['result'] else None)))
+    return dict(date=day, nodes=[dict(time=t,label=label,record=store.setting(f'node_brief:{day}:{t}'))
+                                for t,label in JOURNAL_NODES.items()],assessments=assessments)
+
+def journal_review(store,day):
+    with store.connect() as db:
+        rows=db.execute(
+            "SELECT id,code,kind,created,body,unique_key FROM events WHERE created>=? AND created<? "
+            "AND unique_key LIKE 'episode:%' ORDER BY id",(day+'T00',day+'T24')
+        ).fetchall()
+    previous=store.setting(f'node_brief:{day}:09:15') or {}
+    observed={e['id']:e for e in previous.get('observations',[])}
+    outcomes={}
+    for row in rows:
+        _,episode,_=row['unique_key'].split(':',2)
+        identity=int(episode)
+        if row['kind'] in EPISODE_OUTCOMES:
+            outcomes[identity]={k:row[k] for k in ('id','kind','created','body')}
+        observed.setdefault(identity,dict(id=identity,code=row['code']))
+    episodes={e['id']:e for e in store.episodes()}
+    return [dict(episode_id=i,code=e['code'],observed_at=episodes.get(i,{}).get('date'),
+                 was_in_brief='payload' in e,outcome=outcomes.get(i),
+                 status=outcomes[i]['kind'] if i in outcomes else episodes.get(i,{}).get('status','待核对'))
+            for i,e in observed.items()]
+
 def save_brief(monitor,now=None):
-    value=overview(monitor,now)
+    clock=now or now_cn()
+    value=overview(monitor,clock)
     # Overwrite within a phase, retain the last actually observed snapshot on transition.
     monitor.store.set_setting('brief:'+value['date']+':'+value['phase'],value)
-    clock=now or now_cn()
     if clock.weekday()<5:
         for t,label in NODES:
             h,m=map(int,t.split(':'));age=clock.hour*60+clock.minute-h*60-m
             key='node_brief:'+value['date']+':'+t
             if 0<=age<3 and not monitor.store.setting(key):
-                monitor.store.set_setting(key,{k:value[k] for k in ('created','headline','up','down','flat','available','total','focus','deferred','issues')})
+                record={k:value[k] for k in ('created','headline','up','down','flat','available','total','focus','deferred','issues','quote_dates')}
+                if t=='09:15':
+                    record['observations']=[e for e in monitor.store.episodes() if e['status']=='观察中']
+                if t=='15:10':
+                    if value['date'] not in value['quote_dates']:continue
+                    record['review']=journal_review(monitor.store,value['date'])
+                with monitor.store.connect() as db:
+                    db.execute('INSERT OR IGNORE INTO settings(key,value) VALUES (?,?)',
+                               (key,json.dumps(record,ensure_ascii=False,allow_nan=False)))
     return value

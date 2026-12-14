@@ -60,3 +60,9 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
  .desk:has(#instrument:not([hidden])) #watch-sidebar>:not(#watchlist){flex-shrink:0}
  .desk:has(#instrument:not([hidden])) #watchlist{min-height:0;max-height:none;overflow:auto;scrollbar-width:thin;scrollbar-color:#536782 transparent}
 }
+
+#market-journal{width:min(540px,calc(100vw - 32px));max-height:85vh;overflow:auto}
+.journal-content article{border-bottom:1px solid var(--line);padding:10px 0}
+.journal-content h3,.journal-content p{margin:4px 0}
+.journal-content ul{margin:6px 0;padding-left:24px}
+.journal-assessment{color:#a9c8ef}

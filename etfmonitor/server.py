@@ -7,7 +7,8 @@ import os
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
-from .market import TencentMarket,symbol_for
+from .market import TencentMarket,symbol_for,now_cn
+from .daily import journal
 from .notify import PushPlus
 from .service import Monitor
 from .storage import Store
@@ -57,6 +58,10 @@ def make_server(monitor,port=18765):
                 query=parse_qs(urlparse(self.path).query)
                 try:return self.reply(monitor.research.pool.get(query['id'][0]) if 'id' in query else monitor.research.pool.list())
                 except ValueError as exc:return self.reply({'error':str(exc)},400)
+            if path=='/api/market-journal':
+                day=parse_qs(urlparse(self.path).query).get('date',[now_cn().date().isoformat()])[0]
+                try:return self.reply(journal(monitor.store,day))
+                except ValueError as exc:return self.reply({'error':str(exc)},400)
             if path=='/api/market-context':return self.reply(monitor.context.get())
             if path=='/api/movements':return self.reply(monitor.movements.get())
             if path=='/api/workbench/revision':
@@ -100,6 +105,7 @@ def make_server(monitor,port=18765):
             files.update({'/annotations.js':('annotations.js','text/javascript; charset=utf-8'),'/annotations.css':('annotations.css','text/css; charset=utf-8'),'/immediate-alerts.js':('immediate-alerts.js','text/javascript; charset=utf-8')})
             files.update({'/workbench.js':('workbench.js','text/javascript; charset=utf-8'),'/workbench.css':('workbench.css','text/css; charset=utf-8')})
             files.update({'/sparks.js':('sparks.js','text/javascript; charset=utf-8'),'/desk.js':('desk.js','text/javascript; charset=utf-8'),'/desk.css':('desk.css','text/css; charset=utf-8')})
+            files['/market-journal.js']=('market-journal.js','text/javascript; charset=utf-8')
             files.update({'/research':('research.html','text/html; charset=utf-8'),
                 '/research.js':('research.js','text/javascript; charset=utf-8'),
                 '/pool.js':('pool.js','text/javascript; charset=utf-8'),
