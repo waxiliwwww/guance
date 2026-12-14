@@ -1,4 +1,9 @@
 'use strict';
+function conciseCondition(value){
+ const detail=value.replace('还需日线收盘','收盘').replace('前一交易日高点','前高').split('；')[0];
+ const levels=detail.match(/^收盘 ≥ ([0-9.]+)，且 > 前高 ([0-9.]+)$/);
+ return levels&&Number(levels[2])>=Number(levels[1])?'收盘须高于前高 '+levels[2]:detail;
+}
 const decisionPage=(()=>{
  const modal=document.createElement('dialog'),open=document.createElement('button');
  modal.id='decision-center';
@@ -26,9 +31,7 @@ const decisionPage=(()=>{
   if(box.hidden){box.textContent='';return}
   const stale=issue||w.data?.quote_error;
   const title=stale?'行情待更新':item?.status||'等待条件';
-  let detail=stale?'上次报价 '+localTime(w.data?.quote?.timestamp):(item?.missing||wait?.reason||'').replace('还需日线收盘','收盘').replace('前一交易日高点','前高').split('；')[0];
-  const levels=detail.match(/^收盘 ≥ ([0-9.]+)，且 > 前高 ([0-9.]+)$/);
-  if(levels&&Number(levels[2])>=Number(levels[1]))detail='收盘须高于前高 '+levels[2];
+  const detail=stale?'上次报价 '+localTime(w.data?.quote?.timestamp):conciseCondition(item?.missing||wait?.reason||'');
   box.innerHTML='<strong>'+esc(title)+'</strong> '+esc(detail);
  };
  if(typeof state!=='undefined'&&state)window.renderDecisionFocus();

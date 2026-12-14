@@ -459,6 +459,11 @@
         "tests/assistant_monitor_browser.py",
         "tests/cache_fixture_server.py",
         "web/immediate-alerts.js",
+        "web/decision.js",
+        "web/verdicts.js",
+        "web/expenses.js",
+        "web/portfolio.js",
+        "web/market-journal.js",
         "web/unified.css"
       ],
       "command": ["{python}", "tests/assistant_monitor_browser.py"],

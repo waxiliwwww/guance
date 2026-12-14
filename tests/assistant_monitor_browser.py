@@ -27,7 +27,7 @@ def main():
      p.goto(base);wait(p,"!!state && deskCharts.size===1")
      assert p.locator('#assistant-monitor-open').inner_text()=='AI研判已开启'
      p.get_by_role("button",name="决策中心").click()
-     for title,content in [('判断复盘','条件确认率'),('策略中心','正式前向验证'),('持仓模拟','纸面模拟'),('用量预算','每日自动研判预算')]:
+     for title,content in [('判断复盘','支撑观察'),('策略中心','正式前向验证'),('持仓模拟','纸面模拟'),('用量预算','每日自动研判预算')]:
       p.locator('#decision-center nav').get_by_text(title).click()
       p.locator('#decision-center section').get_by_text(content,exact=False).first.wait_for(timeout=4000)
      p.keyboard.press('Escape')
@@ -40,7 +40,7 @@ def main():
      job.update(status='complete',result=dict(analysis='受控完成研判',note_id='note-ui',actions=['资料'],notify=False))
      p.evaluate('refresh()')
      assert p.locator('#immediate-alert').count()==0
-     p.locator('#assistant-monitor-open').click();assert '心跳有效' in p.locator('#assistant-monitor-worker').inner_text();assert '价格偏弱，继续观察。' in p.locator('#assistant-last-analysis').inner_text();assert '冻结事件' not in p.locator('#assistant-last-analysis').inner_text()
+     p.locator('#assistant-monitor-open').click();assert '研判进程在线' in p.locator('#assistant-monitor-worker').inner_text();assert '价格偏弱，继续观察。' in p.locator('#assistant-last-analysis').inner_text();assert '冻结事件' not in p.locator('#assistant-last-analysis').inner_text()
      p.screenshot(path=str(out/'desktop.png'),full_page=True);p.locator('#assistant-monitor-close').click()
      snapshot['worker']['poll']['at']='2000-01-01T10:00:00+08:00';p.evaluate('refresh()');assert '研判未在线' in p.locator('#assistant-monitor-open').inner_text()
      snapshot['enabled']=False;p.evaluate('refresh()');assert p.locator('#assistant-monitor-open').inner_text()=='AI研判已暂停'

@@ -3,21 +3,32 @@
 decisionPage('判断复盘',async host=>{
  const data=await api('/api/verdicts');
  const summary=data.summary, format=value=>value==null?'待验证':(value*100).toFixed(2)+'%';
- host.innerHTML=(data.capture_error?'<p>记录更新失败 · '+esc(data.capture_error.at.slice(0,16))+'</p>':'')+'<div class="decision-metrics"><span>观察 '+summary.observations+' 条</span><span>已结束 '+summary.resolved+' 条</span><span>条件确认 '+summary.counts['确认']+' 条</span><span>本周新增 '+data.weekly.observations+' 条</span></div>'+
-  '<p>条件确认率 '+format(summary.condition_confirmation_rate)+'</p>'+
-  (data.records.length?'<div class="verdict-list">'+data.records.map(row=>{
-   const first=row.body.split('\n').find(line=>line.trim())||row.kind;
-   const results=['1','3','5'].map(n=>'<span>'+n+'日 '+format(row.returns[n]?.change)+'</span>').join(' · ');
-   return '<article><div><time>'+esc(row.created.slice(0,16).replace('T',' '))+'</time> <strong>'+esc(row.code||'市场')+' · '+esc(row.kind)+'</strong></div><p>'+esc(observationSummary(first))+'</p>'+
-    (row.kind==='接近支撑'?'<p>'+results+'</p><p>'+esc(row.condition_status||row.evaluation)+'</p>':'')+
-    '<details><summary>查看原判断</summary><p style="white-space:pre-wrap">'+esc(row.body)+'</p>'+
-    (row.frozen.payload?'<p>当时报价 '+esc(row.frozen.payload.price??'缺失')+' · 规则版本 '+esc(row.frozen.payload.rule_version||'历史记录')+'</p>':'')+
-    '<p>'+esc(row.evaluation)+' · 留存 '+esc(row.captured.slice(0,16).replace('T',' '))+'</p></details></article>';
-  }).join('')+'</div>':'<p>尚无判断记录，下一次行情采集时开始留存。</p>')+
+ const jobKey=r=>r.frozen.job_id||r.frozen.unique_key?.match(/^assistant:([^:]+):/)?.[1];
+ const jobs=new Set(data.records.map(r=>r.frozen.job_id).filter(Boolean));
+ const records=data.records.filter(r=>{
+  const key=jobKey(r);
+  if(!key||r.frozen.job_id)return true;
+  if(jobs.has(key))return false;
+  jobs.add(key);return true;
+ });
+ const results=['1','3','5'].filter(n=>data.followups[n].samples);
+ host.innerHTML=(data.capture_error?'<p>记录更新失败 · '+esc(data.capture_error.at.slice(0,16))+'</p>':'')+
+  '<p>支撑观察 '+summary.observations+' 条 · 已结束 '+summary.resolved+' 条'+(summary.resolved?' · 条件确认率 '+format(summary.condition_confirmation_rate):'')+'</p>'+
+  (records.length?'<div class="verdict-list">'+records.map(row=>{
+   const payload=row.frozen.payload;
+   const support=row.kind==='接近支撑'&&payload;
+   const lines=row.body.split('\n');
+   const desc=support?'当时报价 '+payload.price+' · 支撑 '+payload.value+' · '+(row.condition_status||row.evaluation):
+    row.kind==='观察条件'?lines[0].split(' · ')[0]+' · '+(lines.find(l=>l.startsWith('为什么看：'))?.slice(5).split(/[，。]/)[0]||''):observationSummary(row.body);
+   const returns=['1','3','5'].filter(n=>row.returns[n]).map(n=>n+'日 '+format(row.returns[n].change)).join(' · ');
+   return '<article><time>'+esc(row.created.slice(5,16).replace('T',' '))+'</time> <strong>'+esc([row.code,row.kind].filter(Boolean).join(' · '))+'</strong><p>'+esc(desc)+'</p>'+(returns?'<p>'+returns+'</p>':'')+'</article>';
+  }).join('')+'</div>':'<p>暂无记录</p>')+
+  (data.improvements.length||data.weekly.completed_followups?
   '<details><summary>周复盘与改进</summary><p>'+esc(data.weekly.since)+' 起新增 '+data.weekly.observations+' 条，完成全部追踪 '+data.weekly.completed_followups+' 条。</p>'+
-  (data.improvements.length?'<ul>'+data.improvements.map(x=>'<li>'+esc(x.action)+' · '+x.evidence_count+' 条记录 · '+esc(x.status)+'</li>').join('')+'</ul>':'<p>本周还没有形成需要调整规则的证据。</p>')+'</details>'+
-  '<details><summary>追踪统计与口径</summary>'+['1','3','5'].map(n=>{
+  (data.improvements.length?'<ul>'+data.improvements.map(x=>'<li>'+esc(x.action)+' · '+x.evidence_count+' 条记录 · '+esc(x.status)+'</li>').join('')+'</ul>':'')+'</details>':
+  '')+
+  (results.length?'<details><summary>触发后表现 · 未扣费</summary>'+results.map(n=>{
    const row=data.followups[n];
-   return '<p>'+n+'日 · '+row.samples+' 条 · 平均变化 '+format(row.mean_change)+' · 上涨占比 '+format(row.positive_fraction)+'</p>';
-  }).join('')+'<p>'+esc(data.methodology)+'</p>'+(data.truncated?'<p>当前展示最近300条，原始记录持续保留。</p>':'')+'</details>';
+   return '<p>'+n+'个交易日 · '+row.samples+' 条 · 平均变化 '+format(row.mean_change)+' · 上涨占比 '+format(row.positive_fraction)+'</p>';
+  }).join('')+'</details>':'');
 });

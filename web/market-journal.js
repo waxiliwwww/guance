@@ -29,17 +29,18 @@
     const job=checkpoints.find(item=>item.key.endsWith(':'+time));
     const counts=record&&time==='15:10'?'<p>自选 '+record.up+' 涨 · '+record.down+' 跌 · '+record.flat+' 平</p>':'';
     const captured=record&&record.created.slice(11,16)!==time?' <small>· '+esc(record.created.slice(11,16))+' 记录</small>':'';
-    const focus=record?.focus?.length?'<ul>'+record.focus.slice(0,3).map(item=>'<li>'+esc(item.name+' · '+item.missing)+'</li>').join('')+'</ul>':'';
+    const focus=record?.focus?.length?'<ul>'+record.focus.slice(0,3).map(item=>'<li>'+esc(item.name+' · '+conciseCondition(item.missing||''))+'</li>').join('')+'</ul>':'';
     const review=record?.review?.length?'<details><summary>核对 '+record.review.length+' 条观察</summary><ul>'+record.review.map(item=>
      '<li>'+(state?.watches.some(w=>w.code===item.code)?
       '<button type="button" data-journal-code="'+esc(item.code)+'">'+esc(item.code)+'</button>':esc(item.code))+' '+esc(item.status)+
-     (item.outcome? ' · '+esc(item.outcome.created.slice(11,16)):'')+(item.was_in_brief?' · 盘前已记录':'')+
-     (item.outcome?.body?'<details><summary>查看规则记录</summary><p>'+esc(item.outcome.body)+'</p></details>':'')+'</li>').join('')+'</ul></details>':'';
+     (item.outcome? ' · '+esc(item.outcome.created.slice(11,16)):'')+(item.was_in_brief?' · 盘前已记录':'')+'</li>').join('')+'</ul></details>':'';
+    if(!record&&!job&&!(time==='09:15'&&data.news))return '';
     const news=time==='09:15'&&data.news?'<details><summary>隔夜财经 · '+data.news.items.length+' 条'+(data.news.failed.length?' · 部分来源不可用':'')+'</summary>'+data.news.items.map(n=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(n.link)+'">'+esc(n.title)+'</a> · '+esc(n.source+' '+n.at.slice(5,16).replace('T',' '))+'</p>').join('')+'</details>':'';
-    return '<article><h3>'+time+' '+label+captured+'</h3>'+(focus?'':'<p>'+esc(record?.headline||'该时段无记录')+'</p>')+counts+focus+review+news+
+    return '<article><h3>'+time+' '+label+captured+'</h3>'+(focus||!record?'':'<p>'+esc(record.headline.split('；')[0])+'</p>')+counts+focus+review+news+
      (job?'<p class="journal-assessment">'+esc(assessment(job))+'</p>':'')+'</article>';
    }).join('')+(events.length?'<details><summary>事件研判 '+events.length+' 条</summary>'+events.map(job=>
      '<p>'+esc([job.created.slice(11,16),job.code,assessment(job)].filter(Boolean).join(' · '))+'</p>').join('')+'</details>':'');
+   if(!content.textContent.trim())content.textContent='当天暂无记录';
   }catch(err){if(request===generation)content.textContent='读取失败：'+err.message}
  }
 

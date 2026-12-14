@@ -34,7 +34,7 @@ function observationSummary(body){
  const model=body.match(/(?:模型判断|智能体判断)[：:]\s*([^\n]+)/)?.[1];
  const line=(model||body.trim().split('\n')[0]||'').replaceAll('**','');
  const sentence=line.match(/^.*?[。！？]/u)?.[0]||line;
- const gist=sentence.split(/[，；](?:值得追加|暂不足|不足以追加|不重复通知|不需要追加|不能据此|无需追加)/)[0];
+ const gist=sentence.split(/[，；](?:且该事件的PushPlus|本轮不追加|当前没有足以追加|值得追加|暂不足|不足以追加|不重复通知|不需要追加|不能据此|无需追加)/)[0];
  return gist.length<=64?gist:gist.slice(0,63)+'…';
 }
 function chartEvents(code){

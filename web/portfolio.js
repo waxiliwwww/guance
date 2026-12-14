@@ -2,33 +2,38 @@
 
 {
  const money=value=>value==null?'—':Number(value).toLocaleString('zh-CN',{maximumFractionDigits:2});
- const ratio=value=>value==null?'—':(value*100).toFixed(1)+'%';
+ const ratio=value=>value==null?'—':value!==0&&Math.abs(value)<0.00005?(value<0?'亏损 < 0.01%':'盈利 < 0.01%'):(value*100).toFixed(2)+'%';
  const status=value=>({awaiting_future_data:'前向收集中',passed:'历史门槛通过',blocked:'待验证',reserved:'已登记'})[value]||value||'待核对';
 
+ const names={momentum_acceleration:'动量加速',regression_trend:'回归趋势',kama_swing_risk10:'自适应均线波段',kama_swing_risk10_cool5:'自适应均线波段（冷却版）'};
+ const metrics=rows=>'<div class="table-scroll" style="overflow:auto"><table style="white-space:nowrap"><thead><tr><th>方案</th><th>扣费收益</th><th>最大回撤</th><th>胜率</th><th>盈亏比</th><th>笔数</th></tr></thead><tbody>'+rows.map(([name,m])=>
+  '<tr><td>'+esc(name)+'</td><td>'+ratio(m.total_return??m.net_return)+'</td><td>'+ratio(m.drawdown??m.max_drawdown)+'</td><td>'+ratio(m.win_rate)+'</td><td>'+money(m.payoff)+'</td><td>'+(m.count??m.trades_count??'—')+'</td></tr>').join('')+'</tbody></table></div>';
  decisionPage('策略中心',async host=>{
   const data=await api('/api/portfolio'), s=data.strategies;
-  host.innerHTML='<h3>正式前向验证</h3>'+s.forward.map(p=>
-   '<article><strong>'+esc(status(p.status||p.state))+'</strong><p>已采集至 '+esc(p.observed_through||s.data_day||'—')+' · 验证至 '+esc(p.required_through||'—')+'</p>'+
-   (p.candidate_by_asset?'<ul>'+Object.entries(p.candidate_by_asset).map(([code,name])=>'<li>'+esc(code+' · '+name)+'</li>').join('')+'</ul>':'')+
-   '<details><summary>登记编号</summary><p>'+esc(p.plan_id)+'</p></details></article>').join('')+
-   (!s.forward.length?'<p>暂无正式前向登记。</p>':'')+
-   '<h3>机器验证策略池 · '+s.pool.length+'</h3>'+s.pool.map(p=>
-    '<article><strong>'+esc(p.record.name||p.record.strategy_id||p.id.slice(0,12))+'</strong><p>'+esc(status(p.historical_qualification))+'</p>'+
-    '<details><summary>验证结果</summary><p>'+esc(p.blocked_reason)+'</p><pre>'+esc(JSON.stringify(p.record.stages,null,2))+'</pre></details></article>').join('')+
+  const forward=new Map();
+  for(const p of s.forward){
+   const title=status(p.status||p.state)+' · 已采集至 '+(p.observed_through||s.data_day||'—')+' · 验证至 '+(p.required_through||'—');
+   if(!forward.has(title))forward.set(title,[]);
+   forward.get(title).push(p);
+  }
+  host.innerHTML='<h3>正式前向验证</h3>'+([...forward].map(([title,plans])=>
+   '<article><strong>'+esc(title)+'</strong><p>'+plans.length+' 项计划</p>'+plans.flatMap(p=>Object.entries(p.candidate_by_asset||{})).map(([code,name])=>'<div>'+esc(code+' · '+(names[name]||name))+'</div>').join('')+'</article>').join('')||'<p>暂无登记</p>')+
+   (s.pool.length?'<h3>策略池</h3>':'')+s.pool.map(p=>{
+    const rows=Object.entries(p.record.stages||{}).flatMap(([key,v])=>Object.entries(v?.scenarios||{}).map(([cost,m])=>[({development:'开发',validation:'验证',holdout:'留出'})[key]||key,m].map((x,i)=>i?x:x+(cost==='base'?' · 基础成本':' · 压力成本'))));
+    return '<article><strong>'+esc(p.record.title||p.record.name||p.record.strategy_id)+'</strong> · '+esc(status(p.historical_qualification))+
+     (p.blocked_reason?'<p>'+esc(p.blocked_reason)+'</p>':'')+(rows.length?'<details><summary>验证结果</summary>'+metrics(rows)+'</details>':'')+'</article>';
+   }).join('')+
    '<h3>已保存回测 · '+s.research.length+'</h3>'+s.research.map(r=>
-    '<p>'+esc(r.created.slice(0,16).replace('T',' ')+' · '+r.code)+
-    ' <button type="button" data-research-id="'+esc(r.id)+'">查看结果</button></p>').join('')+
-   (!s.research.length?'<p>暂无该格式的回测记录。</p>':'');
-  host.onclick=async event=>{
-   const button=event.target.closest('[data-research-id]');
-   if(!button)return;
+    '<details data-research-id="'+esc(r.id)+'"><summary>'+esc(r.code+' · '+r.created.slice(0,19).replace('T',' '))+'</summary><div></div></details>').join('');
+  for(const row of host.querySelectorAll('[data-research-id]'))row.ontoggle=async()=>{
+   const slot=row.querySelector('div');
+   if(!row.open||row.dataset.busy)return;
+   row.dataset.busy='1';slot.textContent='读取中…';
    try{
-    const result=await api('/api/research/run?id='+encodeURIComponent(button.dataset.researchId));
-    let details=button.parentElement.querySelector('details');
-    if(!details){details=document.createElement('details');button.parentElement.append(details)}
-    details.innerHTML='<summary>回测结果</summary><pre>'+esc(JSON.stringify(result,null,2))+'</pre>';
-    details.open=true;
-   }catch(error){toast(error.message)}
+    const result=await api('/api/research/run?id='+encodeURIComponent(row.dataset.researchId));
+    const items=result.variants.filter(v=>v.validation),sample=items[0]?.validation;
+    slot.innerHTML=sample?'<p>验证期 '+esc(sample.start)+' 至 '+esc(sample.end)+'</p>'+metrics(items.map(v=>[v.title,v.validation])):'暂无验证结果';
+   }catch(error){delete row.dataset.busy;slot.textContent=error.message}
   };
  });
 
@@ -40,7 +45,7 @@
    const accountTable=a=>'<p>现金 '+money(a.cash)+' 元 · 估值 '+money(a.equity)+' 元 · 仓位 '+ratio(a.invested_ratio)+' · 最大单项 '+ratio(a.largest_weight)+'</p>'+
     '<div style="overflow:auto"><table><thead><tr><th>代码</th><th>份额</th><th>成本</th><th>市值</th><th>占比</th></tr></thead><tbody>'+a.positions.map(r=>
      '<tr><td>'+esc(r.code)+'</td><td>'+r.quantity+'</td><td>'+money(r.cost)+'</td><td>'+money(r.market_value)+'</td><td>'+ratio(r.weight)+'</td></tr>').join('')+'</tbody></table></div>'+
-    '<details><summary>估值时间</summary>'+a.positions.map(r=>'<p>'+esc(r.code+' · '+(r.quote_time||'报价缺失'))+'</p>').join('')+'</details>';
+    (a.positions.length?'<details><summary>估值时间</summary>'+a.positions.map(r=>'<p>'+esc(r.code+' · '+(r.quote_time||'报价缺失'))+'</p>').join('')+'</details>':'');
    host.innerHTML='<h3>当前持仓</h3>'+(account?accountTable(account):'<p>请录入当前现金和持仓。</p>')+
     '<details><summary>更新持仓</summary><form data-owner><label>现金合计（元）<input name="cash" type="number" min="0" step="0.01" required value="'+(account?.cash??'')+'"></label>'+
     '<label>每行填代码、份额、单位成本<textarea name="positions" rows="4" placeholder="518850,6400,7.802">'+esc((account?.positions||[]).map(r=>[r.code,r.quantity,r.cost].join(',')).join('\n'))+'</textarea></label><button>保存当前持仓</button></form></details>'+
