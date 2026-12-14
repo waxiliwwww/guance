@@ -34,10 +34,21 @@ class ActionsTests(unittest.TestCase):
   with patch.object(client,'sessions',return_value=[{'key':'guance-monitor','id':'s'}]),patch.object(client,'jobs',return_value=[result]),patch.object(client,'wait',return_value=result),patch.object(client,'submit') as submit:
    self.assertEqual(json.loads(model_runtime.run('same work',read_only=True,request_id='monitor:source'))['analysis'],'stored')
    submit.assert_not_called()
+ def test_monitor_push_sends_brief_but_reuses_existing_delivery_body(self):
+  job={'id':'saved','kind':'observation'}
+  result={'analysis':'半导体短线转弱。'+'详细依据。'*100,
+          'actions':['留意是否收回早盘低点。后续细节略。','完整风险条件。'],
+          'sources':['数据源的原始字段']}
+  with patch.object(monitor_worker,'allowed',return_value=True),patch.object(monitor_worker,'api'),patch.object(monitor_worker,'status'),patch.object(notifications,'saved_text',side_effect=[None,'已发过的原文']),patch.object(notifications,'deliver',return_value=[]) as send:
+   monitor_worker.deliver_analysis(job,result)
+   self.assertEqual(send.call_args.args,('saved-analysis','【观策研判】\n半导体短线转弱。\n留意是否收回早盘低点。\n详见观策看板。'))
+   monitor_worker.deliver_analysis(job,result)
+   send.assert_called_with('saved-analysis','已发过的原文')
+  self.assertEqual(result['sources'],['数据源的原始字段'])
  def test_model_result_saved_before_delivery(self):
   calls=[]
   job={'id':'one','lease':'lease','kind':'test'}
-  with patch.object(monitor_worker,'status'),patch.object(monitor_worker,'analyse',return_value={'analysis':'测试','notify':True,'sources':[],'actions':[]}),patch.object(monitor_worker,'api',side_effect=lambda path,body:calls.append(path)),patch.object(monitor_worker.notifications,'deliver',return_value=[{'channel':'qq','status':'sent'}]) as send:
+  with patch.object(monitor_worker,'status'),patch.object(monitor_worker,'analyse',return_value={'analysis':'测试','notify':True,'sources':[],'actions':[]}),patch.object(monitor_worker,'api',side_effect=lambda path,body:calls.append(path)),patch.object(monitor_worker.notifications,'saved_text',return_value=None),patch.object(monitor_worker.notifications,'deliver',return_value=[{'channel':'qq','status':'sent'}]) as send:
    monitor_worker.process(job)
   self.assertEqual(calls,['/api/assistant/monitor/complete','/api/assistant/monitor/delivery']);send.assert_called_once()
 if __name__=='__main__':unittest.main()

@@ -14,6 +14,11 @@ def connect():
  db.commit();return db
 def recent():
  with closing(connect()) as db:return [dict(r) for r in db.execute('SELECT id,channel,status,error,updated FROM delivery ORDER BY updated DESC LIMIT 12')]
+def saved_text(identity):
+ with closing(connect()) as db:
+  row=db.execute('SELECT body FROM delivery WHERE id=? ORDER BY updated LIMIT 1',(identity,)).fetchone()
+ return row['body'] if row else None
+
 def recover_interrupted():
  with closing(connect()) as db:
   db.execute("UPDATE delivery SET status='send_unknown',error='worker_restarted_during_send',updated=? WHERE status='sending'",(time.time(),));db.commit()
