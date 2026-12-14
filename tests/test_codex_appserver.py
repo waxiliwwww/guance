@@ -100,22 +100,23 @@ class AppServerTests(unittest.TestCase):
   activated=next(e['goal'] for e in self.events if e.get('native_type')=='thread/goal/set' and e['goal'].get('tokensUsed'))
   self.assertEqual(activated['tokensUsed'],12345);self.assertEqual(activated['tokenBudget'],80000)
  def start(self,scenario='wait',native=NATIVE):
-  adapter=CodexAppServerAdapter('fixture',rpc_timeout=.5);cancel=threading.Event();result=[]
+  # Windows process startup may exceed 500 ms under parallel checks.
+  adapter=CodexAppServerAdapter('fixture',rpc_timeout=3);cancel=threading.Event();result=[]
   def work():
    with patch.object(adapter,'command',return_value=[sys.executable,str(self.fixture),scenario]):result.append(adapter.run(RunRequest('initial',self.root,'test',native),self.events.append,cancel))
   thread=threading.Thread(target=work);thread.start()
-  for _ in range(200):
+  for _ in range(500):
    if any(e.get('native_type')=='fixture/active' for e in self.events) or result:break
    time.sleep(.01)
   return adapter,cancel,result,thread
  def test_context_append_has_no_model_turn_or_ack_and_unknown_is_not_replayed(self):
   for scenario,expected in (('archived','completed'),('inject_unknown','failed')):
    with self.subTest(scenario=scenario):
-    events=[];adapter=CodexAppServerAdapter('fixture',rpc_timeout=.3)
+    events=[];adapter=CodexAppServerAdapter('fixture',rpc_timeout=1.5)
     trace=self.root/(scenario+'-context.jsonl')
     with patch.object(adapter,'command',return_value=[sys.executable,str(self.fixture),scenario,str(trace)]):
      result=adapter.run(RunRequest('authentic user correction',self.root,'test',NATIVE,config={'continue_goals':True},context_only=True),events.append,threading.Event())
-    self.assertEqual(result.status,expected);self.assertEqual(result.final_text,'');self.assertEqual(result.usage,{})
+    self.assertEqual(result.status,expected,result.error);self.assertEqual(result.final_text,'');self.assertEqual(result.usage,{})
     calls=[json.loads(line) for line in trace.read_text(encoding='utf8').splitlines()]
     self.assertEqual(sum(e.get('method')=='thread/inject_items' for e in calls),1)
     self.assertFalse(any(e.get('method') in ('turn/start','thread/goal/get','thread/goal/set') for e in calls))

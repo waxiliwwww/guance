@@ -55,7 +55,9 @@
         "tests/test_channel_dispatch.py",
         "assistant/evolution.py",
         "assistant/agent_runtime/service.py",
-        "assistant/evolution_observations.py"
+        "assistant/evolution_observations.py",
+        "assistant/learning_control.py",
+        "assistant/evolution_cycle_store.py"
       ],
       "command": [
         "{python}",
@@ -78,7 +80,10 @@
         "tests/test_conversation_transcript.py",
         "tests/test_context_updates.py",
         "assistant/agent_runtime/goal_budget.py",
-        "assistant/evolution_observations.py"
+        "assistant/evolution_observations.py",
+        "assistant/evolution_runtime.py",
+        "assistant/evolution_loop.py",
+        "assistant/evolution_cycle_store.py"
       ],
       "command": [
         "{python}",
@@ -98,7 +103,8 @@
         "assistant/agent_runtime/run_limits.py",
         "tests/test_dialogue.py",
         "tests/test_portable_instance.py",
-        "assistant/evolution.py"
+        "assistant/evolution.py",
+        "assistant/evolution_cycle_store.py"
       ],
       "command": [
         "{python}",
@@ -125,7 +131,9 @@
         "tests/test_personal_history_mcp.py",
         "tests/test_personal_property_mcp.py",
         "assistant/evolution.py",
-        "assistant/evolution_observations.py"
+        "assistant/evolution_observations.py",
+        "assistant/evolution_cycle_store.py",
+        "assistant/learning_control.py"
       ],
       "command": [
         "{python}",
@@ -295,6 +303,52 @@
         "-m",
         "unittest",
         "tests.test_evolution_evaluation"
+      ],
+      "timeout": 30
+    },
+    {
+      "id": "evolution-cycle-store",
+      "inputs": [
+        "assistant/evolution_cycle_store.py",
+        "tests/test_evolution_cycle_store.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_evolution_cycle_store"
+      ],
+      "timeout": 60
+    },
+    {
+      "id": "evolution-loop",
+      "inputs": [
+        "assistant/evolution_loop.py",
+        "tests/test_evolution_loop.py",
+        "assistant/evolution_evaluation.py",
+        "assistant/evolution_cycle_store.py",
+        "assistant/learning_control.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_evolution_loop"
+      ],
+      "timeout": 60
+    },
+    {
+      "id": "learning-control",
+      "inputs": [
+        "assistant/learning_control.py",
+        "assistant/evolution_cycle_store.py",
+        "tests/test_learning_control.py"
+      ],
+      "command": [
+        "{python}",
+        "-m",
+        "unittest",
+        "tests.test_learning_control"
       ],
       "timeout": 30
     }

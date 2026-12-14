@@ -52,7 +52,7 @@ def _notify(root,cycle,text,notify,kind):
  if path.exists():
   record=read(path)
   if record['payload']!=payload:raise ValueError('Evolution notification payload changed')
-  if 'receipt' in record:return record['receipt']
+  if 'receipt' in record:return [{**r,'reused':True} for r in record['receipt']]
  else:
   record={'payload':payload};save(path,record)
  receipt=notify(payload['identity'],payload['text'],tuple(payload['channels']))
@@ -220,7 +220,9 @@ def tick(root,service,notify=None):
     core.reject(root,cycle_id,'Owner withdrew learning during evaluation')
     return {'phase':'owner_withdrew','cycle_id':cycle_id}
   except ImportError:pass
-  activated=core.activate(root,cycle_id,stages['propose']['result'],proof)
+  try:activated=core.activate(root,cycle_id,stages['propose']['result'],proof)
+  except ValueError as exc:
+   core.reject(root,cycle_id,str(exc));return {'phase':'rejected','cycle_id':cycle_id}
   receipt=_notify(root,cycle,_applied_text(cycle),notify,'applied')
   return {'phase':'activated','cycle_id':cycle_id,'activation':activated,'delivery':receipt}
  core.reject(root,cycle_id,'Candidate failed comparative validation')

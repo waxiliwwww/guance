@@ -128,6 +128,15 @@ def reject(root,cycle_id,reason):
   if cycle['status']=='applied':raise ValueError('Applied versions must be rolled back, not rewritten')
   db.execute("UPDATE cycles SET status='rejected',reason=? WHERE id=?",(reason,cycle_id));return _cycle(db,cycle_id)
 
+def _active_instructions(db, version_id):
+ instructions=[]
+ while version_id:
+  row=db.execute('SELECT parent_id,rules FROM versions WHERE id=?',(version_id,)).fetchone()
+  rule=json.loads(row['rules'])
+  if rule:instructions.append(rule['instruction'])
+  version_id=row['parent_id']
+ return list(dict.fromkeys(reversed(instructions)))
+
 def activate(root,cycle_id,rules,validation):
  # Full evaluation contract is recomputed from frozen baseline/candidate/judge
  # evidence. Boolean assertions from the proposer never authorize activation.
@@ -147,6 +156,9 @@ def activate(root,cycle_id,rules,validation):
   validator=importlib.import_module('evolution_evaluation').validate_activation
   if validator(cycle,rules,validation) is not True:raise ValueError('Evaluation proof did not pass')
   parent=db.execute('SELECT version_id FROM current WHERE id=1').fetchone()[0]
+  active=_active_instructions(db,parent)
+  if rules['instruction'] in active or len('\n'.join(active+[rules['instruction']]))>4800:
+   raise ValueError('Duplicate rule or combined rule size limit reached')
   cursor=db.execute("INSERT INTO versions(parent_id,cycle_id,rules,validation,action,created) VALUES(?,?,?,?, 'apply',?)",(parent,cycle_id,encoded,_json(validation),time.time()))
   version=cursor.lastrowid;db.execute('UPDATE current SET version_id=? WHERE id=1',(version,));db.execute("UPDATE cycles SET status='applied',version_id=? WHERE id=?",(version,cycle_id))
   return {'version_id':version,'reused':False}
@@ -154,8 +166,10 @@ def activate(root,cycle_id,rules,validation):
 def context(root):
  if not _path(root).exists():return ''
  with _db(root) as db:
-  row=db.execute('SELECT rules FROM versions WHERE id=(SELECT version_id FROM current WHERE id=1)').fetchone();rules=json.loads(row['rules']) if row else {}
-  return ('经对照验证启用的方法（可撤销，不修改用户事实、权限、预算或投资门槛）：\n'+rules['instruction']) if rules else ''
+  version=db.execute('SELECT version_id FROM current WHERE id=1').fetchone()[0]
+  rules=_active_instructions(db,version)
+  return ('经对照验证启用的方法（可撤销，不修改用户事实、权限、预算或投资门槛）：\n'+'\n'.join(rules)) if rules else ''
+
 
 def rollback(root,request_id):
  if not isinstance(request_id,str) or not 1<=len(request_id)<=600:raise ValueError('Stable rollback request id required')

@@ -64,6 +64,14 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(received['provider_options']['features.shell_tool'])
         self.assertNotIn('evolution_evaluation',received)
 
+    def test_evaluation_deadline_interrupts_a_single_long_turn(self):
+        gate=threading.Event()
+        self.registry.register('budget-fixture',lambda:FakeHarness(self.seen,gate))
+        session=self.session('evolution-deadline',provider='budget-fixture');self.service.start()
+        job=self.service.submit(dict(session_id=session['id'],prompt='wait',config={'evolution_evaluation':True,'instructions':'frozen','goal_run_limits':{'max_turns':1,'max_seconds':1,'max_usage_units':1000}}))
+        result=self.wait(job['id'],'cancelled')
+        self.assertEqual(result['status'],'cancelled');self.assertFalse(gate.is_set())
+
     def test_slow_delivery_does_not_block_single_worker_conversation(self):
         from unittest.mock import patch
         entered=threading.Event();release=threading.Event()

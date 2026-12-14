@@ -102,6 +102,7 @@ class RuntimeService:
                 self.last_error=dict(at=time.time(),error=type(exc).__name__)
                 self.stop_event.wait(1);continue
             if job is None:self.wake.wait(.25);self.wake.clear();continue
+            deadline=None
             try:
                 current=self.store.job(job['id'])
                 if current['cancel_requested']:cancel.request_user_cancel()
@@ -131,6 +132,12 @@ class RuntimeService:
                 def event(value):
                     if value.get('provider') not in (None,session['provider']):raise ValueError('运行事件provider与绑定会话不符')
                     self.store.append_event(job['id'],value)
+                    if evaluation and value.get('type')=='usage':
+                        total=value.get('usage',{}).get('total',{})
+                        if all(type(total.get(k)) is int for k in ('inputTokens','cachedInputTokens','outputTokens')) and total['inputTokens']-total['cachedInputTokens']+total['outputTokens']>=config['goal_run_limits']['max_usage_units']:cancel.set()
+                if evaluation:
+                    deadline=threading.Timer(config['goal_run_limits']['max_seconds'],cancel.set)
+                    deadline.daemon=True;deadline.start()
                 result=adapter.run(request,event,cancel)
                 status=result.status if result.status in ('completed','failed','cancelled','interrupted','yielded') else 'failed'
                 if cancel.is_set():status='cancelled'
@@ -138,6 +145,7 @@ class RuntimeService:
             except Exception as exc:
                 self.store.finish(job['id'],'cancelled' if cancel.is_set() else 'failed',error=type(exc).__name__+': '+str(exc)[:1000])
             finally:
+                if deadline:deadline.cancel()
                 with self.lock:
                     self.active.pop(job['id'],None);self.adapters.pop(job['id'],None)
                 self.wake.set()

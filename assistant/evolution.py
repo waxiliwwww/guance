@@ -87,7 +87,7 @@ def ingest(root,channel,message_id,text):
  if not isinstance(text,str) or not text.strip():raise ValueError('Nonempty authentic feedback/evidence required')
  # Learning candidates are feedback, not a second transcript of every greeting.
  # Cues only determine whether to retain a candidate; they never authorize rules.
- cue=r'别|不要|不用|不必|我希望|我喜欢|我不喜欢|偏好|纠正|不对|错了|说过|机械|生硬|AI味|太长|啰嗦|以后|今后|默认|记住|自我介绍|步骤回执|收件回执|(?:回复|回答|说话).{0,20}(?:长|短|风格|语气|口吻|自然)'
+ cue=r'别|不要|不用|不必|我希望|我喜欢|我不喜欢|偏好|纠正|不对|错了|说过|机械|生硬|AI味|人设|直白|谁懂|停在|太长|啰嗦|以后|今后|默认|记住|自我介绍|步骤回执|收件回执|(?:回复|回答|说话).{0,20}(?:长|短|风格|语气|口吻|自然)'
  if not _classify(text) and not re.search(cue,text,re.I):
   return {'classification':'ignored_not_feedback','reused':False}
  return _record(root,channel,message_id,text,'owner_feedback',True)
