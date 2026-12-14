@@ -20,7 +20,7 @@ plot=async function(){syncPeriodButtons();if(workspaceTab!=='quote'){plotQueued=
 function applyWorkspaceVisibility(){
  const hasInstrument=!!state&&!!watch();$('instrument').hidden=workspaceTab!=='quote'||!hasInstrument;$('empty').hidden=workspaceTab!=='quote'||hasInstrument;
  backtestPanel.hidden=workspaceTab!=='backtest';trackingPanel.hidden=workspaceTab!=='tracking';workspaceContext.hidden=workspaceTab==='quote';
- document.querySelector('.live-timeline').hidden=workspaceTab!=='quote';wbPanel.hidden=true;
+ wbPanel.hidden=true;
 }
 function syncWorkspaceContext(){
  if(!state)return;workspaceContext.textContent=watch()?watch().name+' · '+selected:'尚未选择标的';

@@ -30,23 +30,26 @@ async function loadInstrumentEvents(code){
  catch(e){current.error=e.message}
  finally{current.pending=false;if(selected===code){renderLiveTimeline();renderSignalFollowup()}}
 }
-function timelineEntries(){
- const w=state.watches.find(w=>w.code===selected);if(!w)return [];
- const entries=(instrumentEvents.get(selected)?.rows||state.events).filter(e=>e.code===selected&&!['测试','数据异常'].includes(e.kind)&&/条件|策略|接近|确认|失效|跟踪/.test(e.kind)).slice(0,35).map(e=>({id:'event-'+e.id,time:e.created,type:'条件触发',title:e.kind==='跟踪方案'?e.body.split('\n')[0]:e.kind,body:e.body.split('\n').filter(l=>l&&!l.includes('行情时间')&&!l.includes('记录时间')).slice(e.kind==='跟踪方案'?1:0,3).join('；'),source:e.body+'\n通知状态：'+e.delivery+(e.detail?'；'+e.detail:'')}));
- for(const a of state.workbench?.annotations||[]){if(a.code!==selected)continue;const news=a.kind==='news';entries.push({id:'annotation-'+a.id,time:news?a.published_at:a.updated,type:news?'关联消息':'图上方案',title:a.title,body:a.body.split('\n')[0].slice(0,140),url:a.source_url,source:a.body+'\n'+a.source+' · '+(news?'发布时间 '+a.published_at:'参考日 '+a.reference_date+'，至 '+a.expires)+'\n'+(news?'消息按发布时间关联，不据此断言涨跌因果。':'该标注是分析方案，提醒由已启用规则单独执行。')})}
- for(const n of state.workbench?.notes||[]){if(!n.codes.includes(selected))continue;entries.push({id:'note-'+n.id,time:n.updated,type:({commentary:'点评',discussion:'讨论',strategy:'策略记录'})[n.kind]||'记录',title:n.title,body:n.body.split('\n')[0].slice(0,140),source:n.body+'\n'+n.source})}
- for(const p of state.workbench?.plans||[]){if(!(p.scope==='all'||p.scope==='watchlist'&&state.watches.some(x=>x.code===selected&&!x.ephemeral)||p.scope==='group'&&metadata(selected).group_name===p.group||p.codes.includes(selected)))continue;entries.push({id:'plan-'+p.id,time:p.updated,type:'方案变更',title:p.title+' · '+({draft:'待启用',active:'跟踪中',paused:'已暂停',archived:'已归档'}[p.status]),body:p.conditions.map(c=>(typeof fieldLabels!=='undefined'?fieldLabels[c.field]:c.field)+' '+c.op+' '+c.value).join('；'),source:p.thesis+'\n方案版本 '+p.revision+' · 有效至 '+p.expires})}
+function timelineEntries(code){
+ const entries=(instrumentEvents.get(code)?.rows||state.events).filter(e=>e.code===code&&!['测试','数据异常'].includes(e.kind)&&/条件|策略|接近|确认|失效|跟踪/.test(e.kind)).slice(0,35).map(e=>({id:'event-'+e.id,time:e.created,type:'条件触发',title:e.kind==='跟踪方案'?e.body.split('\n')[0]:e.kind,body:e.body.split('\n').filter(l=>l&&!l.includes('行情时间')&&!l.includes('记录时间')).slice(e.kind==='跟踪方案'?1:0,3).join('；'),source:e.body+'\n通知状态：'+e.delivery+(e.detail?'；'+e.detail:'')}));
+ for(const a of state.workbench?.annotations||[]){if(a.code!==code)continue;const news=a.kind==='news';entries.push({id:'annotation-'+a.id,time:news?a.published_at:a.updated,type:news?'关联消息':'图上方案',title:a.title,body:a.body.split('\n')[0].slice(0,140),url:a.source_url,source:a.body+'\n'+a.source+' · '+(news?'发布时间 '+a.published_at:'参考日 '+a.reference_date+'，至 '+a.expires)+'\n'+(news?'消息按发布时间关联，不据此断言涨跌因果。':'该标注是分析方案，提醒由已启用规则单独执行。')})}
+ for(const n of state.workbench?.notes||[]){if(!n.codes.includes(code))continue;entries.push({id:'note-'+n.id,time:n.updated,type:({commentary:'点评',discussion:'讨论',strategy:'策略记录'})[n.kind]||'记录',title:n.title,body:n.body.split('\n')[0].slice(0,140),source:n.body+'\n'+n.source})}
+ for(const p of state.workbench?.plans||[]){if(!(p.scope==='all'||p.scope==='watchlist'&&state.watches.some(x=>x.code===code&&!x.ephemeral)||p.scope==='group'&&metadata(code).group_name===p.group||p.codes.includes(code)))continue;entries.push({id:'plan-'+p.id,time:p.updated,type:'方案变更',title:p.title+' · '+({draft:'待启用',active:'跟踪中',paused:'已暂停',archived:'已归档'}[p.status]),body:p.conditions.map(c=>(typeof fieldLabels!=='undefined'?fieldLabels[c.field]:c.field)+' '+c.op+' '+c.value).join('；'),source:p.thesis+'\n方案版本 '+p.revision+' · 有效至 '+p.expires})}
  return entries.sort((a,b)=>a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
 }
-function renderLiveTimeline(){if(!state)return;const events=timelineEntries(),host=$('live-events');if(host.dataset.code!==selected){host.replaceChildren();host.dataset.code=selected}const existing=new Map([...host.children].map(el=>[el.dataset.key,el]));
+function renderLiveTimeline(){const panel=$('history-dialog');if(!state||!panel.open)return;const code=panel.dataset.code,events=timelineEntries(code),host=$('live-events');if(host.dataset.code!==code){host.replaceChildren();host.dataset.code=code}const existing=new Map([...host.children].map(el=>[el.dataset.key,el]));
  events.forEach((e,i)=>{const key=e.id,old=existing.get(key),row=old||document.createElement('article');const open=old?.querySelector('.citation')?.getAttribute('aria-expanded')==='true';const html=`<time datetime="${esc(e.time)}">${e.time.slice(0,10)!==state.server_time.slice(0,10)?'<small>'+esc(e.time.slice(5,10))+'</small>':''}${esc(e.time.slice(11,16))}</time><div><h3>${esc(e.title)}<span class="event-type">${esc(e.type)}</span></h3><p>${esc(e.body)}<button class="citation" data-source="${i}" aria-label="查看引用 ${i+1}" aria-expanded="${open}">[${i+1}]</button></p><p class="source-note" id="source-${i}" ${open?'':'hidden'}>${esc(e.source)}${e.url?'<br><a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">原始来源 ↗</a>':''}</p></div>`;
- if(row.dataset.content!==JSON.stringify({...e,index:i})){row.innerHTML=html;row.dataset.content=JSON.stringify({...e,index:i})}row.dataset.key=key;if(!old){row.className='timeline-item is-new';row.addEventListener('animationend',()=>row.classList.remove('is-new'),{once:true})}host.append(row);existing.delete(key)});for(const row of existing.values())row.remove();const panel=host.closest('.live-timeline');panel.hidden=!selected;
+ if(row.dataset.content!==JSON.stringify({...e,index:i})){row.innerHTML=html;row.dataset.content=JSON.stringify({...e,index:i})}row.dataset.key=key;if(!old){row.className='timeline-item is-new';row.addEventListener('animationend',()=>row.classList.remove('is-new'),{once:true})}host.append(row);existing.delete(key)});for(const row of existing.values())row.remove();
  let empty=panel.querySelector('.timeline-empty');
  if(!empty){empty=document.createElement('p');empty.className='timeline-empty sub';host.after(empty)}
- const history=instrumentEvents.get(selected);
+ const history=instrumentEvents.get(code);
  empty.hidden=events.length>0&&!history?.error;
  empty.textContent=history?.pending||!history?'正在读取关联记录…':history.error?'关联记录暂时无法读取':'暂无已保存的关联记录';
 }
+$('history-open').onclick=()=>{
+ const panel=$('history-dialog');panel.dataset.code=selected;
+ panel.showModal();renderLiveTimeline();loadInstrumentEvents(selected);
+};
 $('live-events').onclick=e=>{const b=e.target.closest('.citation');if(b){const note=b.closest('.timeline-item').querySelector('.source-note');note.hidden=!note.hidden;b.setAttribute('aria-expanded',String(!note.hidden))}};
 
 focus=async function(code){if(!state.watches.some(w=>w.code===code))return;selected=code;renderList();renderDetail();await plot()};

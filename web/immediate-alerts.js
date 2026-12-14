@@ -1,9 +1,9 @@
 'use strict';
 // Reuse persisted backend events. Viewing a page never creates a market signal.
 const alertTray=document.createElement('aside');alertTray.id='immediate-alert';alertTray.hidden=true;alertTray.setAttribute('role','status');alertTray.setAttribute('aria-live','polite');
-alertTray.innerHTML='<strong id="immediate-title"></strong><p id="immediate-body"></p><p id="immediate-status"></p><div><button id="immediate-view">查看主图</button><button id="immediate-dismiss">知道了</button></div>';document.body.append(alertTray);
-const alertDialog=document.createElement('dialog');alertDialog.id='immediate-detail';alertDialog.innerHTML='<div class="dialog-head"><h2>提醒详情</h2><button id="immediate-detail-close">关闭</button></div><p id="immediate-detail-body"></p><p id="immediate-detail-status"></p>';document.body.append(alertDialog);$('immediate-detail-close').onclick=()=>alertDialog.close();
-let immediateInitialized=false,immediateSeen=new Set(),immediateQueue=[];
+alertTray.innerHTML='<div class="alert-head"><strong id="immediate-title"></strong><button id="immediate-dismiss" aria-label="关闭提醒">×</button></div><p id="immediate-body"></p><div><button id="immediate-view">查看主图</button></div>';document.body.append(alertTray);
+const alertDialog=document.createElement('dialog');alertDialog.id='immediate-detail';alertDialog.innerHTML='<div class="dialog-head"><h2>提醒详情</h2><button id="immediate-detail-close">关闭</button></div><p id="immediate-detail-summary"></p><details id="immediate-detail-evidence"><summary>完整依据与状态</summary><p id="immediate-detail-body"></p><p id="immediate-detail-status"></p></details>';document.body.append(alertDialog);$('immediate-detail-close').onclick=()=>alertDialog.close();
+let immediateInitialized=false,immediateSeen=new Set(),immediateCurrent=null,immediateTimer;
 let assistantMonitor=null,assistantMonitorError='';
 const monitorButton=document.createElement('button');monitorButton.id='assistant-monitor-open';monitorButton.textContent='盯盘状态';document.querySelector('header .app-menu').before(monitorButton);
 const monitorDialog=document.createElement('dialog');monitorDialog.id='assistant-monitor-detail';monitorDialog.innerHTML='<div class="dialog-head"><h2>盯盘与研判</h2><button id="assistant-monitor-close">关闭</button></div><p id="assistant-monitor-summary"></p><p id="assistant-monitor-worker"></p><details><summary>运行详情</summary><p id="assistant-monitor-frequency"></p><p id="assistant-monitor-queue"></p><p id="assistant-monitor-error"></p></details><h3>最近研判</h3><p id="assistant-last-analysis"></p><p id="assistant-last-actions"></p><p id="assistant-last-delivery"></p>';document.body.append(monitorDialog);
@@ -11,6 +11,13 @@ $('assistant-monitor-close').onclick=()=>monitorDialog.close();monitorButton.onc
 function localTime(value){return value?String(value).slice(0,19).replace('T',' '):'暂无'}
 function isAssistantEvent(e){return e.kind==='智能体研判'||e.kind==='assistant_analysis'}
 function assistantJobForEvent(e){const jobs=assistantMonitor?.jobs||[];return jobs.find(j=>j.result?.event_ids?.some(id=>String(id)===String(e.id))||String(j.source_event_id||'')===String(e.id)||String(e.unique_key||'').startsWith('assistant:'+j.id+':'))}
+function isBroadJudgment(e){
+ if(!isAssistantEvent(e))return false;
+ const job=assistantJobForEvent(e);
+ if(job?.kind==='observation'||job?.result?.event_ids?.length>1)return true;
+ const prefix=(e.unique_key||'').match(/^assistant:[^:]+:/)?.[0];
+ return !!prefix&&alertEvents().some(other=>other.id!==e.id&&other.unique_key?.startsWith(prefix));
+}
 function assistantNote(job){if(!job)return null;return (state?.workbench?.notes||[]).find(n=>n.id===job.result?.note_id||n.assistant_job_id===job.id)}
 function assistantDelivery(result){
  const entries=Object.entries(result?.delivery||{});if(!entries.length)return result?.notify===false?'本次仅保存研判，未请求推送':'消息投递尚无回执';
@@ -52,24 +59,56 @@ function alertDescription(e){
  if(!job?.result)text+='事件记录：'+(e.delivery||'状态未知')+'。';
  return text+(e.detail||'');
 }
-function showImmediateDetail(e){const job=assistantJobForEvent(e),note=assistantNote(job);$('immediate-detail-body').textContent=e.body+(note&&!isAssistantEvent(e)?'\n\n关联智能体判断：\n'+note.body:'');$('immediate-detail-status').textContent=alertDescription(e);alertDialog.showModal()}
-function showImmediate(){const e=immediateQueue[0];alertTray.hidden=!e;if(!e)return;$('immediate-title').textContent=(isAssistantEvent(e)?'智能体判断':e.kind)+(immediateQueue.length>1?' · 另有'+(immediateQueue.length-1)+'条':'');$('immediate-body').textContent=e.body;$('immediate-status').textContent=alertDescription(e);$('immediate-view').hidden=!e.code}
+function alertSummary(e){
+ const text=isAssistantEvent(e)?e.body.split(/(?:模型判断|智能体判断)[：:]/).at(-1):e.body;
+ const line=text.split('\n').find(l=>l.startsWith('为什么看：'))?.slice(5)||text.trim().split('\n')[0]||'';
+ const short=line.match(/^.{1,96}?[。！？]/u)?.[0]||line;
+ return short.length>96?short.slice(0,96)+'…':short;
+}
+function showImmediateDetail(e){
+ const job=assistantJobForEvent(e),note=assistantNote(job);
+ $('immediate-detail-summary').textContent=alertSummary(e);
+ $('immediate-detail-evidence').open=false;
+ $('immediate-detail-body').textContent=e.body+(note&&!isAssistantEvent(e)?'\n\n关联智能体判断：\n'+note.body:'');
+ $('immediate-detail-status').textContent=alertDescription(e);alertDialog.showModal();
+}
+function dismissImmediate(){
+ immediateCurrent=null;clearTimeout(immediateTimer);alertTray.hidden=true;
+}
+function showImmediate(e){
+ clearTimeout(immediateTimer);immediateCurrent=e;alertTray.hidden=false;
+ const name=isBroadJudgment(e)?null:state.watches.find(w=>w.code===e.code)?.name;
+ $('immediate-title').textContent=[name,isAssistantEvent(e)?'智能体判断':e.kind].filter(Boolean).join(' · ');
+ $('immediate-body').textContent=alertSummary(e);$('immediate-view').textContent=name?'查看主图':'查看详情';
+ immediateTimer=setTimeout(dismissImmediate,12000);
+}
 function rememberImmediate(){localStorage.setItem('guance-seen-events',JSON.stringify([...immediateSeen].slice(-1000)))}
 function consumeImmediate(){
  const events=alertEvents(),now=Date.parse(state.server_time);
  if(!immediateInitialized){events.forEach(e=>immediateSeen.add(e.id));immediateInitialized=true;rememberImmediate();return}
+ let newest=null;
  for(const e of [...events].reverse()){
   if(immediateSeen.has(e.id))continue;immediateSeen.add(e.id);
   const age=now-Date.parse(e.created);
-  if(age>=-60000&&age<=180000&&e.created.slice(0,10)===state.server_time.slice(0,10))immediateQueue.push(e);
+  if(age>=-60000&&age<=180000&&e.created.slice(0,10)===state.server_time.slice(0,10)&&
+     (!isAssistantEvent(e)||assistantJobForEvent(e)?.result?.notify===true))newest=e;
  }
- immediateQueue=immediateQueue.map(e=>events.find(current=>current.id===e.id)||e);rememberImmediate();showImmediate();
+ rememberImmediate();if(newest)showImmediate(newest);
 }
-$('immediate-dismiss').onclick=()=>{immediateQueue.shift();showImmediate()};
-$('immediate-view').onclick=async()=>{const e=immediateQueue[0];if(!e?.code)return;const w=state.watches.find(w=>w.code===e.code);if(!w){toast('标的已不在当前清单');return}selected=e.code;document.querySelector('[data-workspace="quote"]').click();renderList();renderDetail();await plot();showImmediateDetail(e)};
+$('immediate-dismiss').onclick=dismissImmediate;
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&!document.querySelector('dialog[open]'))dismissImmediate();
+});
+$('immediate-view').onclick=async()=>{
+ const e=immediateCurrent;if(!e)return;
+ dismissImmediate();
+ const w=isBroadJudgment(e)?null:state.watches.find(w=>w.code===e.code);
+ if(w){selected=e.code;document.querySelector('[data-workspace="quote"]').click();renderList();renderDetail();await plot()}
+ showImmediateDetail(e);
+};
 klinecharts.registerOverlay({name:'immediateEvent',totalStep:2,needDefaultPointFigure:false,needDefaultXAxisFigure:false,needDefaultYAxisFigure:false,createPointFigures:({coordinates,overlay,bounding})=>{if(!coordinates.length)return [];const p=coordinates[0];return [{type:'text',attrs:{x:Math.max(8,Math.min(bounding.width-130,p.x)),y:Math.max(40,p.y-18-(overlay.extendData.slot||0)*19),text:'● '+overlay.extendData.title,baseline:'bottom'},styles:{color:'#ffd18c',size:12,backgroundColor:'#172331',paddingLeft:3,paddingRight:3}}]}});
 function drawImmediateEvents(){if(!state)return;for(const [code,row] of deskCharts){row.c.removeOverlay({groupId:'immediate-events'});const bars=row.data.bars.filter(b=>!b.placeholder&&!b.auction);if(!bars.length)continue;
- const entries=alertEvents().filter(e=>e.code===code&&e.kind!=='数据异常').slice(0,12);const slots=new Map();
+ const entries=alertEvents().filter(e=>e.code===code&&e.kind!=='数据异常'&&!isBroadJudgment(e)).slice(0,12);const slots=new Map();
  for(const e of entries){const time=Date.parse(e.created),day=e.created.slice(0,10);let bar;
   if(row.data.period==='intraday'||/^\d+$/.test(row.data.period)){if(time<bars[0].timestamp||time>bars.at(-1).timestamp+(e.kind==='观察条件'?60000:0))continue;bar=[...bars].reverse().find(b=>b.timestamp<=time)}
   else bar=bars.find(b=>b.date.slice(0,10)===day);

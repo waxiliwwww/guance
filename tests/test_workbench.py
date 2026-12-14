@@ -36,6 +36,18 @@ class WorkbenchTests(unittest.TestCase):
   p=self.draft();self.w.plan(dict(id=p['id'],action='activate'));self.wait();old=self.w.records('plans')[0];self.w.plan(dict(id=p['id'],action='pause'))
   self.assertFalse(self.w.publish(old['id'],old['revision'],{'status':'complete'}))
   with self.assertRaises(ValueError):self.w.check(p['id'])
+ def test_remove_watch_also_prunes_saved_comparison(self):
+  store=self.m.store
+  store.add('159516','测试ETF')
+  store.add('518880','另一只ETF')
+  view=self.w.view(dict(codes=['159516','518880'],mode='compare'))
+  store.event('159516','观察条件',now_cn().isoformat(),'既有观察','prior','仅记录')
+  store.remove('159516')
+  remaining=self.w.snapshot()['view']
+  self.assertNotEqual(view['id'],remaining['id'])
+  self.assertEqual(remaining['codes'],['518880'])
+  self.assertEqual(remaining['mode'],'single')
+  self.assertEqual(store.events('159516')[0]['body'],'既有观察')
  def test_view_not_favorite_and_note_roundtrip(self):
   v=self.w.view(dict(codes=['159516','518880'],mode='compare',period='week',indicators=['BOLL','VOL']));self.assertEqual(len(v['instruments']),2);self.assertFalse(self.m.store.watches())
   n=self.w.note(dict(title='结论',body='<script>test</script>',codes=['159516']));n2=self.w.note(dict(id=n['id'],title='修订',body='等待条件',codes=['159516']));self.assertEqual(n2['revision'],2);self.assertEqual(self.m.store.setting('workbench:note-history:'+n['id']+':1')['body'],n['body'])

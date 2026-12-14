@@ -34,7 +34,23 @@ $('groups-open').onclick=()=>{renderGroups();$('group-dialog').showModal()};func
 $('new-group').onsubmit=e=>{e.preventDefault();action(async()=>{await api('/api/group',{name:$('group-name').value});$('group-name').value='';await refresh();renderGroups()})};$('group-list').onclick=e=>{const r=e.target.closest('[data-rename]'),d=e.target.closest('[data-delete]');if(r){const name=prompt('新的分组名称',r.dataset.rename);if(name)action(async()=>{await api('/api/group',{name:r.dataset.rename,new_name:name});await refresh();renderGroups()})}if(d)action(async()=>{await api('/api/group',{name:d.dataset.delete,remove:true});await refresh();renderGroups();toast('分组已删除，自选保留在未分组')})};
 $('pin').onclick=()=>action(()=>api('/api/watch/organize',{code:selected,group:metadata(selected).group_name,pinned:!metadata(selected).pinned}));$('organize').onclick=()=>{$('move-group').innerHTML=[['','未分组'],...state.groups.map(g=>[g,g])].map(([id,name])=>`<option value="${esc(id)}">${esc(name)}</option>`).join('');$('move-group').value=metadata(selected).group_name;$('organize-dialog').showModal()};$('save-group').onclick=()=>action(async()=>{await api('/api/watch/organize',{code:selected,group:$('move-group').value,pinned:!!metadata(selected).pinned});$('organize-dialog').close();toast('分组已保存')});
 $('alert-open').onclick=()=>{$('alert-name').textContent=watch().name+' '+selected;$('alert-mode').value=watch().mode;$('disable-alert').hidden=!watch().enabled;$('channel').textContent=state.wechat_configured?'微信通道已配置；触发后记录发送状态。':'微信尚未配置，开启后先记录在本机；可到“微信与设置”配置。';$('alert-dialog').showModal()};for(const [id,enabled] of [['enable-alert',true],['disable-alert',false]])$(id).onclick=()=>action(async()=>{await api('/api/watch/update',{code:selected,enabled,mode:$('alert-mode').value});$('alert-dialog').close();toast(enabled?'已开启条件提醒':'已关闭提醒，继续更新行情')});
-$('remove').onclick=()=>$('remove-dialog').showModal();$('confirm-remove').onclick=()=>action(async()=>{await api('/api/watch/remove',{code:selected});$('remove-dialog').close();await refresh();await plot()});
+let removeTarget=null;
+$('remove').onclick=$('watch-remove').onclick=()=>{
+ const w=watch();if(!w||w.ephemeral)return;
+ removeTarget={code:w.code,name:w.name};
+ $('remove-title').textContent='移出 '+w.name+'（'+w.code+'）？';
+ $('remove-dialog').showModal();
+};
+$('confirm-remove').onclick=async()=>{
+ const target=removeTarget;if(!target)return;
+ const button=$('confirm-remove');button.disabled=true;
+ try{
+  await api('/api/watch/remove',{code:target.code});
+  $('remove-dialog').close();removeTarget=null;
+  await refresh();await plot();toast('已移出自选');
+ }catch(e){toast(e.message)}
+ finally{button.disabled=false}
+};
 $('refresh').onclick=()=>action(async()=>{await api('/api/check',{});toast('正在更新行情和日线，完成后自动显示');setTimeout(()=>refresh().then(()=>plot()).catch(e=>toast(e.message)),1800)});document.querySelectorAll('[data-chart]').forEach(b=>b.onclick=()=>{chartMode=b.dataset.chart;plot()});$('brief-tabs').onclick=e=>{const b=e.target.closest('[data-brief]');if(!b)return;const s=state.briefs[b.dataset.brief];$('brief-history').textContent=s?`${s.created.slice(0,19).replace('T',' ')}：${s.headline} ${historyPlan(s)}${s.issues.length?'部分行情缺失。':''}`:'本时段尚未生成记录（可能后台未运行）；不会用当前行情补写历史总结。'};
 refresh().then(()=>plot()).catch(e=>toast(e.message));setInterval(()=>refresh().catch(()=>{$('freshness').textContent='本机服务连接中断，页面行情已停止更新';$('freshness').className='warning'}),15000);setInterval(()=>{if(!document.hidden)plot()},30000);
 

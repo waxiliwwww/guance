@@ -1,6 +1,7 @@
 """SQLite persistence. Secrets are not stored in this database or returned by APIs."""
 import json
 import sqlite3
+from uuid import uuid4
 from contextlib import contextmanager
 from pathlib import Path
 from .movements import explain_observation
@@ -90,9 +91,20 @@ class Store:
             if group and not db.execute('SELECT 1 FROM watch_groups WHERE name=?',(group,)).fetchone():raise ValueError('分组不存在。')
             db.execute('INSERT OR REPLACE INTO watch_meta VALUES (?,?,?)',(code,group,int(pinned)))
     def remove(self,code):
-        self.set_setting('price_alerts',[r for r in self.setting('price_alerts',[]) if r['code']!=code])
         with self.connect() as db:
-            db.execute('DELETE FROM watch WHERE code=?',(code,))
+            if not db.execute('DELETE FROM watch WHERE code=?',(code,)).rowcount:return
+            alerts=db.execute("SELECT value FROM settings WHERE key='price_alerts'").fetchone()
+            if alerts:
+                remaining=[r for r in json.loads(alerts['value']) if r['code']!=code]
+                db.execute("UPDATE settings SET value=? WHERE key='price_alerts'",(json.dumps(remaining,ensure_ascii=False),))
+            saved=db.execute("SELECT value FROM settings WHERE key='workbench:view'").fetchone()
+            view=json.loads(saved['value']) if saved else None
+            if view and code in view['codes']:
+                view['codes'].remove(code)
+                view['instruments']=[q for q in view['instruments'] if q['code']!=code]
+                view['id']=uuid4().hex
+                if len(view['codes'])==1:view['mode']='single'
+                db.execute("UPDATE settings SET value=? WHERE key='workbench:view'",(json.dumps(view if view['codes'] else None,ensure_ascii=False),))
             db.execute('DELETE FROM watch_meta WHERE code=?',(code,))
             db.execute("UPDATE episodes SET status='已移除' WHERE code=? AND status='观察中'",(code,))
             db.execute('DELETE FROM settings WHERE key=?',('strategy:'+code,))

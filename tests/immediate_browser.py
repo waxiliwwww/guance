@@ -25,9 +25,20 @@ def main():
      browser=pw.chromium.launch(channel='chrome',headless=True);p=browser.new_page(viewport={'width':1440,'height':1050});errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.goto(base)
      wait(p,"typeof immediateInitialized!=='undefined'&&immediateInitialized&&deskCharts.size===1")
      assert p.locator('#immediate-alert').is_hidden()
-     event=store.event('159516','策略条件',now_cn().isoformat(),'受控提醒：价格变化待研判；不是实盘信号','new-live','仅记录')
-     p.evaluate('refresh()');p.locator('#immediate-alert').wait_for(state='visible');assert '尚未找到关联智能体研判' in p.locator('#immediate-status').inner_text()
-     p.locator('#immediate-view').click();p.locator('#immediate-detail').wait_for(state='visible');assert '受控提醒' in p.locator('#immediate-detail-body').inner_text();p.locator('#immediate-detail-close').click()
+     store.event('159516','策略条件',now_cn().isoformat(),'更早同批提醒','older-live','仅记录')
+     long='受控提醒：价格变化待研判。'+'附加依据'*100
+     event=store.event('159516','策略条件',now_cn().isoformat(),long,'new-live','仅记录')
+     p.evaluate('refresh()');p.locator('#immediate-alert').wait_for(state='visible')
+     assert p.locator('#immediate-body').inner_text()=='受控提醒：价格变化待研判。'
+     p.locator('#immediate-dismiss').click();p.evaluate('refresh()');assert p.locator('#immediate-alert').is_hidden()
+     store.event('159516','策略条件',now_cn().isoformat(),long,'second-live','仅记录')
+     p.evaluate('refresh()');p.locator('#immediate-view').click()
+     p.locator('#immediate-detail').wait_for(state='visible')
+     assert p.locator('#immediate-detail-body').is_hidden()
+     p.locator('#immediate-detail-evidence summary').click()
+     assert p.locator('#immediate-detail-body').inner_text()==long
+     assert '尚未找到关联智能体研判' in p.locator('#immediate-detail-status').inner_text()
+     p.locator('#immediate-detail-close').click();assert p.locator('#immediate-alert').is_hidden()
      p.evaluate("deskPeriod='day';$('desk-period').value='day';plot()")
      wait(p,"deskCharts.get(selected)?.data.period==='day'")
      wait(p,f"!!deskCharts.get(selected).c.getOverlayById('immediate-event-{event}')")
@@ -47,15 +58,33 @@ def main():
      latest=next(e for e in store.events('159516') if e['kind']=='观察条件')
      assert preview.locator('dt').all_text_contents()==['为什么看','接下来等','停止跟踪']
      assert preview.locator('dd').all_text_contents()==[line.split('：',1)[1] for line in latest['body'].splitlines()[1:]]
+     assert p.locator('#history-dialog').is_hidden()
+     p.locator('summary[aria-label="更多看盘操作"]').click()
+     p.locator('#history-open').click()
      p.locator('#live-events article').filter(has_text='今日走强').first.wait_for()
+     p.locator('#history-dialog button').first.click()
      p.screenshot(path=str(out/'desktop.png'),full_page=True)
-     p.locator('#immediate-dismiss').click();p.evaluate('refresh()');assert p.locator('#immediate-alert').is_hidden()
+     assert p.locator('#immediate-alert').is_hidden()
      stale=store.event('159516','条件触发','2020-01-02T10:00:00+08:00','历史不弹窗','stale','仅记录');p.evaluate('refresh()');assert p.locator('#immediate-alert').is_hidden()
      p.reload();wait(p,"typeof immediateInitialized!=='undefined'&&immediateInitialized");assert p.locator('#immediate-alert').is_hidden()
+     p.clock.install()
      store.event('159516','跟踪方案',now_cn().isoformat(),'受控手机提醒','mobile','仅记录');p.evaluate('refresh()');p.locator('#immediate-alert').wait_for(state='visible')
      p.set_viewport_size({'width':390,'height':844});assert p.evaluate('document.documentElement.scrollWidth<=innerWidth');p.screenshot(path=str(out/'mobile.png'),full_page=True)
+     p.clock.fast_forward(12100);assert p.locator('#immediate-alert').is_hidden()
+     p.set_viewport_size({'width':1440,'height':1050})
+     quote=store.cache('159516')['quote']
+     store.set_setting('workbench:view',dict(id='saved-chart',codes=['159516'],mode='single',period='day',instruments=[quote],indicators=['MA'],adjust='qfq',axis='percent'))
+     p.evaluate('refresh()')
+     p.locator('#watch-remove').click()
+     assert '159516' in p.locator('#remove-title').inner_text()
+     p.locator('#confirm-remove').click()
+     wait(p,"!watch()&&!state.workbench.view")
+     assert p.locator('#watchlist [data-code="159516"]').count()==0
+     assert not store.watches() and store.events('159516')
+     p.reload();wait(p,"!!state&&!watch()")
+     assert p.locator('#watchlist [data-code="159516"]').count()==0
      assert not errors,errors;browser.close()
-    result=dict(new_event_popup=True,chart_marker=True,click_to_chart=True,old_event_suppressed=True,reload_dedup=True,mobile=True,real_wechat_delivery=False,automatic_agent=False,errors=errors)
+    result=dict(new_event_popup=True,chart_marker=True,click_to_chart=True,old_event_suppressed=True,reload_dedup=True,mobile=True,batch_dismiss=True,auto_hide=True,history_on_demand=True,remove_persists=True,real_wechat_delivery=False,automatic_agent=False,errors=errors)
     (out/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result))
    finally:
     try:
