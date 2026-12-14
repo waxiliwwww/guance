@@ -60,12 +60,24 @@ def main():
      p.locator('#assistant-monitor-close').click();p.set_default_timeout(4000)
      p.unroute('**/api/assistant/monitor')
      p.locator('.app-menu summary').click();p.locator('a[href="/monitor"]').click()
+     p.locator('#policy-times').fill('09:55，14:28')
+     p.locator('#policy-max_jobs').fill('3')
+     p.locator('#policy-money').fill('2.50')
+     p.locator('#policy-cooldown').fill('20')
+     assert not p.locator('#policy-closing').is_checked()
+     p.locator('#policy-closing').check()
+     p.locator('input[value="morning"][name="digest"]').check()
+     assert p.locator('#settings').evaluate('d=>d.scrollWidth<=d.clientWidth+1')
      p.locator('#rule-monitor').uncheck();p.locator('#auto-analysis').check();p.locator('#push-qq').uncheck()
      p.locator('#settings button[type=submit]').click();p.locator('#settings').wait_for(state='hidden',timeout=3000)
      prefs=json.load(urlopen(base+'/api/settings'))
+     assert prefs['daily_limit_cny']==2.5 and prefs['policy']['push_types']==['morning'],prefs
+     assert prefs['policy']['checkpoints']==['09:55','14:28'] and prefs['policy']['max_jobs']==3
      assert prefs['automatic'] and not prefs['enabled'] and prefs['channels']==['weixin'],prefs
      p.goto(base+'/monitor');wait(p,'!!state',seconds=6)
      p.locator('#settings-open').click();p.locator('#settings').wait_for()
+     assert p.locator('#policy-closing').is_checked()
+     assert p.locator('#policy-cooldown').input_value()=='20' and p.locator('#policy-money').input_value()=='2.5'
      assert p.locator('#auto-analysis').is_checked() and not p.locator('#push-qq').is_checked()
      p.locator('#auto-analysis').uncheck();p.locator('#push-weixin').uncheck()
      p.locator('#settings button[type=submit]').click();p.locator('#settings').wait_for(state='hidden',timeout=3000)

@@ -8,9 +8,7 @@ from datetime import datetime,timedelta
 from .market import now_cn,session,quote_ready,BENCHMARKS
 from .movements import explain_observation
 
-MODEL_CHECKPOINTS=('10:00','14:30')
-MODEL_EVENT_KINDS={'确认','失效','条件触发'}
-DAILY_EVENT_LIMIT=2
+from . import monitor_policy as policy
 
 def dumps(v):return json.dumps(v,ensure_ascii=False,allow_nan=False)
 
@@ -37,7 +35,13 @@ class Proactive:
             values=dict(settings or {})
             values['assistant:monitor']=dict(enabled=enabled,updated=stamp)
             db.executemany('INSERT OR REPLACE INTO settings VALUES (?,?)',[(k,dumps(v)) for k,v in values.items()])
-            if enabled and not previous:
+            changed=False
+            if policy.KEY in values:
+                prior=policy.read(self.store)
+                changed=any(prior[k]!=values[policy.KEY][k] for k in prior if k!='push_types')
+                if changed:
+                    db.execute("UPDATE assistant_jobs SET status='cancelled',error='研判规则已修改',finished=? WHERE status='pending' AND kind IN ('event','observation')",(stamp,))
+            if enabled and (not previous or changed):
                 maximum=db.execute('SELECT COALESCE(MAX(id),0) FROM events').fetchone()[0]
                 db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('event_cursor',?)",(str(maximum),))
             if not enabled and (previous or settings is None):
@@ -124,10 +128,13 @@ class Proactive:
         if self.store.setting('assistant:budget_reason')!=gate['reason']:
             self.store.set_setting('assistant:budget_reason',gate['reason'])
         return gate['allowed']
+    def in_window(self,now):
+        phase=session(now)
+        return phase=='intraday' or (phase=='closing' and policy.read(self.store)['closing'])
     def tick(self,clock=None):
         now=clock or now_cn()
-        allowed=self.enabled() and self.budget_ok(now)
         with self.m.lock,self.store.connect() as db:
+            allowed=self.enabled() and self.in_window(now) and self.budget_ok(now)
             db.execute("UPDATE assistant_jobs SET status='expired',error='超过有效时间，未补发旧研判' WHERE status IN ('pending','running') AND expires<?",(now.isoformat(),))
             if not self.enabled():return
             if not allowed:return
@@ -142,21 +149,29 @@ class Proactive:
             facts=None
             day=now.date().isoformat()
             phase=session(now)
-            event_count=db.execute("SELECT COUNT(*) FROM assistant_jobs WHERE kind='event' AND created>=? AND created<?",
-                (day,(now.date()+timedelta(days=1)).isoformat())).fetchone()[0]
+            rules=policy.read(self.store)
+            jobs=policy.today(db,now)
+            remaining=rules['max_jobs']-len(jobs)
+            event_count=sum(j['kind']=='event' for j in jobs)
+            recent={(j['code'],j['trigger_kind']) for j in jobs if j['kind']=='event'
+                    and now-datetime.fromisoformat(j['created'])<timedelta(minutes=rules['cooldown'])}
             for e in events:
-                if phase not in ('intraday','closing') or event_count>=DAILY_EVENT_LIMIT:break
-                if e['kind'] not in MODEL_EVENT_KINDS or e['created'][:10]!=day:continue
+                if remaining<=0 or event_count>=rules['max_events']:break
+                if e['kind'] not in rules['event_kinds'] or e['created'][:10]!=day:continue
+                pair=(e['code'],e['kind'])
+                if pair in recent:continue
                 try:age=(now-datetime.fromisoformat(e['created'])).total_seconds()
                 except (ValueError,TypeError):continue
                 if not -60<=age<=180:continue
                 if facts is None:facts=self.facts(now)
                 self._insert(db,'event','event:'+str(e['id']),dict(event=e,**facts),now)
                 event_count+=1
+                remaining-=1
+                if rules['cooldown']:recent.add(pair)
             db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('event_cursor',?)",(str(events[-1]['id'] if events else old_id),))
             db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('last_tick',?)",(now.isoformat(),))
-            if phase!='intraday':return
-            checkpoint=next((t for t in MODEL_CHECKPOINTS
+            if phase!='intraday' or remaining<=0:return
+            checkpoint=next((t for t in rules['checkpoints']
                 if 0<=now.hour*60+now.minute-int(t[:2])*60-int(t[3:])<3),None)
             if checkpoint is None:return
             if facts is None:facts=self.facts(now)
@@ -175,12 +190,13 @@ class Proactive:
         worker=d.get('worker')
         if not isinstance(worker,str) or not 1<=len(worker)<=80:raise ValueError('worker长度无效')
         now=now_cn();self.tick(now)
-        allowed=self.enabled() and self.budget_ok(now)
-        with self.store.connect() as db:
+        with self.m.lock,self.store.connect() as db:
+            allowed=self.enabled() and self.in_window(now) and self.budget_ok(now)
             db.execute('BEGIN IMMEDIATE')
             db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('worker_poll',?)",(dumps(dict(worker=worker,at=now.isoformat())),))
             db.execute("UPDATE assistant_jobs SET status='pending',worker=NULL,lease=NULL WHERE status='running' AND lease_until<? AND expires>?",(now.isoformat(),now.isoformat()))
             query="SELECT * FROM assistant_jobs WHERE status='pending' AND expires>?"
+            if session(now)=='closing':query+=" AND (kind IN ('manual','test') OR (kind='event' AND substr(created,12,5)>='15:10'))"
             if not allowed or not self.enabled():query+=" AND kind IN ('manual','test')"
             row=db.execute(query+" ORDER BY CASE kind WHEN 'test' THEN 0 WHEN 'manual' THEN 0 WHEN 'event' THEN 1 ELSE 2 END,created LIMIT 1",(now.isoformat(),)).fetchone()
             if not row:return {'job':None}
@@ -252,4 +268,7 @@ class Proactive:
             last=db.execute("SELECT value FROM assistant_meta WHERE key='last_tick'").fetchone()
             worker={r['key'].removeprefix('worker_'):json.loads(r['value']) for r in db.execute("SELECT key,value FROM assistant_meta WHERE key LIKE 'worker_%'")}
             sources={r['key'].removeprefix('source_health:'):json.loads(r['value']) for r in db.execute("SELECT key,value FROM assistant_meta WHERE key LIKE 'source_health:%'")}
-        return dict(enabled=self.enabled(),phase=session(now_cn()),checkpoints=MODEL_CHECKPOINTS,daily_event_limit=DAILY_EVENT_LIMIT,event_scan_seconds=5,event_max_age_seconds=180,job_ttl_seconds=900,lease_seconds=360,last_tick=last['value'] if last else None,loop_error=self.store.setting('assistant:loop_error'),benchmark_loop_error=self.store.setting('assistant:benchmark_loop_error'),source_health=sources,worker=worker,counts=counts,jobs=jobs,external_news_collection=True,budget_reason=self.store.setting("assistant:budget_reason"),model_worker_required=True)
+        rules=policy.read(self.store)
+        return dict(enabled=self.enabled(),phase=session(now_cn()),checkpoints=rules['checkpoints'],
+                    bulletins=policy.bulletins(self.store,now_cn(),jobs),daily_job_limit=rules['max_jobs'],
+                    daily_event_limit=rules['max_events'] if rules['event_kinds'] else 0,event_scan_seconds=5,event_max_age_seconds=180,job_ttl_seconds=900,lease_seconds=360,last_tick=last['value'] if last else None,loop_error=self.store.setting('assistant:loop_error'),benchmark_loop_error=self.store.setting('assistant:benchmark_loop_error'),source_health=sources,worker=worker,counts=counts,jobs=jobs,external_news_collection=True,budget_reason=self.store.setting("assistant:budget_reason"),model_worker_required=True)

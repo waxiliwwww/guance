@@ -14,7 +14,7 @@ function renderAssistantMonitor(){
  if(assistantMonitorError)monitorButton.textContent='盯盘：状态读取异常';
  $('assistant-monitor-summary').textContent=('行情 '+(!state?'读取中':watch()?.data?.quote_error?'更新异常':localTime(watch()?.data?.quote?.timestamp))+' · '+(state?.brief?.master_enabled?'形态监控开':'形态监控关')+' · '+(enabled?(m.budget_reason||'AI研判已开启'):'AI研判已暂停'))+' · '+(m.phase==='intraday'?'交易时段':m.phase==='closing'?'收盘核对时段':'非交易时段')+(assistantMonitorError?'；'+assistantMonitorError:'');
  $('assistant-monitor-worker').textContent=enabled&&!m.budget_reason?(stale?'研判进程未在线':'研判进程在线'):'';
- $('assistant-monitor-frequency').textContent=enabled&&m.checkpoints?'固定研判 '+m.checkpoints.join('、')+' · 事件研判每日最多 '+m.daily_event_limit+' 次':'';
+ $('assistant-monitor-frequency').textContent=enabled&&m.checkpoints?(m.checkpoints.join('、')||'仅事件')+' · 每日最多 '+m.daily_job_limit+' 次，含事件最多 '+Math.min(m.daily_job_limit,m.daily_event_limit)+' 次':'';
  $('assistant-monitor-error').textContent=enabled&&m.loop_error?'研判服务异常':'';
  const job=(m.jobs||[]).find(j=>j.result?.analysis),note=assistantNote(job);
  $('assistant-last-analysis').textContent=job?localTime(job.finished||job.created)+' · '+observationSummary(note?.body||job.result.analysis):'尚无完成的研判记录';

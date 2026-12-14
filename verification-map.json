@@ -411,6 +411,7 @@
       "inputs": [
         "etfmonitor/daily.py",
         "etfmonitor/proactive.py",
+        "etfmonitor/monitor_policy.py",
         "etfmonitor/server.py",
         "web/market-journal.js",
         "tests/test_daily.py"
@@ -435,6 +436,7 @@
       "inputs": [
         "etfmonitor/movements.py",
         "etfmonitor/proactive.py",
+        "etfmonitor/monitor_policy.py",
         "etfmonitor/service.py",
         "assistant/monitor_worker.py",
         "assistant/model_runtime.py",
@@ -488,6 +490,7 @@
         "etfmonitor/storage.py",
         "etfmonitor/movements.py",
         "etfmonitor/proactive.py",
+        "etfmonitor/monitor_policy.py",
         "etfmonitor/service.py"
       ],
       "command": [

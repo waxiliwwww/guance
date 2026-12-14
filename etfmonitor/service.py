@@ -57,8 +57,12 @@ class Monitor:
         self.launch_check()
         return quote
     def monitoring_settings(self):
+        from . import monitor_policy as policy,expenses
         with self.lock:
+            with self.store.connect() as db:used=len(policy.today(db,now_cn()))
             return dict(enabled=self.store.setting('enabled',True),parameters=self.parameters(),
+                        policy=policy.read(self.store),used=used,
+                        daily_limit_cny=self.store.setting(expenses.SETTING,{}).get('daily_limit_cny'),
                         automatic=self.proactive.enabled(),channels=self.store.setting('assistant:channels',['weixin','qq']))
     def configure(self,data):
         with self.lock:
@@ -80,11 +84,22 @@ class Monitor:
                     raise ValueError('请选择微信或 QQ')
                 values['assistant:channels']=channels
             if 'automatic' in data and type(data['automatic']) is not bool:raise ValueError('自动研判开关无效')
+            from . import monitor_policy as policy,expenses
+            if 'daily_limit_cny' in data:
+                values[expenses.SETTING]=expenses.validated_budget({'daily_limit_cny':data['daily_limit_cny']})
+            if 'policy' in data:
+                values[policy.KEY]=policy.validate(data['policy'])
+            selected=values.get(policy.KEY,policy.read(self.store))
+            if 'channels' in data or selected['push_types']!=policy.read(self.store)['push_types']:
+                values['assistant:push_since']=now_cn().isoformat()
+            if data.get('automatic',self.proactive.enabled()) and not (selected['checkpoints'] or (selected['event_kinds'] and selected['max_events'])):
+                raise ValueError('请先选择研判时间或事件，或关闭自动研判')
             if data.get('token') and data.get('clear_token'):raise ValueError('不能同时保存和清除密钥。')
             # Validate and protect credentials before committing any settings.
             if data.get('token'):self.notifier.save(data['token'])
             if data.get('clear_token'):self.notifier.clear()
-            if 'automatic' in data:self.proactive._configure({'enabled':data['automatic']},values)
+            if 'automatic' in data or policy.KEY in values:
+                self.proactive._configure({'enabled':data.get('automatic',self.proactive.enabled())},values)
             else:self.store.set_settings(values)
             self.next_check=None
     def flush_notifications(self,clock=None):

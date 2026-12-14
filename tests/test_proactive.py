@@ -19,6 +19,59 @@ class Tests(unittest.TestCase):
     def tearDown(self):self.m.close();self.tmp.cleanup()
     def event(self,key='x',age=0,kind='确认'):
         return self.m.store.event('159516',kind,(self.now-timedelta(seconds=age)).isoformat(),'事实',key,'仅记录')
+    def test_policy_respects_count_cooldown_and_past_record(self):
+        from etfmonitor.daily import journal
+        rules=dict(self.m.monitoring_settings()['policy'],checkpoints=['10:01'],max_jobs=2,
+                   event_kinds=['确认'],cooldown=15)
+        self.m.configure(dict(policy=rules))
+        self.event('ignored',kind='失效')
+        self.event('a');self.event('b');self.p.tick(self.now)
+        self.assertEqual(self.p.snapshot()['counts'],{'pending':2})
+        self.assertEqual([j['kind'] for j in journal(self.m.store,'2026-12-11')['assessments']].count('event'),1)
+        self.m.configure(dict(policy={**rules,'checkpoints':['10:05']}))
+        self.event('later');self.p.tick(self.now+timedelta(minutes=1))
+        self.assertEqual(self.p.snapshot()['counts'],{'cancelled':2})
+        self.assertIn('10:01',[x['time'] for x in journal(self.m.store,'2026-12-11')['nodes']])
+
+    def test_after_hours_requires_opt_in(self):
+        self.now=self.now.replace(hour=15,minute=12)
+        self.event('unselected')
+        self.p.tick(self.now)
+        self.assertFalse(self.p.snapshot()['jobs'])
+        self.m.configure(dict(policy={**self.m.monitoring_settings()['policy'],'closing':True}))
+        self.event('selected')
+        with patch('etfmonitor.proactive.now_cn',return_value=self.now):
+            self.assertEqual(self.p.claim(dict(worker='check'))['job']['kind'],'event')
+        self.assertEqual(len(self.p.snapshot()['jobs']),1)
+
+    def test_policy_atomic_budget_and_digest(self):
+        from etfmonitor.monitor_policy import bulletins
+        before=self.m.monitoring_settings()
+        for bad in (dict(checkpoints=['12:00']),dict(checkpoints=['10:00','10:02']),
+                    dict(max_jobs=True),dict(push_types=['raw'])):
+            with self.assertRaises(ValueError):
+                self.m.configure(dict(automatic=False,daily_limit_cny=1,policy={**before['policy'],**bad}))
+            self.assertEqual(self.m.monitoring_settings(),before)
+        rules={**before['policy'],'push_types':['morning','event']}
+        with patch('etfmonitor.service.now_cn',return_value=self.now-timedelta(hours=1)):
+            self.m.configure(dict(policy=rules,daily_limit_cny=1))
+        self.p.tick(self.now)
+        self.assertFalse(self.p.snapshot()['jobs']) # no ledger, protect budget
+        t=self.now.replace(hour=9,minute=15)
+        self.m.store.set_setting('node_brief:2026-12-11:09:15',dict(created=t.isoformat(),available=1,
+            total=1,focus=[],quote_dates=['2026-12-10'],up=1,down=0,flat=0))
+        self.assertIn('盘前日报',bulletins(self.m.store,t,[])[0]['text'])
+        job=dict(id='a',created=self.now.isoformat(),finished=self.now.isoformat(),kind='event',
+                 expires=(self.now+timedelta(minutes=10)).isoformat(),status='complete',
+                 result=dict(analysis='价格回升。冻结日志'),source_event=dict(code='159516'))
+        msgs=bulletins(self.m.store,self.now,[job])
+        self.assertEqual(len(msgs),1)
+        self.assertTrue(msgs[0]['text'].endswith('价格回升'))
+        job['result']['analysis']='买入123份'
+        self.assertEqual(bulletins(self.m.store,self.now,[job]),[])
+        self.m.configure(dict(channels=[]))
+        self.assertEqual(bulletins(self.m.store,t,[]),[])
+
     def test_baseline_dedup_expiry_and_no_feedback(self):
         self.p.configure({'enabled':False});self.event('history');self.p.configure({'enabled':True});self.p.tick(self.now)
         self.assertEqual(self.p.snapshot()['counts'],{'pending':1}) # periodic only

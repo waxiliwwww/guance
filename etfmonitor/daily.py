@@ -117,6 +117,12 @@ def journal(store,day):
             "SELECT unique_key,kind,created,status,result,payload FROM assistant_jobs WHERE substr(created,1,10)=? "
             "AND (unique_key LIKE 'checkpoint:%' OR kind='event') ORDER BY created", (day,)
         ).fetchall()
+    from .monitor_policy import read
+    nodes=JOURNAL_NODES.copy()
+    if day==now_cn().date().isoformat():
+        for t in read(store)['checkpoints']:nodes.setdefault(t,'盘中研判')
+    for job in jobs:
+        if job['kind']=='observation':nodes.setdefault(job['unique_key'][-5:],'盘中研判')
     assessments=[]
     for row in jobs:
         event=json.loads(row['payload']).get('event') or {}
@@ -124,7 +130,7 @@ def journal(store,day):
                                 event_id=event.get('id'),code=event.get('code'),
                                 analysis=(json.loads(row['result']).get('analysis') if row['result'] else None)))
     return dict(date=day, news=store.setting('bulletins:'+day), nodes=[dict(time=t,label=label,record=store.setting(f'node_brief:{day}:{t}'))
-                                for t,label in JOURNAL_NODES.items()],assessments=assessments)
+                                for t,label in sorted(nodes.items())],assessments=assessments)
 
 def journal_review(store,day):
     with store.connect() as db:
@@ -159,7 +165,8 @@ def save_brief(monitor,now=None):
     # Overwrite within a phase, retain the last actually observed snapshot on transition.
     monitor.store.set_setting('brief:'+value['date']+':'+value['phase'],value)
     if clock.weekday()<5:
-        for t,label in NODES:
+        from .monitor_policy import read
+        for t in sorted(set(dict(NODES))|set(read(monitor.store)['checkpoints'])):
             h,m=map(int,t.split(':'));age=clock.hour*60+clock.minute-h*60-m
             key='node_brief:'+value['date']+':'+t
             if 0<=age<3 and not monitor.store.setting(key):

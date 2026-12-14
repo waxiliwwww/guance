@@ -116,12 +116,15 @@ def snapshot(monitor,now=None):
                              checked='2026-12-14'),
                 coverage='RunToken 普通上下文参考估算。Codex 累计会话用量、Goal 无分项及缺失回执单列为未知；金额以供应商账单为准。')
 
-def update(monitor,data):
+def validated_budget(data):
     if not isinstance(data,dict) or set(data)!={'daily_limit_cny'}:raise ValueError('仅支持 daily_limit_cny')
     cap=data['daily_limit_cny']
     if cap is not None and (type(cap) not in (float,int) or not math.isfinite(cap) or cap<=0 or cap>10000):
         raise ValueError('每日预算须为 0 到 10000 之间的金额，或留空')
-    monitor.store.set_setting(SETTING,dict(daily_limit_cny=cap,updated=now_cn().isoformat()))
+    return dict(daily_limit_cny=cap,updated=now_cn().isoformat())
+
+def update(monitor,data):
+    monitor.store.set_setting(SETTING,validated_budget(data))
     return snapshot(monitor)
 
 def allow_automatic(monitor,now=None):

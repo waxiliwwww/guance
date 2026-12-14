@@ -4,6 +4,14 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'assistant'))
 import notifications,model_runtime,monitor_worker
 class ActionsTests(unittest.TestCase):
+ def test_opt_in_digest_only_once(self):
+  message=dict(id='brief-1',type='morning',text='盘前日报')
+  prefs=dict(policy=dict(push_types=['morning']),channels=['qq'],automatic=False)
+  def api(path):return prefs if path=='/api/settings' else dict(bulletins=[message])
+  with tempfile.TemporaryDirectory() as t,patch.object(notifications,'DB',Path(t)/'delivery.sqlite'),patch.object(notifications,'send_qq') as qq,patch.object(notifications,'send_weixin') as wx,patch.object(notifications.shared_history,'record'),patch.object(monitor_worker,'api',side_effect=api),patch.object(monitor_worker,'status'):
+   monitor_worker.recover_deliveries();monitor_worker.recover_deliveries()
+   wx.assert_not_called();qq.assert_called_once_with('brief-1','盘前日报')
+
  def test_unknown_send_never_auto_repeated(self):
   with tempfile.TemporaryDirectory() as t,patch.object(notifications,'DB',Path(t)/'delivery.sqlite'),patch.object(notifications,'send_qq',side_effect=TimeoutError) as send:
    a=notifications.deliver('id','消息',('qq',));b=notifications.deliver('id','消息',('qq',))

@@ -11,7 +11,28 @@
 <dialog id="settings"><form id="settings-form"><div class="section-title"><h2>盯盘与推送</h2><button type="button" data-close="settings">关闭</button></div>
 <label class="setting-switch"><input id="rule-monitor" type="checkbox">形态盯盘</label>
 <label class="setting-switch"><input id="auto-analysis" type="checkbox">自动研判（调用模型）</label>
-<small>10:00、14:30 及关键事件，每日最多 4 次。</small>
+<div class="policy-grid">
+<label class="wide">盘中时间（北京时间）<input id="policy-times" placeholder="留空只按事件触发" autocomplete="off" maxlength="100"></label>
+<small class="wide">09:30–11:30、13:00–14:59，多个时间用逗号分开。</small>
+</div>
+<fieldset class="channel-options"><legend>触发研判的事件</legend>
+<label><input type="checkbox" name="trigger" value="确认">形态确认</label>
+<label><input type="checkbox" name="trigger" value="失效">形态失效</label>
+<label><input type="checkbox" name="trigger" value="条件触发">自定义条件触发</label></fieldset>
+<label class="setting-switch"><input type="checkbox" id="policy-closing">盘后也允许事件研判（15:10–18:00）</label>
+<div class="policy-grid">
+<label>每日总上限（次）<input id="policy-max_jobs" type="number" required min="1" max="24"></label>
+<label>其中事件最多（次）<input id="policy-max_events" type="number" required min="0" max="24"></label>
+<label>同一标的同类事件冷却（分钟）<input id="policy-cooldown" type="number" required min="0" max="240"></label>
+<label>每日费用上限（元）<input id="policy-money" type="number" min="0.01" max="10000" step="any" placeholder="沿用次数限制"></label>
+<small class="wide">与费用页共用当天全部模型用量。估算上界达限或用量不明时暂停新研判，已开始的调用仍会计费。留空仅限次数。</small>
+<output class="wide" id="policy-preview" aria-live="polite"></output></div>
+<fieldset class="channel-options"><legend>订阅内容</legend>
+<label><input type="checkbox" name="digest" value="morning">09:15 盘前日报</label>
+<label><input type="checkbox" name="digest" value="close">15:10 收盘复盘</label>
+<label><input type="checkbox" name="digest" value="observation">定时研判摘要</label>
+<label><input type="checkbox" name="digest" value="event">事件研判摘要</label></fieldset>
+<small>日报和复盘由本机生成。研判摘要仅在模型完成后发送。</small>
 <fieldset class="channel-options"><legend>主动推送渠道</legend><label><input type="checkbox" id="push-weixin">微信</label><label><input type="checkbox" id="push-qq">QQ</label></fieldset>
 <small>都不选则仅记在看板。聊天仍在原渠道回复。</small>
 <details id="rule-params"><summary>形态参数</summary><div class="monitor-parameters"><label for="interval">形态检查间隔</label><select id="interval"><option value="300">5 分钟</option><option value="60">1 分钟</option><option value="900">15 分钟</option></select><label for="band">支撑带半宽（ATR 倍数）</label><input id="band" type="number" min="0.1" max="2" step="0.1" value="0.5"><label for="days">企稳观察期（交易日）</label><input id="days" type="number" min="1" max="10" value="3"></div><small>仅影响新观察，已有记录沿用原参数。</small>
