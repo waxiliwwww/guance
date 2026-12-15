@@ -131,7 +131,7 @@ def bulletins(store,now,jobs):
         from .tail import decision
         record=decision(store,now)
         if record and fresh(record['created']):
-            out.append(dict(id=f'tail-{day}',type='tail',text=record['text']))
+            out.append(dict(id=record.get('identity',f'tail-{day}'),type='tail',text=record['text']))
     for key,(at,title) in BRIEFS.items():
         if key not in types:continue
         r=store.setting(f'node_brief:{day}:{at}')

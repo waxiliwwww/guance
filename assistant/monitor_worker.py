@@ -81,13 +81,17 @@ def deliver_analysis(job,result):
  status(last_delivery=receipts)
 def recover_deliveries():
  snapshot=api('/api/assistant/monitor')
- for item in snapshot.get('bulletins',[]):
+ sent_intraday=False
+ for item in sorted(snapshot.get('bulletins',[]),key=lambda b:b['id'].startswith('tail-')):
+  if sent_intraday and item['id'].startswith('tail-'):continue
   if notifications.saved_text(item['id']):continue
   prefs=api('/api/settings')
   if item['type'] not in prefs['policy']['push_types'] or not prefs['channels']:continue
   if item['type'] in ('event','observation') and not prefs['automatic']:continue
   if prefs.get('push_paused'):continue
   receipts=notifications.deliver(item['id'],item['text'],prefs=prefs)
+  if item['type'] in ('event','observation','tail') and any(r['status']=='sent' for r in receipts):
+   sent_intraday=True
   status(last_delivery={r['channel']:r for r in receipts})
  for job in snapshot.get('jobs',[]):
   result=job.get('result') or {}

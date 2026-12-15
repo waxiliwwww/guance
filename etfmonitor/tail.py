@@ -1,4 +1,4 @@
-"""One owner-only pre-close decision per trading day, independent of model quota."""
+"""Event-driven alerts and a receipt-aware fallback, independent of model quota."""
 from datetime import datetime
 import math
 import json
@@ -31,7 +31,7 @@ def explain(row):
     price = row['price']
     score = str(row['score'])+'/10' if 'score' in row else '未评分'
     if row.get('sell'):
-        reason = f"触及你设的尾盘退出价 {row['exit_at']:.3f}，按计划卖出可卖份额。"
+        reason = f"触及你设的盘中退出价 {row['exit_at']:.3f}，按计划卖出可卖份额。"
     elif row.get('floor') and price < row['floor']:
         reason = f"跌破支撑区下沿 {row['floor']:.3f}，不补仓。"
     elif row.get('confirm'):
@@ -67,29 +67,55 @@ def format_call(stamp, rows, missing, verified=False):
 
 
 
+def delivered_today(store, now, attempted_id=None):
+    # Both channels share the same notification ledger, including after restart.
+    import os, sqlite3
+    from pathlib import Path
+    from contextlib import closing
+    from .market import CN
+    root = Path(os.getenv('PERSONAL_AGENT_DATA_DIR') or os.getenv('GUANCE_ASSISTANT_DATA_DIR') or store.directory/'assistant')
+    path = root/'monitor-state'/'delivery.sqlite'
+    if not path.is_file():
+        return False
+    start = now.replace(hour=9,minute=30,second=0,microsecond=0,tzinfo=CN)
+    try:
+        with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True,timeout=.5)) as db:
+            if attempted_id:
+                return bool(db.execute('SELECT 1 FROM delivery WHERE id=? LIMIT 1',(attempted_id,)).fetchone())
+            return bool(db.execute('''SELECT 1 FROM delivery WHERE status='sent'
+                AND channel IN ('qq','weixin') AND updated BETWEEN ? AND ?
+                AND (id LIKE 'digest-%' OR id LIKE 'trade-alert-%' OR id=?) LIMIT 1''',
+                (start.timestamp(),now.replace(tzinfo=CN).timestamp(),'tail-'+now.date().isoformat())).fetchone())
+    except sqlite3.OperationalError:
+        return False
+
+
 def decision(store, now):
+    from .market import session
     day = now.date().isoformat()
-    if not '14:50' <= now.strftime('%H:%M') < '14:57' or now.weekday()>4:
+    if session(now)!='intraday' or not store.setting('enabled',True):
         return
-    key = 'tail:v1:'+day
-    saved = store.setting(key)
-    if not store.setting('enabled',True):
-        return
-    if saved:
-        return saved
-    valid, missing = [], []
+    # Give the five-second delivery loop a short lead before the deadline.
+    fallback = '14:49:45' <= now.strftime('%H:%M:%S') < '14:51:00'
     owner = store.setting('portfolio:owner') or {}
     verified = owner.get('updated','')[:10]==day
     plans={r['code']:r['exit_at'] for r in owner.get('positions',[]) if r.get('exit_at')} if verified else {}
+    if not fallback and not plans:
+        return
+    valid, missing = [], []
     for w in store.watches():
         if not w['enabled']:
             continue
         code = w['code']
+        if not fallback and code not in plans:
+            continue
         label = w['name']+'（'+code+'）'
         d = store.cache(code)
         q = d.get('quote') or {}
         if q.get('date') != day or not q.get('previous') or not q.get('price') or d.get('quote_error') or not q.get('timestamp') or not 0 <= (now-datetime.fromisoformat(q['timestamp'])).total_seconds() <= 120:
             missing.append(label)
+            continue
+        if not fallback and q['price']>plans[code]:
             continue
         valid.append(dict(code=code,name=w['name'],price=q['price'],timestamp=q['timestamp']))
         if code in plans:
@@ -101,6 +127,29 @@ def decision(store, now):
             p = ep['payload']
             level = max(math.ceil(p['value']*1000),round(prior[-1]['high']*1000)+1)/1000
             valid[-1].update(confirm=level,floor=p['value']-p['width'])
+    # A new exit always outranks the fallback. Its own key prevents repeated ticks.
+    for row in valid:
+        if not row.get('sell'):
+            continue
+        identity=f"trade-alert-{day}-{row['code']}-{row['exit_at']}"
+        key='intraday:'+identity
+        pending=store.setting(key)
+        if pending:
+            age=(now-datetime.fromisoformat(pending['created'])).total_seconds()
+            if 0<=age<120 and pending['created']>=store.setting('assistant:push_since','') and not delivered_today(store,now,identity):
+                return pending
+            continue
+        record=dict(created=now.isoformat(),quotes=[row],identity=identity,
+                    text=format_call(now.strftime('%H:%M'),[row],[],True).replace('尾盘建议','盘中建议'))
+        with store.connect() as db:
+            db.execute('INSERT OR IGNORE INTO settings VALUES (?,?)',(key,json.dumps(record,ensure_ascii=False)))
+        return store.setting(key)
+    if not fallback or delivered_today(store,now):
+        return
+    key = 'tail:v1:'+day
+    saved = store.setting(key)
+    if saved:
+        return saved
     if not valid:
         from .fund_info import window
         from datetime import timedelta

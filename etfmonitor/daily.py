@@ -150,7 +150,11 @@ def journal(store,day):
         final={q['code']:q for q in close.get('quotes',[]) if q.get('date')==day and q.get('timestamp','')[11:16]>='15:00'}
         tail['review']=[dict(code=q['code'],name=q['name'],price=q['price'],close=final[q['code']]['price'])
                         for q in tail['quotes'] if q['code'] in final and q['price']>0]
-    return dict(date=day,news=store.setting('bulletins:'+day),nodes=nodes,assessments=assessments,tail=tail)
+    with store.connect() as db:
+        alerts=[json.loads(row[0]) for row in db.execute(
+            "SELECT value FROM settings WHERE key LIKE ? ORDER BY json_extract(value,'$.created') DESC",
+            ('intraday:trade-alert-'+day+'-%',))]
+    return dict(date=day,news=store.setting('bulletins:'+day),nodes=nodes,assessments=assessments,tail=tail,alerts=alerts)
 
 def journal_review(store,day):
     with store.connect() as db:

@@ -27,6 +27,52 @@ class TailTests(unittest.TestCase):
             self.assertIn('风险 1/10',msg)
             self.assertNotIn('不减仓',msg)
 
+    def test_intraday_receipts_and_fallback(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        from datetime import timedelta
+        import sqlite3
+        with TemporaryDirectory() as tmp,patch.dict('os.environ',PERSONAL_AGENT_DATA_DIR=tmp):
+            s=Store(tmp)
+            s.add('159516','半导体设备ETF国泰',True)
+            s.set_setting(KEY,dict(read(s),push_types=['tail']))
+            t=datetime.fromisoformat('2026-12-16T10:25:00+08:00')
+            late=t.replace(hour=14,minute=49,second=50)
+            def price(at,px):
+                s.put_cache('159516',dict(quote=dict(date='2026-12-16',timestamp=at.isoformat(),price=px,previous=1)))
+            folder=Path(tmp)/'monitor-state'
+            folder.mkdir()
+            from contextlib import closing
+            with closing(sqlite3.connect(folder/'delivery.sqlite')) as db:
+                db.execute('CREATE TABLE delivery(id,channel,status,updated)')
+                def receipt(key,channel,status='sent',at=t):
+                    db.execute('INSERT INTO delivery VALUES (?,?,?,?)',(key,channel,status,at.timestamp()))
+                    db.commit()
+                receipt('brief-day-morning','qq')
+                receipt('goal-result:1','weixin')
+                receipt('digest-old','qq',at=t-timedelta(days=1))
+                receipt('digest-failed','qq','rejected')
+                price(late,1.1)
+                self.assertEqual(bulletins(s,late,[])[0]['id'],'tail-2026-12-16')
+                receipt('digest-real','weixin')
+                self.assertFalse(bulletins(s,late,[]))
+                s.set_setting('portfolio:owner',dict(positions=[dict(code='159516',exit_at=1)],updated=t.isoformat()))
+                price(t,1.05)
+                self.assertFalse(bulletins(s,t,[]))
+                price(t,1)
+                alert=bulletins(s,t,[])[0]
+                self.assertIn('盘中建议',alert['text'])
+                self.assertEqual(bulletins(s,t,[])[0],alert)
+                receipt(alert['id'],'qq')
+                db.execute("DELETE FROM delivery WHERE id='digest-real'")
+                db.commit()
+                self.assertFalse(bulletins(s,t,[]))
+                price(late,1.05)
+                self.assertFalse(bulletins(s,late,[]))
+                price(late,1)
+                s.set_setting('portfolio:owner',dict(positions=[dict(code='159516',exit_at=1.02)],updated=late.isoformat()))
+                self.assertNotEqual(bulletins(s,late,[])[0]['id'],alert['id'])
+
     def test_once_and_journal(self):
         with TemporaryDirectory() as tmp:
             from types import SimpleNamespace
@@ -43,7 +89,8 @@ class TailTests(unittest.TestCase):
             first=bulletins(s,t,[])
             self.assertIn('买：不新开仓，不加仓。卖：不减仓，不清仓。',first[0]['text'])
             s.put_cache('159516',{})
-            self.assertEqual(first,bulletins(s,t.replace(minute=51),[]))
+            self.assertEqual(first,bulletins(s,t.replace(second=20),[]))
+            self.assertFalse(bulletins(s,t.replace(minute=51),[]))
             self.assertFalse(bulletins(s,t.replace(minute=57),[]))
             s.set_setting('assistant:push_paused',True)
             self.assertFalse(bulletins(s,t,[]))
