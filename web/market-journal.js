@@ -45,6 +45,10 @@
     const card=document.createElement('article');
     card.innerHTML='<h3>尾盘建议</h3>'+data.tail.text.split('\n').map(x=>'<p>'+esc(x)+'</p>').join('')+
      (data.tail.review.length?'<h4>提醒价 → 收盘价</h4>'+data.tail.review.map(q=>'<p>'+esc(q.name+'（'+q.code+'） ')+q.price.toFixed(3)+' → '+q.close.toFixed(3)+'（'+pct(q.close/q.price-1)+'）</p>').join(''):'');
+    const update=data.tail.clarification;
+    if(update)card.innerHTML+='<details><summary>补充说明</summary>'+update.text.split('\n').map(x=>'<p>'+esc(x)+'</p>').join('')+'</details>';
+    const scored=(update?.quotes||data.tail.quotes).filter(r=>r.method==='vol20-rank252-v1');
+    if(scored.length)card.innerHTML+='<details><summary>风险分怎么算</summary><p>近20个交易日的日涨跌幅标准差，与自身前252个交易日各自的20日波动比较。每10个百分点一档，10分最高。仅反映相对波动，不预测涨跌。</p>'+scored.map(r=>'<p>'+esc(r.name+'（'+r.code+'）')+' 日波动 '+(100*r.volatility).toFixed(2)+'%，高于自身 '+(100*r.rank).toFixed(1)+'% 的历史窗口。</p>').join('')+'</details>';
     content.prepend(card);
    }
    if(!content.textContent.trim())content.textContent='当天暂无记录';

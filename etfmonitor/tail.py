@@ -2,6 +2,69 @@
 from datetime import datetime
 import math
 import json
+from statistics import fmean, stdev
+
+
+def evidence(prior, price, previous):
+    # Never include the live, partially populated daily bar twice.
+    dates = [b['date'] for b in prior]
+    closes = [b.get('close') for b in prior]
+    if (not closes or dates != sorted(set(dates)) or
+            len({b.get('price_basis') for b in prior}) != 1 or
+            not all(isinstance(x,(float,int)) and math.isfinite(x) and x>0 for x in closes+[price,previous])
+            or abs(closes[-1]-previous) > .00051):
+        return {}
+    prices = closes + [price]
+    out = {}
+    if len(prices)>=20:
+        out.update(ma5=fmean(prices[-5:]),ma20=fmean(prices[-20:]))
+    if len(prices)>=273:
+        returns = [b/a-1 for a,b in zip(prices[-273:-1],prices[-272:])]
+        vol = [stdev(returns[i-20:i]) for i in range(20,273)]
+        rank = sum(v<vol[-1] for v in vol[:-1])/252
+        out.update(score=min(10,1+int(rank*10)),rank=rank,volatility=vol[-1],method='vol20-rank252-v1')
+    return out
+
+
+def explain(row):
+    label = f"{row['name']}（{row['code']}）"
+    price = row['price']
+    score = str(row['score'])+'/10' if 'score' in row else '未评分'
+    if row.get('sell'):
+        reason = f"触及你设的尾盘退出价 {row['exit_at']:.3f}，按计划卖出可卖份额。"
+    elif row.get('floor') and price < row['floor']:
+        reason = f"跌破支撑区下沿 {row['floor']:.3f}，不补仓。"
+    elif row.get('confirm'):
+        reason = f"收盘 ≥ {row['confirm']:.3f} 才确认反弹，盘中不追。"
+    elif 'ma20' in row:
+        fast,slow=row['ma5'],row['ma20']
+        if price<slow:
+            reason=f"低于20日线 {slow:.3f}，不抄底。"
+        elif price<fast:
+            reason=f"低于5日线 {fast:.3f}，仍守住20日线 {slow:.3f}。"
+        else:
+            reason=f"站在5日线 {fast:.3f} 和20日线 {slow:.3f} 上，尚无已验证的入场信号。"
+    else:
+        reason='缺可比日线，暂不判断趋势。'
+    return f"{label} 波动风险 {score}\n{price:.3f}，{reason}"
+
+
+def format_call(stamp, rows, missing, verified=False):
+    lines=[stamp+' 尾盘建议']
+    if rows:
+        exits=[r for r in rows if r.get('sell')]
+        if exits:
+            names='、'.join(f"{r['name']}（{r['code']}）" for r in exits)
+            lines.append('买：不新开仓，不加仓。卖：按退出计划卖出'+names+'。'+('其余不卖。' if len(rows)>len(exits) else ''))
+        else:
+            lines.append('买：不新开仓，不加仓。卖：不减仓，不清仓。')
+        lines.extend(explain(r) for r in rows)
+        if not verified:
+            lines.append('仅按盘面判断，已有止损计划优先。')
+    if missing:
+        lines.append('行情未更新，买卖均不判断：'+'、'.join(missing))
+    return '\n'.join(lines)
+
 
 
 def decision(store, now):
@@ -14,9 +77,10 @@ def decision(store, now):
         return
     if saved:
         return saved
-    valid, missing, lines, risks = [], [], [], []
+    valid, missing = [], []
     owner = store.setting('portfolio:owner') or {}
-    positions = {r['code'] for r in owner.get('positions', []) if r['quantity'] > 0} if owner.get('updated','')[:10]==day else set()
+    verified = owner.get('updated','')[:10]==day
+    plans={r['code']:r['exit_at'] for r in owner.get('positions',[]) if r.get('exit_at')} if verified else {}
     for w in store.watches():
         if not w['enabled']:
             continue
@@ -28,35 +92,23 @@ def decision(store, now):
             missing.append(label)
             continue
         valid.append(dict(code=code,name=w['name'],price=q['price'],timestamp=q['timestamp']))
+        if code in plans:
+            valid[-1].update(exit_at=plans[code],sell=q['price']<=plans[code])
         ep = next((e for e in store.episodes(code) if e['status']=='观察中'),None)
         prior = [b for b in d.get('bars',[]) if b['date'] < day]
-        if ep and prior:
+        valid[-1].update(evidence(prior,q['price'],q['previous']))
+        if ep and 'ma20' in valid[-1]:
             p = ep['payload']
             level = max(math.ceil(p['value']*1000),round(prior[-1]['high']*1000)+1)/1000
-            if q['price'] < p['value']-p['width']:
-                risks.append(f"{label} 已低于支撑区，别补仓。"+('若收盘仍跌破，优先检查原止损。' if code in positions else ''))
-            else:
-                lines.append(f"{label} {q['price']:.3f}，收盘 ≥ {level:.3f} 才确认反弹，盘中不追。")
-        else:
-            change=q['price']/q['previous']-1
-            if change <= -.02:
-                risks.append(f"{label} 跌幅 {abs(change):.2%}，不逆势补仓。")
+            valid[-1].update(confirm=level,floor=p['value']-p['width'])
     if not valid:
         from .fund_info import window
         from datetime import timedelta
         previous=(now.date()-timedelta(days=1)).isoformat()
         if not missing or day not in window(previous):
             return
-    title='先控风险，暂停新增仓位' if risks else '不新开仓，不加仓'
-    text = [now.strftime('%H:%M')+' 尾盘建议｜'+title+'。']
-    text.extend((risks+lines)[:2] or ['盯盘范围内没有已验证的实盘入场信号。'])
-    if not valid:
-        text=[now.strftime('%H:%M')+' 尾盘｜行情未更新，不根据旧报价操作。']
-    elif owner.get('updated','')[:10]!=day:
-        text.append('没有今天的持仓记录，未判断卖出份额。')
-    if missing and valid:
-        text.append('行情未更新，未判断：'+'、'.join(missing))
-    record = dict(created=now.isoformat(),quotes=valid,text='\n'.join(text))
+    record = dict(created=now.isoformat(),quotes=valid,
+                  text=format_call(now.strftime('%H:%M'),valid,missing,verified))
     with store.connect() as db:
         db.execute('INSERT OR IGNORE INTO settings VALUES (?,?)',(key,json.dumps(record,ensure_ascii=False)))
     return store.setting(key)

@@ -145,6 +145,7 @@ def journal(store,day):
             r['highlights']=highlights(store,day,'morning' if node['time']=='09:15' else 'close',r)
     tail=store.setting('tail:v1:'+day)
     if tail:
+        tail['clarification']=store.setting('tail:clarify:'+day)
         close=store.setting('node_brief:'+day+':15:10') or {}
         final={q['code']:q for q in close.get('quotes',[]) if q.get('date')==day and q.get('timestamp','')[11:16]>='15:00'}
         tail['review']=[dict(code=q['code'],name=q['name'],price=q['price'],close=final[q['code']]['price'])

@@ -33,7 +33,10 @@ def positions(rows):
         quantity = row.get('quantity')
         if type(quantity) is not int or quantity <= 0:
             raise ValueError('持仓份额须为正整数')
-        result.append(dict(code=code, quantity=quantity, cost=number(row.get('cost'), '成本')))
+        position=dict(code=code, quantity=quantity, cost=number(row.get('cost'), '成本'))
+        if row.get('exit_at') is not None:
+            position['exit_at']=number(row['exit_at'], '尾盘退出价')
+        result.append(position)
     return result
 
 
