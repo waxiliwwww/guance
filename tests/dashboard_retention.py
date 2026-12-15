@@ -76,6 +76,19 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert all(x in note for x in ('国证机器人','5.23','8.32','002472','5.36%','统计区间','没有买卖规则')),note
     assert '重新评估' not in note and '0.990' not in note
     assert p.evaluate('''()=>{const [a,b,c]=['live-charts','decision-focus','chart-timeline'].map(id=>document.getElementById(id).getBoundingClientRect());return b.top>=a.bottom && b.right<=c.left && Math.abs(c.bottom-b.bottom)<2}''')
+    p.evaluate('''()=>{
+      const code=selected,created='2026-12-14T10:20:00+08:00';
+      const hit={id:71,code,created,kind:'观察条件',body:'冲高回落 · 机器人ETF鹏华 159278\\n为什么看：较日内高点回落 1.55%，达到 1.5% 的观察阈值。记录价 1.010，报价 10:20:00。'};
+      state.events=[hit,{...hit,id:72}];
+      state.workbench.notes=[{codes:[code],assistant_job_id:88,body:'弱势延续',updated:created}];
+      renderLiveTimeline();
+    }''')
+    card=p.locator('#live-events article').filter(has_text='冲高回落')
+    assert card.count()==1 and '1.55%' in card.inner_text() and '弱势延续' not in p.locator('#live-events').inner_text()
+    card.click()
+    assert p.evaluate("deskCharts.get(selected).c.getOverlayById('key-event-0').extendData.active")
+    p.evaluate("highlightTimeline(deskCharts.get(selected),0)")
+    assert 'is-hit' in card.get_attribute('class')
     assert not p.locator('#decision-open').is_visible()
     p.locator('.review-tools summary').click()
     p.locator('#decision-open').click()

@@ -220,3 +220,10 @@ html{scrollbar-gutter:stable}
 .fund-stocks b{float:right;font-weight:500;color:#f0f6ff}
 @media(min-width:1500px){#decision-focus:has(.fund-stocks):has(>div:nth-child(3)){grid-template-columns:1fr minmax(350px,1.45fr) 1.2fr}}
 @media(max-width:719px){.chart-workspace #chart-timeline{grid-row:3}}
+
+#chart-timeline .timeline-item.is-linked{cursor:pointer}
+#chart-timeline .timeline-item:is(.is-linked:hover,.is-hit,:focus-visible){background:#284261}
+#chart-timeline .timeline-item.is-picked{background:#403a30}
+#chart-timeline .timeline-item.is-picked:before{background:#ffdb85;box-shadow:0 0 7px #ffdb8590}
+#chart-timeline .timeline-empty{margin:10px 0;order:1}
+#chart-timeline:has(#live-events:empty) #live-events{flex:none;height:0}
