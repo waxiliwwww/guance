@@ -27,7 +27,7 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(len(lines),1)
         for text in ('14:15','没守住前高 0.580','收盘能否超过 0.581','低于 0.528'):self.assertIn(text,lines[0])
         r['review']=[dict(code='159516',outcome=dict(id=3),status='失效')]
-        self.assertEqual(summarize(self.store,day,r),['设备 · 收盘跌破支撑带下沿。'])
+        self.assertEqual(summarize(self.store,day,r),['设备（159516） · 收盘跌破支撑带下沿。'])
 
     def test_favorite_is_not_alert_and_duplicate_add_preserves_choice(self):
         self.assertFalse(self.store.watches()[0]['enabled'])
