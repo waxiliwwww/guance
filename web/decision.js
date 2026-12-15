@@ -32,44 +32,76 @@ const decisionPage=(()=>{
  };
 })();
 {
- const profiles={
-  '512040':'跟踪中证国信价值指数，按市盈率、市净率和股息率等挑股票。看价值股能否持续领先大盘。',
-  '159278':'跟踪国证机器人产业指数，买的是机器人产业链公司。重点看板块强势能否延续。',
-  '159516':'覆盖芯片制造所需的材料和设备。看晶圆厂扩产能否带来新订单。',
-  '515880':'覆盖通信设备和网络建设相关公司。重点看运营商和数据中心的设备采购。',
-  '513120':'投资香港上市的创新药公司。新药试验结果和授权交易会影响股价。',
-  '518850':'主要跟随国内黄金现货价格。看国际金价和人民币汇率的共同影响。'
+ const descriptions={
+  '512040':'从沪深市场选100只盈利能力较强、估值较低的股票。',
+  '159278':'覆盖机器人整机、零部件和自动化产业链。',
+  '159516':'覆盖芯片制造所需的材料和设备。',
+  '515880':'主要是通信设备制造商，受算力和网络建设投入影响。',
+  '513120':'覆盖香港上市的创新药公司，受药物试验和授权交易影响。',
+  '518850':'跟随人民币计价的黄金现货，不持有一篮子金矿股。'
  };
- function briefLines(w){
-  const r=state.tracking?.rows?.find(x=>x.code===w.code),e=r?.evidence;
-  const lines=[];
-  if(profiles[w.code])lines.push(['投什么',profiles[w.code]]);
-  if(!r)return lines;
-  const when=r.since.slice(5,16).replace('T',' ');
-  if(Number.isFinite(e?.relative5)&&Number.isFinite(e.relative20)){
-   const pct=n=>(n*100).toFixed(2);
-   lines.push([when+(r.source==='partial'?' 部分样本初筛':' 初筛'),
-    '站上20日线，近5日、20日分别跑赢沪深300ETF（510300）'+pct(e.relative5)+'、'+pct(e.relative20)+' 个百分点。']);
-  }else lines.push([when,r.source==='agent'?'研判预计相对大盘走'+(r.side==='weak'?'弱':'强'):'筛选入列']);
-  if(Number.isFinite(e?.invalidate_below))lines.push(['看哪里','跌破筛选时低点 '+e.invalidate_below.toFixed(3)+'，重新评估强势判断。']);
-  lines.push(['模拟进出','入选后首个交易日开盘计入，第5个交易日收盘退出，比较同期表现。']);
-  return lines;
+ const kama=['自适应均线波段','自适应均线上行，收盘同时高于它和60日均线。','收盘跌破自适应均线，或持有达到20个交易日。'];
+ const rules={
+  kama_swing_risk10:kama,
+  kama_swing_risk10_cool5:[kama[0]+' · 冷却版',kama[1]+'退出后等待5个交易日。',kama[2]],
+  momentum_acceleration:['20日动量加速','近20日涨幅为正且高于5日前的20日涨幅，收盘高于40日指数均线。','近10日涨幅转负、收盘跌破20日指数均线或持满20个交易日，任一满足即退出。'],
+  regression_trend:['回归趋势','20日趋势显著向上（斜率 t 值 > 2），收盘高于60日均线。','20日趋势向下、收盘跌破20日指数均线或持满30个交易日，任一满足即退出。']
+ };
+ const box=document.createElement('section'),cache=new Map();
+ box.id='decision-focus';box.hidden=true;$('live-charts').after(box);
+ function loadFund(code){
+  const last=cache.get(code);
+  if(last&&last.until>Date.now())return last;
+  const entry={...last,until:Infinity};
+  cache.set(code,entry);
+  api('/api/fund-info?code='+code).then(data=>{
+   entry.data=data;entry.until=Date.now()+(data.info?.index?3600000:1800000);
+  }).catch(()=>{entry.until=Date.now()+300000}).finally(()=>{
+   if(watch()?.code===code)window.renderDecisionFocus();
+  });
+  return entry;
  }
- const box=document.createElement('div');box.id='decision-focus';$('live-events').before(box);
+ const line=(name,text)=>'<p><strong>'+esc(name)+'</strong>'+esc(text)+'</p>';
+ function profile(w,info){
+  const code=w.code,stocks=info.stocks||[];
+  let html='<h3>'+esc(w.name)+' · '+esc(code)+'</h3>';
+  if(info.index)html+=line('跟踪',info.index);
+  if(Object.hasOwn(descriptions,code))html+='<p>'+descriptions[code]+'</p>';
+  if(info.size)html+=line('规模',info.size+' · '+info.size_date);
+  html+='<a target="_blank" rel="noopener noreferrer" href="https://fund.eastmoney.com/'+code+'.html">基金档案 ↗</a>';
+  if(code==='512040'&&(!info.index||info.index==='中证国信价值指数'))html+='　<a href="https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/file/autofile/cons/931052cons.xls">全部指数成分股 ↓ XLS</a>';
+  if(!stocks.length)return '<div>'+html+'</div>';
+  const total=stocks.reduce((n,x)=>n+x[2],0).toFixed(2);
+  return '<div>'+html+'</div><div><h3>前'+stocks.length+'大持股 · '+total+'% <small>'+esc(info.date)+'</small></h3><div class="fund-stocks">'+
+   stocks.map(([c,n,v])=>'<span>'+esc(n)+' <small>'+esc(c)+'</small><b>'+v.toFixed(2)+'%</b></span>').join('')+'</div></div>';
+ }
+ function strategy(w,data){
+  const r=state.tracking?.rows?.find(x=>x.code===w.code),e=r?.evidence;
+  const item=state.brief?.focus?.find(f=>f.code===w.code);
+  let html='';
+  for(const key of data?.candidates||[]){
+   if(!Object.hasOwn(rules,key))continue;
+   const [title,buy,sell]=rules[key];
+   html+='<h3>'+title+' · 前向模拟</h3>'+line('买入条件',buy)+line('卖出条件',sell);
+  }
+  if(r){
+   const ds=r.sessions||[],stamp=r.since.slice(5,16).replace('T',' ');
+   html+='<h3>五日追踪 <small>'+esc(stamp)+' 入选</small></h3>';
+   if(!data?.candidates?.length)html+=line('操作','不据此买入或卖出。该筛选只统计表现，没有买卖规则。');
+   if(Number.isFinite(e?.relative5)&&Number.isFinite(e.relative20))
+    html+=line('入选','高于20日线，近5日、20日分别跑赢沪深300ETF（510300）'+(e.relative5*100).toFixed(2)+'、'+(e.relative20*100).toFixed(2)+' 个百分点。');
+   html+=line('统计区间',ds.length===5?ds[0].slice(5)+' 开盘至 '+ds[4].slice(5)+' 收盘':'入选后首个交易日开盘至第5个交易日收盘');
+  }
+  if(item&&!w.data?.quote_error&&item.missing)html+=line('形态提醒',conciseCondition(item.missing));
+  return html?'<div>'+html+'</div>':'';
+ }
  window.renderDecisionFocus=()=>{
   if(!state)return;
-  const w=watch(),brief=state?.brief,item=brief?.focus?.find(f=>f.code===w?.code);
-  const issue=brief?.issues?.find(f=>f.code===w?.code),wait=brief?.deferred?.find(f=>f.code===w?.code);
-  const lines=w?briefLines(w):[];
-  box.hidden=!w||(!issue&&!item&&!wait&&!lines.length);
-  if(box.hidden){box.replaceChildren();return}
-  const stale=issue||w.data?.quote_error;
-  const title=stale?'行情待更新':item?.status||'等待条件';
-  const detail=stale?'上次报价 '+localTime(w.data?.quote?.timestamp):conciseCondition(item?.missing||wait?.reason||'');
-  if(stale||item||wait)lines.unshift([title,detail]);
-  if(state.tracking?.rows?.some(x=>x.code===w.code))lines.unshift(['追踪点评','只做模拟，暂不开仓']);
-  const html=lines.map(([label,text])=>'<p><strong>'+esc(label)+'</strong>'+esc(text)+'</p>').join('');
-  if(box.innerHTML!==html)box.innerHTML=html;
+  const w=watch(),fund=/^(1[56]|5[0-9])[0-9]{4}$/.test(w?.code);
+  const data=fund?loadFund(w.code).data:null;
+  const html=w?((fund?profile(w,data?.info||{}):'')+strategy(w,data)):'';
+  box.hidden=!html;
+  if(box.dataset.content!==html){box.innerHTML=html;box.dataset.content=html}
  };
  if(typeof state!=='undefined'&&state)window.renderDecisionFocus();
 }

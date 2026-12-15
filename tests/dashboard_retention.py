@@ -39,6 +39,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         url=r.request.url
         if any(x in url for x in ['/api/benchmarks','/api/overview','/api/intraday','/api/auction']):
             return r.fulfill(status=503,json={'error':'fixture'})
+        if '/api/fund-info?' in url:
+            return r.fulfill(json=dict(info=dict(index='国证机器人产业指数',date='2026-09-30',
+                stocks=[['002472','双环传动',5.36]]),candidates=[]))
         if '/api/chart?' in url:
             from urllib.parse import urlparse,parse_qs
             q=parse_qs(urlparse(url).query)
@@ -68,8 +71,11 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     wait(p,"selected==='159278' && deskCharts.has('159278')")
     p.evaluate('()=>saveChain')
     assert store.setting('dashboard:preferences:1')['selected']=='159278'
+    wait(p,"document.querySelector('#decision-focus').innerText.includes('双环传动')")
     note=p.locator('#decision-focus').inner_text()
-    assert all(x in note for x in ('国证机器人','5.23','8.32','0.990','第5个交易日','暂不开仓')),note
+    assert all(x in note for x in ('国证机器人','5.23','8.32','002472','5.36%','统计区间','没有买卖规则')),note
+    assert '重新评估' not in note and '0.990' not in note
+    assert p.evaluate('''()=>{const [a,b,c]=['live-charts','decision-focus','chart-timeline'].map(id=>document.getElementById(id).getBoundingClientRect());return b.top>=a.bottom && b.right<=c.left && Math.abs(c.bottom-b.bottom)<2}''')
     assert not p.locator('#decision-open').is_visible()
     p.locator('.review-tools summary').click()
     p.locator('#decision-open').click()

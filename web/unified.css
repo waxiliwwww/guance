@@ -44,8 +44,9 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
 #chart-timeline .timeline-item:after{left:42px;top:23px;bottom:-4px}
 #chart-timeline .timeline-empty{padding:0 12px}
 @media(min-width:720px){
- .chart-workspace{grid-template-columns:minmax(0,1fr) clamp(185px,19vw,290px)}
- .chart-workspace #chart-timeline{grid-column:2;grid-row:1;align-self:stretch;contain:size;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+ .chart-workspace{grid-template-columns:minmax(0,1fr) clamp(185px,19vw,290px);grid-template-rows:auto}
+ .chart-workspace:has(#decision-focus:not([hidden])){grid-template-rows:auto auto}
+ .chart-workspace #chart-timeline{grid-column:2;grid-row:1 / -1;align-self:stretch;contain:size;display:flex;flex-direction:column;min-height:0;overflow:hidden}
  .chart-workspace #live-charts{grid-column:1;grid-row:1}
  .chart-workspace #chart-timeline .list-head{flex-shrink:0}
  .chart-workspace #chart-timeline #live-events{flex:1;height:auto;max-height:none;min-height:0;scrollbar-width:thin;scrollbar-color:#536782 transparent}
@@ -82,8 +83,6 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
 .instrument-head #name{margin:0;font-size:18px;order:-1}
 .instrument-head #price{font-size:23px}
 #market-summary{align-content:center;gap:6px 14px}
-#decision-focus{font-size:13px;line-height:1.6;background:#1e3045;color:#dfedff;padding:8px 12px;border-block:1px solid #30475e;flex-shrink:0}
-#decision-focus strong{color:#88dccc;margin-right:6px}
 #decision-center{width:min(790px,96vw);max-height:90dvh;padding:16px;overflow:hidden}
 #decision-center[open]{display:flex;flex-direction:column}
 #decision-center nav,.decision-metrics{display:flex;flex-wrap:wrap;gap:6px}
@@ -100,7 +99,7 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
 #decision-center table{width:100%;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:719px){
  #chart-timeline #live-events{height:80px}
- #chart-timeline .list-head,#decision-focus{padding:4px 10px}
+ #chart-timeline .list-head{padding:4px 10px}
 }
 @media(max-width:700px){
  .market-top{grid-template-columns:minmax(0,1fr) 32px;gap:4px;margin-bottom:6px}
@@ -119,7 +118,6 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
  .desk-controls,.desk-controls .tabs{gap:3px;margin:0;padding-block:2px}
  .desk-controls button,.desk-controls summary,.desk-controls select{padding:5px 6px;font-size:12px}
  #chart-timeline #live-events{height:62px}
- #decision-focus{font-size:12px}
  #decision-center{padding:10px}
  #decision-center nav button{font-size:12px}
 }
@@ -209,7 +207,16 @@ html{scrollbar-gutter:stable}
 .review-tools:has(.active)>summary{background:#304e70;color:white}
 .review-tools .menu-body{width:150px}
 .review-tools .menu-body button{padding:9px 12px}
-#decision-focus{max-height:52%;overflow:auto;scrollbar-width:thin;font-variant-numeric:tabular-nums}
-#decision-focus p{margin:4px 0;line-height:1.55}
-#decision-focus p+p{margin-top:7px}
 #timeline-instrument{font-size:12px}
+#decision-focus{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;padding:14px;border:1px solid var(--line);border-radius:8px;color:#c7d6e9;font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums}
+#decision-focus[hidden]{display:none}
+#decision-focus h3{font-size:14px;color:#edf5ff;margin:0 0 8px}
+#decision-focus small{color:#99afcb;font-size:12px;font-weight:400}
+#decision-focus strong{color:#90c8fc;margin-right:8px}
+#decision-focus p{margin:5px 0}
+#decision-focus a{display:inline-block;color:#9cc9ff;margin-top:6px}
+.fund-stocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(164px,1fr));gap:4px 16px}
+.fund-stocks span{white-space:nowrap}
+.fund-stocks b{float:right;font-weight:500;color:#f0f6ff}
+@media(min-width:1500px){#decision-focus:has(.fund-stocks):has(>div:nth-child(3)){grid-template-columns:1fr minmax(350px,1.45fr) 1.2fr}}
+@media(max-width:719px){.chart-workspace #chart-timeline{grid-row:3}}

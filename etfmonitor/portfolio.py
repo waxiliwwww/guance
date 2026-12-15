@@ -43,7 +43,7 @@ def read_file(path, default):
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
 
-def strategy_view(monitor):
+def forward_records(monitor):
     root = Path(os.environ.get('PERSONAL_AGENT_DATA_DIR') or monitor.store.directory/'assistant')
     state = read_file(root/'research-maintenance/status.json', {})
     forward = state.get('forward') or {}
@@ -54,9 +54,14 @@ def strategy_view(monitor):
         registrations.append({k: record.get(k) for k in (
             'plan_id', 'status', 'state', 'observed_through', 'required_through',
             'execution_allowed', 'candidate_by_asset')})
+    return registrations, state.get('day')
+
+
+def strategy_view(monitor):
+    registrations, day = forward_records(monitor)
     pool = StrategyPool(monitor.store).list()
     return dict(pool=pool['records'], research=monitor.store.research_list(),
-                forward=registrations, data_day=state.get('day'),
+                forward=registrations, data_day=day,
                 gates=pool['policy']['gates'])
 
 

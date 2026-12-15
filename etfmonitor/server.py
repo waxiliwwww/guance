@@ -38,6 +38,19 @@ def make_server(monitor,port=18765):
         def do_GET(self):
             if not self.host_allowed():return self.reply({'error':'仅允许本机访问'},403)
             path=urlparse(self.path).path
+            if path=='/api/fund-info':
+                from .fund_info import lookup
+                from .portfolio import forward_records
+                code=parse_qs(urlparse(self.path).query).get('code',[''])[0]
+                try:
+                    info=lookup(monitor.store,code)
+                except ValueError:
+                    return self.reply({'error':'请输入ETF代码'},400)
+                records,_=forward_records(monitor)
+                candidates=[r['candidate_by_asset'][code] for r in records
+                            if code in (r.get('candidate_by_asset') or {}) and
+                            (r.get('status') or r.get('state'))=='awaiting_future_data']
+                return self.reply(dict(info=info,candidates=candidates))
             if path=='/api/dashboard':return self.reply({**dashboard.snapshot(monitor),'csrf':token})
             if path=='/api/state':return self.reply({**monitor.state(),'csrf':token,'app_id':'local.etf.observer', 'source_root':str(ROOT),'data_dir':str(monitor.store.directory.resolve()),'pid':os.getpid()})
             if path=='/api/benchmarks/quotes':

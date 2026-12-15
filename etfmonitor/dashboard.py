@@ -1,5 +1,6 @@
 """Personal dashboard preferences and the existing prospective tracking ledger."""
 from .market import now_cn
+from .fund_info import window
 from .opportunities import calls,compact_scan
 from .workbench import PERIODS,INDICATORS
 
@@ -40,7 +41,7 @@ def tracking(store):
         else:
             evidence={}
         active[code]=dict(code=code,name=name or (store.cache(code).get('quote') or {}).get('name') or 'ETF',
-                          since=r['created'],source=r['source'],side=r['side'],evidence=evidence)
+                          since=r['created'],source=r['source'],side=r['side'],evidence=evidence,sessions=window(r['created']))
     return dict(rows=list(active.values()),as_of=scan.get('finished'),partial=scan.get('partial',False))
 
 def snapshot(monitor):
