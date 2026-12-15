@@ -63,6 +63,11 @@ def signals_for(r):
             signals['风险' if label=='资金流出风险' else '机会观察']=names
     return signals
 
+def instrument_label(item):
+    name=item.get('name') or ''
+    code=item.get('code') or ''
+    return f'{name}（{code}）' if name and code and code not in name else name or code
+
 def highlights(store,day,key,r):
     # Keep raw economic data and model output in the audit record only.
     lines=[]
@@ -81,7 +86,9 @@ def highlights(store,day,key,r):
         for item in r.get('review',[]):
             if not item.get('outcome'):continue
             desc={'确认':'收盘守住支撑并突破前高，企稳条件兑现。','失效':'收盘跌破支撑下沿，取消原观察。','到期':'到期仍未企稳，取消原观察。'}.get(item.get('status'))
-            if desc:lines.append(item['code']+' · '+desc)
+            if desc:
+                quote=next((q for q in r.get('quotes',[]) if q['code']==item['code']),item)
+                lines.append(instrument_label(quote)+' · '+desc)
         pre=signals_for(store.setting('node_brief:'+day+':09:15') or {})
         for name in pre.get('机会观察',[]):
             if name not in signals.get('checked',[]):continue
@@ -103,7 +110,7 @@ def highlights(store,day,key,r):
             target=re.search(r'> 前一交易日高点 ([0-9.]+)',item.get('missing',''))
             if target:
                 label='' if prior is r else '沿用 '+prior['date']+' 收盘 · '
-                lines.append(label+item['name']+'需收盘超过 '+target[1]+'，否则不算突破。')
+                lines.append(label+instrument_label(item)+'需收盘超过 '+target[1]+'，否则不算突破。')
                 break
     return lines[:2]
 
@@ -139,6 +146,8 @@ def bulletins(store,now,jobs):
         line=(result.get('analysis') or '').strip().split('。')[0].split('\n')[0].strip('* ')
         if not line or any(s in line for s in ('stale=', 'get_quote','冻结','PushPlus','timestamp=',
                   '买入','卖出','补仓','减仓','加仓','建仓','清仓','止损','仓位','满仓','下单')):continue
-        title='定时研判' if k=='observation' else '事件研判 '+(j['source_event'] or {}).get('code','')
+        event=j.get('source_event') or {}
+        item=next((w for w in store.watches() if w['code']==event.get('code')),event) if k!='observation' else {}
+        title='定时研判' if k=='observation' else '事件研判 '+instrument_label(item)
         out.append(dict(id='digest-'+j['id'],type=k,text=j['created'][11:16]+' '+title+'\n'+line[:90]+('…' if len(line)>90 else '')))
     return out

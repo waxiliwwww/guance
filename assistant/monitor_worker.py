@@ -19,7 +19,8 @@ def status(**values):
   p=STATE/'status.json';s=json.loads(p.read_text()) if p.exists() else {}
   s.update(values,pid=os.getpid(),updated=time.time())
   tmp=p.with_suffix('.tmp');tmp.write_text(json.dumps(s,ensure_ascii=False),encoding='utf8');tmp.replace(p)
-FORECAST=('forecast默认空字符串。仅当正文明确提及事件ETF或discovery候选且有明确相对方向时，'
+FORECAST=('正文每次提到具体股票或ETF都写准确简称（六位代码），以材料为准，行业不套用基金代码。'
+ 'forecast默认空字符串。仅当正文明确提及事件ETF或discovery候选且有明确相对方向时，'
  '正文需有对应六位代码，forecast写一项六位代码:strong或六位代码:weak，表示预计下一交易日开盘到第5个交易日收盘跑赢或跑输510300。'
  '不明确就留空。partial为真说明行情覆盖不全，不从榜单推断全市场。旧快照注明日期，不当作实时数据。')
 def analyse(job):

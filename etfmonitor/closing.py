@@ -36,7 +36,8 @@ def summarize(store,day,r):
     results={x['code']:x['status'] for x in r.get('review',[]) if x.get('outcome')}
     lines=[]
     used=set()
-    def name(c):return quotes.get(c,focus.get(c,start.get(c,{}))).get('name',c)
+    from .monitor_policy import instrument_label
+    def name(c):return instrument_label(quotes.get(c,focus.get(c,start.get(c,{'code':c}))))
     for c,status in results.items():
         reason={'确认':'收盘守住支撑并突破前高','失效':'收盘跌破支撑带下沿','到期':'观察期内未确认'}.get(status,status)
         lines.append(f'{name(c)} · {reason}。')

@@ -72,7 +72,7 @@ class Tests(unittest.TestCase):
                   focus=[dict(name='通信',code='515880',missing='还需日线收盘 ≥ 0.393，且 > 前一交易日高点 0.422')])
         store.set_setting('brief:2026-12-10:盘后',prev)
         store.set_setting('node_brief:2026-12-11:09:15',dict(available=0))
-        self.assertIn('沿用 2026-12-10',format_brief(store,'2026-12-11','morning',dict(available=0)))
+        self.assertIn('沿用 2026-12-10 收盘 · 通信（515880）',format_brief(store,'2026-12-11','morning',dict(available=0)))
         close=dict(available=1,total=1,up=1,down=0,flat=0,quotes=[dict(code='515880',name='通信',price=.406,change=.01)])
         self.assertIn('未超过原观察价 0.422',format_brief(store,'2026-12-11','close',close))
         self.m.configure(dict(push_paused=True))
