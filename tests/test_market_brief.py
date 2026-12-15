@@ -46,11 +46,22 @@ class BriefTests(unittest.TestCase):
         r=dict(created=morning,issues=[dict(code='159516')])
         m.attach(store,'2026-12-15','morning',r)
         text=format_brief(store,'2026-12-15','morning',r)
-        for word in ['隔夜','出口许可','半导体设备','12-14 收盘']:self.assertIn(word,text)
+        for word in ['隔夜','出口许可','上证 +','行业扫描']:self.assertNotIn(word,text)
+        self.assertIn('取消优先观察',text)
+        self.assertIn('半导体设备',text)
         store.setting.side_effect=[data(),dict(sector_checks={'通信设备':dict(flow=-2)})]
         r=dict(created=AT,quotes=[dict(code='515880')],summary=['本地结果'])
         m.attach(store,DAY,'close',r)
-        self.assertIn('由净流出转为净流入',format_brief(store,DAY,'close',r))
+        self.assertIn('由净流出转为净流入',''.join(r['context_lines']))
+        store.setting.side_effect=None
+        store.setting.return_value={}
+        self.assertNotIn('上证 +',format_brief(store,DAY,'close',r))
+        r['deep_analysis']='无变化'
+        self.assertEqual(format_brief(store,DAY,'close',r),'')
+        r['deep_analysis']='上证涨1%，如果继续上涨再看。\n通信若资金转为净流出就移除。'
+        text=format_brief(store,DAY,'close',r)
+        self.assertNotIn('上证',text)
+        self.assertIn('通信若',text)
     @patch('etfmonitor.market_brief.fetch')
     def test_invalid_and_future_sector_quotes(self,fetch):
         stamp=datetime.fromisoformat(AT)

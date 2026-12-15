@@ -52,53 +52,64 @@ def prior_close(store,day):
             return v
     return {}
 
-def format_brief(store,day,key,r):
-    """Render the frozen node only. On failure use dated, strictly older close data."""
-    title=BRIEFS[key][1]
-    if r.get('deep_analysis'):return title+' · '+day+'\n'+r['deep_analysis']
-    context=r.get('context_lines',[])
-    if context:
-        headline=title+' · '+day
-        if r.get('reconstructed'):headline+=' · 盘后补录'
-        if key=='close':
-            from .closing import summarize
-            signals=r.get('summary') or summarize(store,day,r)
-            for line in signals:
-                if any(s in line for s in ('收盘跌破','收盘守住','观察期内未确认')):
-                    context=[*context,line]
-                    break
-                if '下一交易日' in line:
-                    context=[*context,line.split(' · ')[0]+' · 下一交易日'+line.split('下一交易日',1)[1]]
-                    break
-        return '\n'.join([headline,*context])
-    if not r.get('available'):
-        if key!='morning':return ''
-        r=prior_close(store,day)
-        if not r:return ''
-        title+=' · 行情未更新，沿用 '+r['date']+' 收盘'
-    else:
-        dates=r.get('quote_dates') or ([day] if key=='close' else [])
-        title+=' · '+('、'.join(dates) or '报价日期未记录')
+def signals_for(r):
+    if 'signals' in r:return r['signals']
+    # Read old journal entries without rewriting their original evidence.
+    signals={}
+    for line in r.get('context_lines',[]):
+        label,_,body=line.partition(' · ')
+        if label in ('开盘验证','机会观察','资金流出风险'):
+            names=[x.split(' ')[0] for x in body.split('、') if ' ' in x]
+            signals['风险' if label=='资金流出风险' else '机会观察']=names
+    return signals
+
+def highlights(store,day,key,r):
+    # Keep raw economic data and model output in the audit record only.
+    lines=[]
+    if (r.get('deep_analysis') or '').strip('。 ')=='无变化':return []
+    for line in (r.get('deep_analysis') or '').splitlines():
+        line=line.strip(' -*#')
+        if not 6<=len(line)<=88 or re.search(r'快讯|新闻|报道|https?://|隔夜 ·|行业扫描|买入|卖出|补仓|加仓|减仓|下单|(?:上证|纳指|科创50|指数).*[%％]',line):continue
+        if any(x.get('title') and x['title'] in line for x in r.get('context_links',[])):continue
+        if re.search('若|如果|一旦|除非|失效|取消|不再|才|否则|确认|放弃|转为|撤销|跌破|继续关注',line):
+            lines.append(line)
+    if lines:return list(dict.fromkeys(lines))[:2]
+    signals=signals_for(r)
+    picks=signals.get('机会观察',[])
+    risks=signals.get('风险',[])
     if key=='close':
-        from .closing import summarize
-        summary=r.get('summary') or summarize(store,day,r)
-        tail=[f'另有 {len(summary)-3} 条，见看盘日志。'] if len(summary)>3 else []
-        return '\n'.join([title,*summary[:3],*tail])
-    count=f"自选 {r['available']} 只，{r['up']} 涨 {r['down']} 跌"
-    if r['flat']:count+=f" {r['flat']} 平"
-    if r['available']<r['total']:count+=f"（共 {r['total']} 只）"
-    lines=[title,count]
-    for item in r.get('focus',[])[:2]:
-        line=item['name']+' '+item.get('status','')
-        price=re.search(r'现价\s*([0-9.]+)',item.get('why',''))
-        if price:line+='，收于 '+price[1] if '沿用' in title else '，报价 '+price[1]
-        missing=item.get('missing','')
-        match=re.search(r'≥ ([0-9.]+)，且 > 前一交易日高点 ([0-9.]+)',missing)
-        if match and float(match[1])<=float(match[2]):
-            line+=f'。按当时规则，需收盘超过前一交易日高点 {match[2]}'
-        elif missing:line+='。'+missing[:56]
-        lines.append(line)
-    return '\n'.join(lines)
+        for item in r.get('review',[]):
+            if not item.get('outcome'):continue
+            desc={'确认':'收盘守住支撑并突破前高，企稳条件兑现。','失效':'收盘跌破支撑下沿，取消原观察。','到期':'到期仍未企稳，取消原观察。'}.get(item.get('status'))
+            if desc:lines.append(item['code']+' · '+desc)
+        pre=signals_for(store.setting('node_brief:'+day+':09:15') or {})
+        for name in pre.get('机会观察',[]):
+            if name not in signals.get('checked',[]):continue
+            if name in signals.get('qualified',[]):lines.append(name+'延续强势，收盘仍跑赢上证且资金净流入，保留观察。')
+            else:lines.append(name+'没能同时保持上涨、跑赢上证和资金净流入，移出优先观察。')
+        if not lines:
+            from .closing import summarize
+            for line in r.get('summary') or summarize(store,day,r):
+                if any(t in line for t in ('未超过原观察价','收盘跌破','收盘守住','观察期内未确认','下一交易日')):
+                    lines.append(line)
+                    break
+    if picks and not any(picks[0] in line for line in lines):
+        lines.append(picks[0]+'上涨有资金配合，若不再跑赢上证或主力转为净流出，就取消优先观察。')
+    if risks:
+        lines.append(risks[0]+'偏弱且主力净流出，等资金回流、板块重新跑赢上证再看。')
+    if not lines and key=='morning':
+        prior=r if r.get('available') else prior_close(store,day)
+        for item in prior.get('focus',[]):
+            target=re.search(r'> 前一交易日高点 ([0-9.]+)',item.get('missing',''))
+            if target:
+                label='' if prior is r else '沿用 '+prior['date']+' 收盘 · '
+                lines.append(label+item['name']+'需收盘超过 '+target[1]+'，否则不算突破。')
+                break
+    return lines[:2]
+
+def format_brief(store,day,key,r):
+    lines=highlights(store,day,key,r)
+    return '\n'.join([BRIEFS[key][1]+' · '+day,*lines]) if lines else ''
 
 def bulletins(store,now,jobs):
     types=read(store)['push_types']

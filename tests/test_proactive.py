@@ -46,11 +46,11 @@ class Tests(unittest.TestCase):
                 job=self.p.claim({'worker':'local'})['job']
                 self.assertEqual(job['kind'],kind)
                 self.assertFalse(self.p.snapshot()['bulletins'])
-                if kind=='close':self.assertEqual(job['payload']['report']['morning'],'测试研判')
-                self.p.complete(dict(id=job['id'],lease=job['lease'],result=dict(analysis='测试研判',notify=False)))
+                if kind=='close':self.assertEqual(job['payload']['report']['morning'],'通信若失去资金支持就取消观察')
+                self.p.complete(dict(id=job['id'],lease=job['lease'],result=dict(analysis='通信若失去资金支持就取消观察',notify=False)))
                 self.assertIsNone(self.p.claim({'worker':'local'})['job'])
                 self.assertEqual(len(self.p.snapshot()['bulletins']),1)
-                self.assertIn('测试研判',self.p.snapshot()['bulletins'][0]['text'])
+                self.assertIn('通信若失去资金支持就取消观察',self.p.snapshot()['bulletins'][0]['text'])
         self.p.tick(self.now)
         self.assertEqual(self.p.snapshot()['counts'],{'complete':2})
 
@@ -95,7 +95,7 @@ class Tests(unittest.TestCase):
         t=self.now.replace(hour=9,minute=15)
         self.m.store.set_setting('node_brief:2026-12-11:09:15',dict(created=t.isoformat(),available=1,
             total=1,focus=[],quote_dates=['2026-12-10'],up=1,down=0,flat=0))
-        self.assertIn('盘前日报',bulletins(self.m.store,t,[])[0]['text'])
+        self.assertEqual(bulletins(self.m.store,t,[]),[]) # no material change
         job=dict(id='a',created=self.now.isoformat(),finished=self.now.isoformat(),kind='event',
                  expires=(self.now+timedelta(minutes=10)).isoformat(),status='complete',
                  result=dict(analysis='价格回升。冻结日志'),source_event=dict(code='159516'))

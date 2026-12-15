@@ -132,7 +132,9 @@ def attach(store,day,key,r):
         baseline={**baseline,'groups':{**baseline.get('groups',{}),**supplement['groups']},'universe':supplement['universe']}
     codes={x['code'] for k in ('quotes','focus','deferred','issues') for x in r.get(k,[])}
     if not codes:codes={x['code'] for x in store.watches()}
-    lines,links=interpret(day,key,baseline,snap.get('news',{}),codes,snap['as_of'])
+    signals={}
+    lines,links=interpret(day,key,baseline,snap.get('news',{}),codes,snap['as_of'],signals)
+    r['signals']=signals
     if key=='morning' and snap.get('us'):
         us=snap['us']
         note='隔夜 · '+'，'.join(f'{k} {v:+.2f}%' for k,v in us.items())
@@ -153,7 +155,7 @@ def attach(store,day,key,r):
     r.update(context_lines=lines,context_links=links,context_at=snap['as_of'],
              reconstructed=bool(snap.get('retrospective')))
 
-def interpret(day,key,baseline,news,codes,cutoff):
+def interpret(day,key,baseline,news,codes,cutoff,signals=None):
     morning=key=='morning'
     clock=datetime.fromisoformat(cutoff)
     dates=[x['at'][:10] for x in baseline.get('groups',{}).values() if x['at'][:10]<day]
@@ -205,6 +207,7 @@ def interpret(day,key,baseline,news,codes,cutoff):
         pool=sorted(pool,key=score)
         chosen=pool[:2 if side=='机会观察' else 1]
         picks.extend(x[2] for x in chosen)
+        if signals is not None:signals[side]=[x[2] for x in chosen]
         def label(x):
             g=groups[x[2]]
             return f"{x[2]} {g['pct']:+.2f}%（{g['flow']:+.2f} 亿）"
@@ -212,6 +215,9 @@ def interpret(day,key,baseline,news,codes,cutoff):
         lines.append(prefix+' · '+'、'.join(map(label,chosen)))
     if universe and available and sh is not None and not any(x[3]=='机会观察' for x in candidates):
         lines.append('有效行业中没有同时上涨、跑赢上证且主力净流入的方向。')
+    if signals is not None:
+        signals['qualified']=[x[2] for x in candidates if x[3]=='机会观察']
+        signals['checked']=sorted(available) if sh is not None else []
     personal=[x for x in ranked if x[0]]
     if personal:
         notes=[]

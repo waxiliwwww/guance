@@ -113,6 +113,10 @@ def snapshot(monitor, clock=None):
         _schema(db)
         rows = db.execute('SELECT * FROM verdict_records ORDER BY created DESC,source_key DESC LIMIT 300').fetchall()
         returns = db.execute('SELECT * FROM verdict_returns').fetchall()
+        since=(clock.date()-timedelta(days=clock.weekday())).isoformat()
+        decisions=db.execute("SELECT code,kind,created FROM events WHERE unique_key LIKE 'episode:%' "
+                             "AND kind IN ('确认','失效','到期') AND created>=? AND created<=? ORDER BY created DESC,id DESC",
+                             (since,clock.isoformat())).fetchall()
     outcomes = {}
     for row in returns:
         outcomes.setdefault(row['source_key'], {})[str(row['horizon'])] = {
@@ -141,7 +145,11 @@ def snapshot(monitor, clock=None):
     resolved = [r for r in observations if r['condition_status'] in ('确认', '失效', '到期')]
     counts = {status: sum(r['condition_status'] == status for r in resolved)
               for status in ('确认', '失效', '到期')}
-    week_start = (clock.date() - timedelta(days=clock.weekday())).isoformat()
+    week_start = since
+    conclusions={}
+    for item in decisions:
+        action={'确认':'收盘守住支撑并突破前高，原企稳条件兑现。','失效':'收盘跌破支撑带，取消原观察。','到期':'观察期内未企稳，原条件到期。'}[item['kind']]
+        conclusions.setdefault(item['code'],item['code']+' · '+action)
     weekly = [r for r in observations if week_start <= r['created'][:10] <= clock.date().isoformat()]
     missing = sum(r['evaluation'] in ('缺少当时价格', '复权基准待核对') for r in observations)
     suggestions = []
@@ -160,7 +168,7 @@ def snapshot(monitor, clock=None):
                 summary=dict(observations=len(observations), resolved=len(resolved), counts=counts,
                              condition_confirmation_rate=counts['确认'] / len(resolved) if resolved else None,
                              missing_data=missing),
-                weekly=dict(since=week_start, observations=len(weekly),
+                weekly=dict(since=week_start,highlights=list(conclusions.values())[:2], observations=len(weekly),
                             completed_followups=sum(len(r['returns']) == len(HORIZONS) for r in weekly)),
                 improvements=suggestions,
                 methodology='1/3/5个后续标的交易日收盘相对当时报价的变化。按已保存日线，含当日的数值在15:10后核对。观察收益未扣费，条件确认率单列。自由文本研判保留原文，待事先登记可验证条件后评分。',

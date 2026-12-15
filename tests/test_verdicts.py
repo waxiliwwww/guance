@@ -43,6 +43,12 @@ class VerdictTests(unittest.TestCase):
         capture(self.monitor,clock)
         self.assertEqual(len(snapshot(self.monitor,clock)['records']),1)
 
+    def test_weekly_only_uses_outcomes_this_week(self):
+        self.store.close_observation(self.episode,'失效','2026-12-14T15:10:00+08:00','触发')
+        self.assertEqual(snapshot(self.monitor,datetime(2026,12,11,16,tzinfo=CN))['weekly']['highlights'],[])
+        lines=snapshot(self.monitor,datetime(2026,12,15,9,tzinfo=CN))['weekly']['highlights']
+        self.assertIn('取消原观察',lines[0])
+
     def test_basis_drift_stops_new_measurements_and_keeps_existing(self):
         clock=datetime(2026,12,10,15,11,tzinfo=CN)
         capture(self.monitor,clock)

@@ -23,10 +23,7 @@ decisionPage('判断复盘',async host=>{
    const returns=['1','3','5'].filter(n=>row.returns[n]).map(n=>n+'日 '+format(row.returns[n].change)).join(' · ');
    return '<article><time>'+esc(row.created.slice(5,16).replace('T',' '))+'</time> <strong>'+esc([row.code,row.kind].filter(Boolean).join(' · '))+'</strong><p>'+esc(desc)+'</p>'+(returns?'<p>'+returns+'</p>':'')+'</article>';
   }).join('')+'</div>':'<p>暂无记录</p>')+
-  (data.improvements.length||data.weekly.completed_followups?
-  '<details><summary>周复盘与改进</summary><p>'+esc(data.weekly.since)+' 起新增 '+data.weekly.observations+' 条，完成全部追踪 '+data.weekly.completed_followups+' 条。</p>'+
-  (data.improvements.length?'<ul>'+data.improvements.map(x=>'<li>'+esc(x.action)+' · '+x.evidence_count+' 条记录 · '+esc(x.status)+'</li>').join('')+'</ul>':'')+'</details>':
-  '')+
+  (data.weekly.highlights?.length?'<section><h3>本周判断变化</h3>'+data.weekly.highlights.map(x=>'<p>'+esc(x)+'</p>').join('')+'</section>':'')+
   (results.length?'<details><summary>触发后表现 · 未扣费</summary>'+results.map(n=>{
    const row=data.followups[n];
    return '<p>'+n+'个交易日 · '+row.samples+' 条 · 平均变化 '+format(row.mean_change)+' · 上涨占比 '+format(row.positive_fraction)+'</p>';

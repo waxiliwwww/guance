@@ -140,6 +140,9 @@ def journal(store,day):
         if node['time']=='15:10' and r and 'summary' not in r:
             from .closing import summarize
             r['summary']=summarize(store,day,r)
+        if r and node['time'] in ('09:15','15:10'):
+            from .monitor_policy import highlights
+            r['highlights']=highlights(store,day,'morning' if node['time']=='09:15' else 'close',r)
     return dict(date=day,news=store.setting('bulletins:'+day),nodes=nodes,assessments=assessments)
 
 def journal_review(store,day):
