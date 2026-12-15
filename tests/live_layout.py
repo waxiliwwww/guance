@@ -9,7 +9,7 @@ def wait(page,expr):
  raise AssertionError(expr)
 with sync_playwright() as p:
  b=p.chromium.launch(channel='chrome',headless=True);page=b.new_page(viewport={'width':1440,'height':1050});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(os.environ.get('ETF_TEST_URL','http://127.0.0.1:18766'));wait(page,'typeof deskCharts!=="undefined"&&deskCharts.size===1')
- page.locator('#desk-period').select_option('day');wait(page,"deskCharts.get(selected)?.data.period==='day'");page.wait_for_timeout(1500)
+ page.locator('[data-period-shortcut="day"]').click();wait(page,"deskCharts.get(selected)?.data.period==='day'");page.wait_for_timeout(1500)
  canvas=page.locator('.live-canvas');box=canvas.bounding_box();page.mouse.move(box['x']+250,box['y']+160);page.wait_for_timeout(200);assert '较参考' in page.locator('.cross-values').inner_text()
  before=page.evaluate('deskCharts.get(selected).c.getVisibleRange()');scroll_before=page.evaluate('scrollY');page.mouse.wheel(0,400);page.wait_for_timeout(400);after=page.evaluate('deskCharts.get(selected).c.getVisibleRange()');assert before==after;assert page.evaluate('scrollY')>scroll_before
  page.locator('#zoom-in').click();page.wait_for_timeout(250);zoomed=page.evaluate('deskCharts.get(selected).c.getVisibleRange()');assert zoomed['to']-zoomed['from']<before['to']-before['from']

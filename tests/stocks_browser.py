@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(dir=out) as directory:
    page.locator('summary[aria-label="更多看盘操作"]').click();page.locator('#organize').click();page.locator('#move-group').select_option('行业观察');page.locator('#save-group').click();wait(page,"state.metadata['600487']?.group_name==='行业观察'")
    page.locator('[data-group="行业观察"]').click();assert page.locator('#watchlist .watch').count()==1
    page.reload();wait(page,"typeof state!=='undefined'&&state?.watches.length===5");assert page.locator('#watchlist .watch').count()==1
-   page.locator('[data-group=""]').click();page.locator('[data-code="600487"].watch').click();page.locator('#desk-period').select_option('day');wait(page,"deskCharts.get(selected)?.data.period==='day'")
+   page.locator('[data-group=""]').click();page.locator('[data-code="600487"].watch').click();page.locator('[data-period-shortcut="day"]').click();wait(page,"deskCharts.get(selected)?.data.period==='day'")
    page.locator('#quote-details-open').click();assert '沪深A股' in page.locator('#book-body').inner_text();assert '查看基金' not in page.locator('#book-body').inner_text();page.locator('[data-close="book-dialog"]').click()
    page.wait_for_timeout(500);page.screenshot(path=str(out/'desktop.png'),full_page=True)
    page.route('**/api/intraday?*',lambda r:r.fulfill(status=502,content_type='application/json',body='{"error":"offline"}'));page.evaluate('for(const r of sparkCache.values())r.at=0;renderSparks()');page.wait_for_timeout(500);assert page.locator('.watch-spark path').count()>0;assert page.evaluate('deskCharts.size===1')

@@ -6,7 +6,11 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
 #workspace-context{margin:0 0 16px;color:#b4c8e3;font-size:16px}.watch-group-label{display:flex;align-items:center;gap:8px;padding:12px 12px 0;margin:0;font-size:12px;color:#a9bdd6}.watch-group-label select{min-width:0;flex:1;background:#213148;color:#e5efff;border:1px solid #425873;border-radius:7px;padding:6px}
 .list-panel .list-head{padding:10px 12px}.list-menu>.menu-body{width:240px}.list-menu .list-order{padding:5px;display:grid;gap:8px;grid-template-columns:1fr}
 .period-buttons{display:flex;gap:3px;flex-shrink:0}.period-buttons button{background:transparent;border-color:transparent;white-space:nowrap}.period-buttons button.active{background:#34597f;color:#fff;border-color:#6f9bc8}
-.period-more{margin-right:8px}.period-more .menu-body{left:0;right:auto;width:150px}.period-more select{width:100%}
+.period-more{margin-right:8px}.period-more .menu-body{left:0;right:auto;width:118px}
+.period-more summary{min-width:6em;text-align:center}
+.period-more summary::after{content:' ▾'}
+.period-more summary.active,.period-more .menu-body button.active{background:#34597f;color:white}
+.period-more .menu-body button{padding:8px 10px;text-align:left}
 .search-row{gap:10px;flex-wrap:wrap}.search-row>div{min-width:160px;flex:1}.search-group-label{display:flex;flex-direction:column;font-size:11px;color:#9fb5d0;margin:0}.search-group-label select{padding:5px;margin:0;max-width:150px;background:#223249;color:#e9f1fb}
 #workspace-backtest,#workspace-tracking{min-width:0}.backtest-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.backtest-heading h2{margin:0 0 3px}.research-jobs{overflow-wrap:anywhere}.research-jobs>details{margin:0}.job-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 18px}.job-fields label{margin:0;display:flex;flex-direction:column;gap:6px;color:#c0d0e5;font-size:13px;min-width:0}
 .job-fields input,.job-fields select,.advanced-fields input,.advanced-fields select{min-width:0;max-width:100%;width:100%;background:#213149;border:1px solid #425a77;border-radius:7px;color:#e8eff9;padding:8px;margin:0}.backtest-code-field{grid-column:1/-1}.backtest-code-field #job-preset{max-width:240px;font-size:12px;padding:5px}

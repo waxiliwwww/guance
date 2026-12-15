@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(dir=out) as folder:
             for period in ['5','day','week','month','intraday']:
                 if period in ['day','week','month','intraday']:page.locator(f'[data-period-shortcut="{period}"]').click()
                 else:
-                    page.locator('.period-more summary').click();page.locator('#desk-period').select_option(period);page.locator('.period-more summary').click()
+                    page.locator('.period-more summary').click();page.locator(f'[data-period-shortcut="{period}"]').click()
                 wait(page,f"deskCharts.get(selected)?.data.period==='{period}'",90)
             page.locator('#desk-settings-open').click()
             for box in page.locator('#indicator-options input').all():box.check()

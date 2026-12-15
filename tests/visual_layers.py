@@ -18,7 +18,7 @@ with sync_playwright() as p:
   page.get_by_role('button',name='指标设置',exact=True).click()
   for field in page.locator('#indicator-options input').all():field.set_checked(field.get_attribute('value') in inds)
   page.locator('#save-desk-settings').click();page.wait_for_timeout(900);page.screenshot(path=str(out/(label+'.png')),full_page=True)
- page.locator('#desk-period').select_option('day');wait(page,"deskCharts.get(selected)?.data.period==='day'");page.wait_for_timeout(500);page.screenshot(path=str(out/'day.png'),full_page=True)
+ page.locator('[data-period-shortcut="day"]').click();wait(page,"deskCharts.get(selected)?.data.period==='day'");page.wait_for_timeout(500);page.screenshot(path=str(out/'day.png'),full_page=True)
  page.locator('#compare-view').click();wait(page,'deskCharts.size===3');assert page.locator('#compare-selection summary').is_visible();page.locator('#compare-selection summary').click();assert page.locator('#compare-picks').is_visible();page.locator('#compare-selection summary').click();page.screenshot(path=str(out/'compare.png'),full_page=True)
  page.locator('#compare-view').click();wait(page,'deskCharts.size===1');page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(600);assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.get_by_role('button',name='行情详情 ›').click();assert page.locator('#book-dialog').is_visible();page.locator('[data-close="book-dialog"]').click();page.screenshot(path=str(out/'mobile.png'),full_page=True)
  assert not errors,errors

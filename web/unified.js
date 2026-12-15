@@ -55,9 +55,34 @@ $('watch-group').onchange=()=>{group=$('watch-group').value;localStorage.setItem
 const periodButtons=document.createElement('div');periodButtons.className='period-buttons';periodButtons.setAttribute('aria-label','常用周期');
 periodButtons.innerHTML=[['intraday','分时'],['day','日线'],['week','周线'],['month','月线']].map(([v,n])=>`<button data-period-shortcut="${v}">${n}</button>`).join('');
 const periodMenu=document.createElement('details');periodMenu.className='menu period-more';periodMenu.innerHTML='<summary>其他周期</summary><div class="menu-body"></div>';
-const originalPeriod=$('desk-period');originalPeriod.before(periodButtons,periodMenu);periodMenu.querySelector('.menu-body').append(originalPeriod);
-function syncPeriodButtons(){periodButtons.querySelectorAll('button').forEach(b=>{const yes=b.dataset.periodShortcut===deskPeriod;b.classList.toggle('active',yes);b.setAttribute('aria-pressed',String(yes))});periodMenu.querySelector('summary').textContent=['intraday','day','week','month'].includes(deskPeriod)?'其他周期':originalPeriod.selectedOptions[0]?.textContent||'其他周期'}
-periodButtons.onclick=e=>{const b=e.target.closest('[data-period-shortcut]');if(b){originalPeriod.value=b.dataset.periodShortcut;originalPeriod.dispatchEvent(new Event('change'));periodMenu.open=false}};
+const originalPeriod=$('desk-period');originalPeriod.before(periodButtons,periodMenu);originalPeriod.hidden=true;
+const periodList=periodMenu.querySelector('.menu-body'),periodSummary=periodMenu.querySelector('summary');
+for(const option of originalPeriod.options){
+ if(periodButtons.querySelector('[data-period-shortcut="'+option.value+'"]'))continue;
+ const b=document.createElement('button');
+ b.type='button';b.dataset.periodShortcut=option.value;
+ b.textContent=option.value==='year'?'年线':option.textContent;
+ periodList.append(b);
+}
+function syncPeriodButtons(){
+ let label='';
+ for(const group of [periodButtons,periodList])for(const b of group.children){
+  const active=b.dataset.periodShortcut===deskPeriod;
+  b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));
+  if(active&&group===periodList)label=b.textContent;
+ }
+ periodSummary.textContent=label||'其他周期';
+ periodSummary.classList.toggle('active',!!label);
+}
+periodButtons.onclick=periodList.onclick=e=>{
+ const b=e.target.closest('[data-period-shortcut]');if(!b)return;
+ periodMenu.open=false;
+ if(periodList.contains(b))periodSummary.focus({preventScroll:true});
+ originalPeriod.value=b.dataset.periodShortcut;
+ originalPeriod.dispatchEvent(new Event('change'));
+};
+periodMenu.addEventListener('keydown',e=>{if(e.key==='Escape'){periodMenu.open=false;periodSummary.focus()}});
+document.addEventListener('click',e=>{if(periodMenu.open&&!periodMenu.contains(e.target))periodMenu.open=false});
 syncPeriodButtons();
 // Route existing secondary entry points into the same workspace.
 $('open-chart-prefs').onclick=e=>{e.currentTarget.closest('details').open=false;$('desk-settings-open').click()};

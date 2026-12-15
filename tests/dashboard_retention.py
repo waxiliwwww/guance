@@ -52,7 +52,18 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
  try:
     p=page()
     assert p.locator('#watchlist .watch').count()==1
+    menu=p.locator('.period-more')
+    menu.locator('summary').click()
+    assert menu.locator('button').all_text_contents()==['1分钟','5分钟','15分钟','30分钟','60分钟','年线']
+    assert not p.locator('#desk-period').is_visible()
+    menu.get_by_text('15分钟',exact=True).click()
+    wait(p,"deskCharts.get(selected)?.data.period==='15'")
+    assert menu.locator('summary').inner_text()=='15分钟' and not menu.locator('.menu-body').is_visible()
+    menu.locator('summary').click()
+    p.keyboard.press('Escape')
+    assert not menu.locator('.menu-body').is_visible()
     p.locator('[data-period-shortcut="day"]').click()
+    assert menu.locator('summary').inner_text()=='其他周期'
     p.locator('[data-open="159278"]').click()
     wait(p,"selected==='159278' && deskCharts.has('159278')")
     p.evaluate('()=>saveChain')

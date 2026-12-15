@@ -16,8 +16,8 @@ with sync_playwright() as p:
  initial=page.locator('#market-summary').inner_text()
  page.get_by_role('button',name='行情详情 ›').click();assert page.locator('#book-dialog').is_visible();assert '昨收' in page.locator('.quote-detail').inner_text();page.locator('[data-close="book-dialog"]').click()
  page.screenshot(path=str(out/'desktop.png'),full_page=True)
- page.locator('#desk-period').select_option('week');wait(page,"deskCharts.get(selected)?.data.period==='week'");assert page.locator('#market-summary').inner_text()==initial
- page.locator('#desk-period').select_option('intraday');wait(page,"deskCharts.get(selected)?.data.period==='intraday'")
+ page.locator('[data-period-shortcut="week"]').click();wait(page,"deskCharts.get(selected)?.data.period==='week'");assert page.locator('#market-summary').inner_text()==initial
+ page.locator('[data-period-shortcut="intraday"]').click();wait(page,"deskCharts.get(selected)?.data.period==='intraday'")
  page.locator('#compare-view').click();wait(page,'deskCharts.size===3');assert not page.locator('#compare-picks').is_visible()
  page.locator('#compare-selection summary').click();assert page.locator('#compare-picks').is_visible();page.locator('#compare-selection summary').click()
  page.screenshot(path=str(out/'compare.png'),full_page=True)
