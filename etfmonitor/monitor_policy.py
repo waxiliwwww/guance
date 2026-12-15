@@ -17,7 +17,7 @@ def validate(data):
     if type(p['deep'])!=bool:raise ValueError('深度日报开关无效')
     if type(p['closing'])!=bool:raise ValueError('盘后事件开关无效')
     for k,choices in [('checkpoints',None),('event_kinds',DEFAULTS['event_kinds']),
-                      ('push_types',[*BRIEFS,'event','observation'])]:
+                      ('push_types',[*BRIEFS,'event','observation','tail'])]:
         items=p[k]
         if not isinstance(items,list) or any(type(x)!=str or (choices and x not in choices) for x in items):
             raise ValueError('未知时间或触发选项')
@@ -127,6 +127,11 @@ def bulletins(store,now,jobs):
     def fresh(stamp):
         return bool(stamp and stamp>=since and stamp[:10]==day and
                     0<=(now-datetime.fromisoformat(stamp)).total_seconds()<600)
+    if 'tail' in types:
+        from .tail import decision
+        record=decision(store,now)
+        if record and fresh(record['created']):
+            out.append(dict(id=f'tail-{day}',type='tail',text=record['text']))
     for key,(at,title) in BRIEFS.items():
         if key not in types:continue
         r=store.setting(f'node_brief:{day}:{at}')
