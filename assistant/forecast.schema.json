@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "analysis",
+    "notify",
+    "sources",
+    "actions",
+    "forecast"
+  ],
+  "properties": {
+    "analysis": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "notify": {
+      "type": "boolean"
+    },
+    "sources": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "string",
+        "maxLength": 250
+      }
+    },
+    "actions": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "string",
+        "maxLength": 180
+      }
+    },
+    "forecast": {
+      "type": "string",
+      "maxLength": 13
+    }
+  }
+}

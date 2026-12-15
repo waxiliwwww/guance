@@ -13,6 +13,7 @@ decisionPage('判断复盘',async host=>{
  });
  const results=['1','3','5'].filter(n=>data.followups[n].samples);
  host.innerHTML=(data.capture_error?'<p>记录更新失败 · '+esc(data.capture_error.at.slice(0,16))+'</p>':'')+
+  discoveryPanel(data.discovery,format)+
   '<p>支撑观察 '+summary.observations+' 条 · 已结束 '+summary.resolved+' 条'+(summary.resolved?' · 条件确认率 '+format(summary.condition_confirmation_rate):'')+'</p>'+
   (records.length?'<div class="verdict-list">'+records.map(row=>{
    const payload=row.frozen.payload;
@@ -29,3 +30,17 @@ decisionPage('判断复盘',async host=>{
    return '<p>'+n+'个交易日 · '+row.samples+' 条 · 平均变化 '+format(row.mean_change)+' · 上涨占比 '+format(row.positive_fraction)+'</p>';
   }).join('')+'</details>':'');
 });
+function discoveryPanel(d,pct){
+ if(!d)return '';
+ const s=d.scan, a=d.audit, labels={screen:'初筛',partial:'初筛（部分覆盖）',agent:'助手判断'};
+ const rows=Object.entries(d.stats).filter(([,x])=>x.count||x.pending);
+ const names={kama_swing_risk10:'自适应均线控波动',kama_swing_risk10_cool5:'自适应均线控波动＋冷静期',regression_trend:'回归趋势',momentum_acceleration:'动量加速'};
+ return (s.date?'<section><h3>ETF 观察 · '+esc(s.date)+' '+esc(s.finished.slice(11,16))+'</h3><p>'+
+   (s.error?esc(s.error):'有效报价 '+s.valid+' 只 · '+(s.partial?'部分覆盖 · ':'')+'近 5 日 / 20 日跑赢沪深300ETF')+'</p>'+
+   s.picks.map(x=>'<p><strong>'+esc(x.name+' '+x.code)+'</strong>　'+pct(x.relative5)+' / '+pct(x.relative20)+' · 当时低点 '+esc(String(x.invalidate_below))+'</p>').join('')+'</section>':'')+
+  (rows.length?'<details><summary>5 日相对表现 · '+rows.map(([k,x])=>labels[k]+' '+(x.count?x.count+' 条，命中 '+pct(x.hit):'待核对 '+x.pending+' 条')).join(' · ')+'</summary><p>下一交易日开盘到第 5 日收盘，比较 510300。看弱取反，未扣费。</p>'+
+  rows.map(([k,x])=>'<p>'+labels[k]+' · 平均方向差 '+pct(x.edge)+' · 待核对 '+x.pending+'</p>').join('')+
+  d.calls.map(x=>'<p>'+esc(x.created.slice(5,16)+' '+labels[x.source]+' '+x.code)+(x.side==='strong'?' 看强 ':' 看弱 ')+pct(x.outcome?.directional_edge)+'</p>').join('')+'</details>':'')+
+  (a.rows?.length?'<details><summary>策略与固定股债组合对照 · 历史压力测试</summary><p>累计净收益 / 最大回撤 · 对照为标的 20% 与债券 80%</p>'+
+   a.rows.map(x=>'<article><strong>'+esc(x.code+' '+(names[x.rule]||x.rule))+'</strong> '+esc(x.start+' 至 '+x.end)+'<p>'+pct(x.net_return)+' / '+pct(x.max_drawdown)+'　对照 '+pct(x.benchmark)+' / '+pct(x.benchmark_dd)+'</p><p>'+x.trades_count+' 笔 · 胜率 '+pct(x.win_rate)+' · 盈亏比 '+(x.payoff?.toFixed(2)??'—')+' · 最长连亏 '+x.max_consecutive_losses+'</p>'+x.flags.map(v=>'<p>'+esc(v)+'</p>').join('')+'</article>').join('')+'</details>':'');
+}

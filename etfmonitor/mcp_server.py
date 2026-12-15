@@ -23,7 +23,7 @@ def build_server(port=18765,mcp_port=18766):
                 'chart_url':base+'/research'}
     @app.tool()
     def get_decision_review(section:str='journal')->dict:
-        """按需读取 journal 看盘日志、verdicts 周复盘、expenses 费用或 portfolio 私人持仓与模拟。仅在本人明确询问对应主题时读取。"""
+        """按需读取 journal 看盘日志、verdicts 周复盘、expenses 费用或 portfolio 私人持仓与模拟。verdicts 中 discovery 提供 ETF 初筛、候选与股债对照及事前判断成绩。投资判断可按需读取，不作买卖信号。"""
         if section not in ('journal','verdicts','expenses','portfolio'):raise ValueError('未知栏目')
         data=request('/api/'+('market-journal' if section=='journal' else section))
         if section=='verdicts':

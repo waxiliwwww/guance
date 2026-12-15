@@ -255,6 +255,7 @@ class Monitor:
             self.stop.wait(5)
     def start(self):
         self.proactive_worker=threading.Thread(target=self.proactive_loop,daemon=True);self.proactive_worker.start()
+        threading.Thread(target=self.discovery_loop,daemon=True).start()
         self.proactive_context_worker=threading.Thread(target=self.proactive_context_loop,daemon=True);self.proactive_context_worker.start()
         self.plan_worker=threading.Thread(target=self.workbench.loop,daemon=True);self.plan_worker.start()
         self.quote_worker=threading.Thread(target=self.quote_loop,daemon=True);self.quote_worker.start()
@@ -275,6 +276,13 @@ class Monitor:
                 self.proactive.tick()
             except Exception as exc:self.store.set_setting('assistant:loop_error',dict(at=now_cn().isoformat(),error=type(exc).__name__))
             self.stop.wait(5)
+
+    def discovery_loop(self):
+        from .opportunities import tick
+        while not self.stop.is_set():
+            try:tick(self)
+            except Exception as exc:self.store.set_setting('discovery:error',dict(at=now_cn().isoformat(),error=type(exc).__name__))
+            self.stop.wait(60)
 
     def proactive_context_loop(self):
         while not self.stop.is_set():

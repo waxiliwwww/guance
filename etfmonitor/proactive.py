@@ -152,6 +152,10 @@ class Proactive:
                 fields=('context_lines','context_links','summary','focus','quotes','issues','created')
                 evidence={k:node[k][:8] if isinstance(node[k],list) else node[k] for k in fields if k in node}
                 if not node.get('context_lines') and not node.get('available'):return
+                from .opportunities import compact_scan
+                scan=compact_scan(self.store,now)
+                if scan.get('picks') and scan['slot']=='close' and ((key=='morning' and scan['date']<day) or (key=='close' and scan['date']==day)):
+                    evidence['discovery']=scan
                 if key=='close':
                     morning=self.store.setting('node_brief:'+day+':09:15') or {}
                     evidence['morning']=morning.get('deep_analysis') or morning.get('context_lines')

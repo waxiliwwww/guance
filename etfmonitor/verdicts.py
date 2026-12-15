@@ -68,7 +68,7 @@ def capture(monitor, clock=None):
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='assistant_jobs'").fetchone():
             jobs = db.execute('''SELECT j.* FROM assistant_jobs j LEFT JOIN verdict_records v
                 ON v.source_key='job:'||j.id WHERE v.source_key IS NULL
-                AND j.status='complete' AND j.kind!='test' ''').fetchall()
+                AND j.status='complete' AND j.kind!='test' ORDER BY j.finished,j.created,j.id ''').fetchall()
             for job in jobs:
                 result = json.loads(job['result'] or '{}')
                 payload = json.loads(job['payload'] or '{}')
@@ -76,9 +76,17 @@ def capture(monitor, clock=None):
                 if not analysis:
                     continue
                 event = payload.get('event') or {}
+                forecast=result.get('forecast','') if job['kind'] in ('morning','close','event') else ''
+                allowed={e['code'] for e in payload.get('report',{}).get('discovery',{}).get('picks',[])}
+                if event.get('code'):allowed.add(event['code'])
+                code,_,side=str(forecast).partition(':')
+                valid=code in allowed and code in analysis and side in ('strong','weak') and len(code)==6 and code.isdigit() and code!='510300' and analysis.strip('。 ')!='无变化'
+                if valid:
+                    from .opportunities import register
+                    register(store,'agent',job['finished'] or job['created'],code,side,job['id'],db)
                 frozen = {'job_id': job['id'], 'event_id': event.get('id'),
                           'actions': result.get('actions', []), 'sources': result.get('sources', []),
-                          'scoring': '未事先声明可验证方向，原文留存'}
+                          'scoring': forecast if valid else '未事先声明可验证方向，原文留存'}
                 db.execute('INSERT OR IGNORE INTO verdict_records VALUES (?,?,?,?,?,?,?)',
                            ('job:' + job['id'], job['finished'] or job['created'],
                             event.get('code'), '模型研判', analysis,
@@ -164,7 +172,8 @@ def snapshot(monitor, clock=None):
         followups[str(horizon)] = dict(samples=len(samples),
                                       mean_change=sum(samples) / len(samples) if samples else None,
                                       positive_fraction=sum(value > 0 for value in samples) / len(samples) if samples else None)
-    return dict(as_of=clock.isoformat(), capture_error=monitor.store.setting('verdict_error'), records=records, followups=followups,
+    from .opportunities import review
+    return dict(discovery=review(store,clock),as_of=clock.isoformat(), capture_error=monitor.store.setting('verdict_error'), records=records, followups=followups,
                 summary=dict(observations=len(observations), resolved=len(resolved), counts=counts,
                              condition_confirmation_rate=counts['确认'] / len(resolved) if resolved else None,
                              missing_data=missing),
