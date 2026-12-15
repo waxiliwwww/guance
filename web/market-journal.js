@@ -41,6 +41,12 @@
      (job?'<p class="journal-assessment">'+esc(assessment(job))+'</p>':'')+'</article>';
    }).join('')+(events.length?'<details><summary>事件研判 '+events.length+' 条</summary>'+events.map(job=>
      '<p>'+esc([job.created.slice(11,16),job.code,assessment(job)].filter(Boolean).join(' · '))+'</p>').join('')+'</details>':'');
+   if(data.tail){
+    const card=document.createElement('article');
+    card.innerHTML='<h3>尾盘建议</h3>'+data.tail.text.split('\n').map(x=>'<p>'+esc(x)+'</p>').join('')+
+     (data.tail.review.length?'<h4>提醒价 → 收盘价</h4>'+data.tail.review.map(q=>'<p>'+esc(q.name+'（'+q.code+'） ')+q.price.toFixed(3)+' → '+q.close.toFixed(3)+'（'+pct(q.close/q.price-1)+'）</p>').join(''):'');
+    content.prepend(card);
+   }
    if(!content.textContent.trim())content.textContent='当天暂无记录';
   }catch(err){if(request===generation)content.textContent='读取失败：'+err.message}
  }

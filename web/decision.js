@@ -87,7 +87,7 @@ const decisionPage=(()=>{
    const enter=s.price>=s.enter,exit=s.price<=s.exit;
    const status=s.final?(enter?'空仓满足入场条件':exit?'价格触发退出':'未触发价格条件'):
     (enter?'盘中达标 · 等收盘':exit?'盘中已到退出线':'盘中在两线之间');
-   html='<h3>波段模拟 <small>'+esc(date)+' '+(s.final?'收盘':esc(s.stamp.slice(11,16)))+'</small></h3>'+
+   html='<h3>规则预演 <small>'+esc(date)+' '+(s.final?'收盘':esc(s.stamp.slice(11,16)))+'</small></h3>'+
     '<b>'+status+'</b>'+
     line('空仓',s.final?(enter?next+' 开盘模拟入场':'下次开盘不买'):
       '收盘 ≥ '+fmt(s.enter)+'，'+next+' 开盘模拟买入；否则不买。')+

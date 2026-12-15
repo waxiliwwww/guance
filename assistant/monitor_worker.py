@@ -97,6 +97,13 @@ def recover_deliveries():
    expires=job.get('expires')
    deadline=datetime.fromisoformat(expires).timestamp() if isinstance(expires,str) else expires
    if deadline and deadline>time.time():deliver_analysis(job,result)
+def delivery_loop():
+ # A long model turn must not delay the pre-close bulletin.
+ while True:
+  try:recover_deliveries()
+  except Exception as e:status(last_delivery_error=type(e).__name__)
+  time.sleep(5)
+
 def heartbeat():
  while True:status();time.sleep(10)
 def run():
@@ -105,9 +112,9 @@ def run():
  status(phase='starting');threading.Thread(target=heartbeat,daemon=True).start()
  from research_maintenance import run as continue_research
  threading.Thread(target=continue_research,daemon=True,name='research-maintenance').start()
+ threading.Thread(target=delivery_loop,daemon=True,name='bulletin-delivery').start()
  while True:
   try:
-   recover_deliveries()
    r=api('/api/assistant/monitor/claim',{'worker':'local-assistant'})
    if r.get('job'):process(r['job'])
    else:status(phase='listening')

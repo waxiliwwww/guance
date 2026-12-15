@@ -10,10 +10,10 @@ def decision(store, now):
         return
     key = 'tail:v1:'+day
     saved = store.setting(key)
-    if saved:
-        return saved
     if not store.setting('enabled',True):
         return
+    if saved:
+        return saved
     valid, missing, lines, risks = [], [], [], []
     owner = store.setting('portfolio:owner') or {}
     positions = {r['code'] for r in owner.get('positions', []) if r['quantity'] > 0} if owner.get('updated','')[:10]==day else set()
@@ -42,13 +42,19 @@ def decision(store, now):
             if change <= -.02:
                 risks.append(f"{label} 跌幅 {abs(change):.2%}，不逆势补仓。")
     if not valid:
-        return
+        from .fund_info import window
+        from datetime import timedelta
+        previous=(now.date()-timedelta(days=1)).isoformat()
+        if not missing or day not in window(previous):
+            return
     title='先控风险，暂停新增仓位' if risks else '不新开仓，不加仓'
     text = [now.strftime('%H:%M')+' 尾盘建议｜'+title+'。']
     text.extend((risks+lines)[:2] or ['盯盘范围内没有已验证的实盘入场信号。'])
-    if not positions:
-        text.append('未核对今日持仓，不据此减仓或清仓。')
-    if missing:
+    if not valid:
+        text=[now.strftime('%H:%M')+' 尾盘｜行情未更新，不根据旧报价操作。']
+    elif owner.get('updated','')[:10]!=day:
+        text.append('没有今天的持仓记录，未判断卖出份额。')
+    if missing and valid:
         text.append('行情未更新，未判断：'+'、'.join(missing))
     record = dict(created=now.isoformat(),quotes=valid,text='\n'.join(text))
     with store.connect() as db:

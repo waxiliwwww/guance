@@ -143,7 +143,13 @@ def journal(store,day):
         if r and node['time'] in ('09:15','15:10'):
             from .monitor_policy import highlights
             r['highlights']=highlights(store,day,'morning' if node['time']=='09:15' else 'close',r)
-    return dict(date=day,news=store.setting('bulletins:'+day),nodes=nodes,assessments=assessments)
+    tail=store.setting('tail:v1:'+day)
+    if tail:
+        close=store.setting('node_brief:'+day+':15:10') or {}
+        final={q['code']:q for q in close.get('quotes',[]) if q.get('date')==day and q.get('timestamp','')[11:16]>='15:00'}
+        tail['review']=[dict(code=q['code'],name=q['name'],price=q['price'],close=final[q['code']]['price'])
+                        for q in tail['quotes'] if q['code'] in final and q['price']>0]
+    return dict(date=day,news=store.setting('bulletins:'+day),nodes=nodes,assessments=assessments,tail=tail)
 
 def journal_review(store,day):
     with store.connect() as db:
