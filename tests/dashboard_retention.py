@@ -65,6 +65,14 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     menu.locator('summary').click()
     p.keyboard.press('Escape')
     assert not menu.locator('.menu-body').is_visible()
+    p.evaluate('''()=>{watch().swing={date:'2026-12-15',stamp:'2026-12-15T14:40',price:.584,enter:.568,exit:.546,next_day:'2026-12-16',atr:.03316,next_levels:{enter:.567,exit:.546}};
+     window.renderDecisionFocus()}''')
+    plan=p.locator('#swing-plan')
+    assert all(x in plan.inner_text() for x in ['等收盘','0.568','0.546','0.066','0.099','12-16 收盘预估'])
+    p.evaluate("watch().swing.final=true;window.renderDecisionFocus()")
+    assert '12-16 开盘模拟入场' in plan.inner_text() and '预估' not in plan.inner_text()
+    p.evaluate("watch().swing=null;window.renderDecisionFocus()")
+    assert not plan.is_visible()
     p.locator('[data-period-shortcut="day"]').click()
     assert menu.locator('summary').inner_text()=='其他周期'
     p.locator('[data-open="159278"]').click()

@@ -75,6 +75,37 @@ const decisionPage=(()=>{
   return '<div>'+html+'</div><div><h3>前'+stocks.length+'大持股 · '+total+'% <small>'+esc(info.date)+'</small></h3><div class="fund-stocks">'+
    stocks.map(([c,n,v])=>'<span>'+esc(n)+' <small>'+esc(c)+'</small><b>'+v.toFixed(2)+'%</b></span>').join('')+'</div></div>';
  }
+ const plan=document.createElement('section');
+ plan.id='swing-plan';plan.hidden=true;$('chart-timeline').prepend(plan);
+ function renderPlan(w){
+  const s=w?.swing;
+  const ep=state.episodes?.find(x=>x.code===w?.code);
+  const item=state.brief?.focus?.find(f=>f.code===w?.code&&f.observed_on===ep?.date);
+  let html='';
+  if(s){
+   const fmt=x=>x.toFixed(3),gap=x=>fmt(Math.floor(x*1000+1e-9)/1000),date=s.date.slice(5),next=s.next_day?.slice(5)||'下个交易日';
+   const enter=s.price>=s.enter,exit=s.price<=s.exit;
+   const status=s.final?(enter?'空仓满足入场条件':exit?'价格触发退出':'未触发价格条件'):
+    (enter?'盘中达标 · 等收盘':exit?'盘中已到退出线':'盘中在两线之间');
+   html='<h3>波段模拟 <small>'+esc(date)+' '+(s.final?'收盘':esc(s.stamp.slice(11,16)))+'</small></h3>'+
+    '<b>'+status+'</b>'+
+    line('空仓',s.final?(enter?next+' 开盘模拟入场':'下次开盘不买'):
+      '收盘 ≥ '+fmt(s.enter)+'，'+next+' 开盘模拟买入；否则不买。')+
+    line('持仓',s.final?(exit?next+' 开盘模拟卖出':'均线未触发，仍检查保护线和20日上限。'):
+      '收盘 ≤ '+fmt(s.exit)+' 或持满20个交易日，次日开盘模拟卖出。');
+   if(s.cooldown)html+=line('限制','退出后5个交易日内不重入。');
+   if(s.atr)html+=line('提前退出','收盘较买入价跌超 '+gap(2*s.atr)+' 或较持仓最高收盘回落超 '+gap(3*s.atr)+'，次日开盘模拟卖出。');
+   if(s.next_levels)html+=line(next+' 收盘'+(s.final?'':'预估'),'空仓 ≥ '+fmt(s.next_levels.enter)+' 入场，持仓 ≤ '+fmt(s.next_levels.exit)+' 退出，次日开盘模拟。');
+  }
+  if(ep&&ep.status==='观察中'&&item?.quote_time&&!w.data?.quote_error){
+   const threshold=Math.max(Math.ceil(item.center*1000),Math.round(item.prior_high*1000)+1)/1000;
+   const deadline=ep.deadline?' · 最晚 '+ep.deadline.slice(5):'';
+   html+=line('反弹观察',item.status.startsWith('观察')?item.status:
+    item.quote_time.slice(5,10)+' 收盘 ≥ '+threshold.toFixed(3)+' 确认'+deadline+'，逾期结束。');
+  }
+  plan.hidden=!html;
+  if(plan.dataset.content!==html){plan.innerHTML=html;plan.dataset.content=html}
+ }
  function strategy(w,data){
   const r=state.tracking?.rows?.find(x=>x.code===w.code),e=r?.evidence;
   const item=state.brief?.focus?.find(f=>f.code===w.code);
@@ -82,6 +113,11 @@ const decisionPage=(()=>{
   for(const key of data?.candidates||[]){
    if(!Object.hasOwn(rules,key))continue;
    const [title,buy,sell]=rules[key];
+   if(key.startsWith('kama_swing')){
+    html+='<h3>'+title+' · 前向模拟</h3>'+line('入场',buy)+line('退出',sell+'保护线先触发也退出。')+
+     line('保护线','买入价减2倍、持仓最高收盘减3倍的14日平均真实波幅，取较高者。收盘跌破，下一交易日开盘退出。');
+    continue;
+   }
    html+='<h3>'+title+' · 前向模拟</h3>'+line('买入条件',buy)+line('卖出条件',sell);
   }
   if(r){
@@ -92,12 +128,13 @@ const decisionPage=(()=>{
     html+=line('入选','高于20日线，近5日、20日分别跑赢沪深300ETF（510300）'+(e.relative5*100).toFixed(2)+'、'+(e.relative20*100).toFixed(2)+' 个百分点。');
    html+=line('统计区间',ds.length===5?ds[0].slice(5)+' 开盘至 '+ds[4].slice(5)+' 收盘':'入选后首个交易日开盘至第5个交易日收盘');
   }
-  if(item&&!w.data?.quote_error&&item.missing)html+=line('形态提醒',conciseCondition(item.missing));
+  if(item&&!item.observed_on&&!w.data?.quote_error&&item.missing)html+=line('形态提醒',conciseCondition(item.missing));
   return html?'<div>'+html+'</div>':'';
  }
  window.renderDecisionFocus=()=>{
   if(!state)return;
   const w=watch(),fund=/^(1[56]|5[0-9])[0-9]{4}$/.test(w?.code);
+  renderPlan(w);
   const data=fund?loadFund(w.code).data:null;
   const html=w?((fund?profile(w,data?.info||{}):'')+strategy(w,data)):'';
   box.hidden=!html;

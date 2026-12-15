@@ -227,3 +227,12 @@ html{scrollbar-gutter:stable}
 #chart-timeline .timeline-item.is-picked:before{background:#ffdb85;box-shadow:0 0 7px #ffdb8590}
 #chart-timeline .timeline-empty{margin:10px 0;order:1}
 #chart-timeline:has(#live-events:empty) #live-events{flex:none;height:0}
+
+#swing-plan{background:#1b2b40;padding:12px;border-bottom:1px solid #364960;line-height:1.55;font-size:13px;color:#d4dfec;font-variant-numeric:tabular-nums;max-height:48%;overflow:auto}
+#swing-plan h3{font-size:15px;display:flex;justify-content:space-between;margin:0 0 5px}
+#swing-plan small{font-weight:400;color:#9eb5d0}
+#swing-plan b{color:#ffda8a}
+#swing-plan strong{color:#98caff;margin-right:6px}
+#swing-plan p{margin:6px 0 0}
+#swing-plan p:last-child{margin-bottom:0}
+@media(max-width:719px){#swing-plan{max-height:none}}

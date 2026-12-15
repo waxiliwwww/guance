@@ -46,7 +46,7 @@ function chartEvents(code){
 function timelineEntries(code){
  const entries=[],seen=new Set();
  for(const e of chartEvents(code).sort((a,b)=>a.id-b.id)){
-  if(!/条件|策略|接近支撑|确认|失效|跟踪方案|买入|卖出/.test(e.kind))continue;
+  if(!/条件|策略|接近支撑|确认|失效|到期|跟踪方案|买入|卖出/.test(e.kind))continue;
   const lines=e.body.split('\n'),support=supportObservation(e);
   const title=support?'进入观察区':e.kind==='观察条件'?lines[0].split(' · ')[0]:e.kind==='跟踪方案'?lines[0]:e.kind;
   const quote=e.body.match(/记录价\s*([\d.]+)/)?.[1];

@@ -46,7 +46,19 @@ def tracking(store):
 
 def snapshot(monitor):
     data=monitor.state(compact=True)
+    from .portfolio import forward_records
+    from .swing_preview import preview
+    now=now_cn()
+    records,_=forward_records(monitor)
+    candidates={c:key for r in records if (r.get('status') or r.get('state'))=='awaiting_future_data'
+                for c,key in (r.get('candidate_by_asset') or {}).items()}
+    for ep in data['episodes']:
+        days=(ep.get('payload') or {}).get('confirm_days',3)
+        sessions=[ep['date']]+window(ep['date'])
+        if 1<=days<=len(sessions):ep['deadline']=sessions[days-1]
     for w in data['watches']:
+        problem=any(x['code']==w['code'] for x in data['brief'].get('issues',[]))
+        w['swing']=None if problem else preview(w['data'],now,candidates.get(w['code']))
         w['data']={k:v for k,v in w['data'].items() if k!='bars'}
     data.pop('assistant_monitor',None)
     data['tracking']=tracking(monitor.store)
