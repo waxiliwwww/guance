@@ -198,3 +198,14 @@ html{scrollbar-gutter:stable}
 #watch-sidebar .list-head{min-height:54px}
 #market-summary{min-height:24px}
 @media(max-width:940px){.tracking-rows{max-height:112px}}
+
+.workspace-tabs{overflow:visible;align-items:center}
+.review-tools{margin-left:auto}
+.review-tools>summary::after{content:' ▾';color:#90acca}
+.review-tools:has(.active)>summary{background:#304e70;color:white}
+.review-tools .menu-body{width:150px}
+.review-tools .menu-body button{padding:9px 12px}
+#decision-focus{max-height:52%;overflow:auto;scrollbar-width:thin;font-variant-numeric:tabular-nums}
+#decision-focus p{margin:4px 0;line-height:1.55}
+#decision-focus p+p{margin-top:7px}
+#timeline-instrument{font-size:12px}

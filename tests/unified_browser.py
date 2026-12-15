@@ -53,7 +53,7 @@ def main():
      exported=json.loads(Path(download.value.path()).read_text(encoding='utf8'));assert exported==record
     assert jobs[0]!=jobs[1];page.evaluate('scrollTo(0,0)');page.screenshot(path=str(out/'backtest-desktop.png'),full_page=True)
     before=len(m.research.jobs.list()['jobs']);page.locator('#job-codes').fill('600487');page.locator('#job-plan').click();wait(page,"document.querySelector('#job-feedback').textContent.includes('可用的ETF')");assert len(m.research.jobs.list()['jobs'])==before
-    page.locator('[data-workspace="tracking"]').click();page.locator('#plan-create').click()
+    page.locator('.review-tools summary').click();page.locator('[data-workspace="tracking"]').click();page.locator('#plan-create').click()
     assert page.locator('#wb-scope').input_value()=='watchlist' and not page.is_visible('#wb-group') and not page.is_visible('#wb-codes')
     page.select_option('#wb-scope','codes');assert page.is_visible('#wb-codes')
     page.select_option('#wb-scope','group');assert page.is_visible('#wb-group') and not page.is_visible('#wb-codes')

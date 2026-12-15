@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
  m.market.quote=quote
  m.launch_check=lambda:False
  m.add('159516')
- save(m,dict(date=str(now.date()),slot='intraday',finished=now.isoformat(),picks=[quote('159278')]))
+ save(m,dict(date=str(now.date()),slot='intraday',finished=now.isoformat(),picks=[dict(quote('159278'),relative5=.0523,relative20=.08321,invalidate_below=.99)]))
  server=make_server(m,0)
  t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
  base='http://127.0.0.1:'+str(server.server_port)
@@ -57,6 +57,14 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     wait(p,"selected==='159278' && deskCharts.has('159278')")
     p.evaluate('()=>saveChain')
     assert store.setting('dashboard:preferences:1')['selected']=='159278'
+    note=p.locator('#decision-focus').inner_text()
+    assert all(x in note for x in ('国证机器人','5.23','8.32','0.990','第5个交易日','暂不开仓')),note
+    assert not p.locator('#decision-open').is_visible()
+    p.locator('.review-tools summary').click()
+    p.locator('#decision-open').click()
+    assert p.locator('#decision-center').is_visible()
+    p.locator('#decision-center .dialog-head button').click()
+    assert not p.locator('#decision-open').is_visible()
     p.close()
     p=page()
     assert p.evaluate("[selected,deskPeriod]")==['159278','day']

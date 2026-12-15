@@ -71,7 +71,7 @@ function renderLiveTimeline(){
  if(!state||!selected)return;
  const panel=$('chart-timeline'),code=selected,events=timelineEntries(code),host=$('live-events');
  window.renderDecisionFocus?.();
- $('timeline-instrument').textContent=watch()?.name||code;
+ $('timeline-instrument').textContent=watch()?.name?watch().name+' '+code:code;
  if(host.dataset.code!==code){host.replaceChildren();host.dataset.code=code;host.scrollTop=0}
  const existing=new Map([...host.children].map(el=>[el.dataset.key,el]));
  events.forEach((e,i)=>{const key=e.id,old=existing.get(key),row=old||document.createElement('article');const open=old?.querySelector('.citation')?.getAttribute('aria-expanded')==='true';const html=`<time datetime="${esc(e.time)}">${e.time.slice(0,10)!==state.server_time.slice(0,10)?'<small>'+esc(e.time.slice(5,10))+'</small>':''}${esc(e.time.slice(11,16))}</time><div><h3>${e.supportId?'<button class="timeline-support" data-support-event="'+e.supportId+'">'+esc(e.title)+'</button>':esc(e.title)}${e.type==='观察'?'':'<span class="event-type">'+esc(e.type)+'</span>'}</h3><p>${esc(e.body)}${e.source?'<button class="citation" aria-label="查看引用 '+(i+1)+'" aria-expanded="'+open+'">['+(i+1)+']</button>':''}</p>${e.source?'<p class="source-note" '+(open?'':'hidden')+'>'+esc(e.source)+(e.url?'<br><a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">原始来源 ↗</a>':'')+'</p>':''}</div>`;

@@ -34,9 +34,13 @@ def tracking(store):
         if r['source'] in ('partial','screen'):
             ref=r['ref']
             if ref not in snapshots:snapshots[ref]=store.setting(ref) or {}
-            name=next((x['name'] for x in snapshots[ref].get('picks',[]) if x['code']==code),name)
+            pick=next((x for x in snapshots[ref].get('picks',[]) if x['code']==code),{})
+            name=pick.get('name') or name
+            evidence={k:pick[k] for k in ('relative5','relative20','invalidate_below','at') if k in pick}
+        else:
+            evidence={}
         active[code]=dict(code=code,name=name or (store.cache(code).get('quote') or {}).get('name') or 'ETF',
-                          since=r['created'],source=r['source'],side=r['side'])
+                          since=r['created'],source=r['source'],side=r['side'],evidence=evidence)
     return dict(rows=list(active.values()),as_of=scan.get('finished'),partial=scan.get('partial',False))
 
 def snapshot(monitor):

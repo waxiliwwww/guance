@@ -4,7 +4,7 @@
  const button=document.createElement('button');
  button.type='button';
  button.textContent='看盘日志';
- workspaceTabs.append(button);
+ button.id='journal-open';workspaceTabs.append(button);
 
  const dialog=document.createElement('dialog');
  dialog.id='market-journal';

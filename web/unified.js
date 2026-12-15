@@ -140,7 +140,7 @@ function renderTracked(){
 }
 trackedBox.onclick=async e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.hasAttribute('data-review')){[...workspaceTabs.children].find(x=>x.textContent==='决策中心')?.click();return}
+ if(b.hasAttribute('data-review')){$('decision-open')?.click();return}
  const code=b.dataset.open||b.dataset.fav;
  b.disabled=true;
  try{
