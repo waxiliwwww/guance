@@ -8,7 +8,7 @@ DAY='2026-12-14'
 AT=DAY+'T15:05:00+08:00'
 
 def data():
-    return dict(as_of=AT,market=dict(date=DAY,rows=[
+    return dict(as_of=AT,universe={'a':'半导体设备','b':'通信设备'},market=dict(date=DAY,rows=[
         dict(symbol='sh000001',change_pct=.1,timestamp=AT),
         dict(symbol='sh000688',change_pct=-1.1,timestamp=AT)]),
         breadth=dict(date=DAY,up=68,down=32),
@@ -19,11 +19,21 @@ class BriefTests(unittest.TestCase):
         late={'半导体设备':dict(at=DAY+'T21:00:00+08:00',title='出口管制')}
         lines,links=m.interpret(DAY,'close',data(),late,set(m.PEERS),AT)
         self.assertFalse(links)
-        self.assertIn('资金方向相反',lines[0])
-        self.assertIn('68%',lines[1])
-        self.assertIn('风险',lines[2]);self.assertIn('净流出 9.62',lines[2])
-        self.assertIn('机会观察',lines[3])
-        self.assertEqual(m.interpret('2026-12-15','close',data(),{},set(),AT)[0],[])
+        self.assertIn('68%',lines[0])
+        self.assertIn('风险',lines[3]);self.assertIn('-9.62',lines[3])
+        self.assertIn('机会观察',lines[2])
+        self.assertIn('0/2',m.interpret('2026-12-15','close',data(),{},set(),AT)[0][0])
+    def test_unbiased_industry_rank(self):
+        snap=data()
+        for i,name in enumerate(['其他甲','其他乙','电网','乘用车']):
+            snap['universe'][str(i)]=name
+            snap['groups'][name]=dict(at=AT,pct=i+1,flow=20+i)
+        for codes in (set(),set(m.PEERS)):
+            lines=m.interpret(DAY,'close',snap,{},codes,AT)[0]
+            self.assertIn('乘用车',lines[2])
+            self.assertIn('电网',lines[2])
+            self.assertNotIn('通信设备',lines[2])
+            self.assertEqual(any('自选关联' in x for x in lines),bool(codes))
     def test_morning_and_close(self):
         store=Mock()
         morning='2026-12-15T09:10:00+08:00'
@@ -46,7 +56,7 @@ class BriefTests(unittest.TestCase):
         stamp=datetime.fromisoformat(AT)
         row=dict(f3=-2,f62=-962000000,f124=stamp.timestamp(),f12='BK1326',f14='半导体设备')
         fetch.return_value=dict(diff=[row,dict(row,f62='-'),dict(row,f124=stamp.timestamp()+100,f62=10)])
-        self.assertEqual(m.sectors(stamp)['半导体设备']['flow'],-9.62)
+        self.assertEqual(m.sectors(stamp,{'BK1326':'半导体设备'})['半导体设备']['flow'],-9.62)
     @patch('etfmonitor.market_brief.capture')
     def test_collection_is_bounded(self,cap):
         cache={};store=Mock()

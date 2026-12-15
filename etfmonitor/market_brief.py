@@ -6,25 +6,41 @@ from urllib.request import Request,urlopen
 from .market import CN,now_cn
 from .market_context import indices,breadth
 
-SECTORS={'BK1326':'半导体设备','BK1036':'半导体','BK0448':'通信设备','BK0428':'电力',
-         'BK1041':'医疗器械','BK1033':'电池','BK0475':'银行Ⅱ','BK1044':'生物制品'}
+DIRECTORY='https://data.eastmoney.com/bkzj/'
+DETAIL={'BK1326':'半导体设备'}
 # Only comparable A-share themes. Gold miners do not represent bullion.
 PEERS={'159516':'半导体设备','515880':'通信设备'}
 TOPICS={'半导体设备':'半导体|芯片|光刻机|晶圆','通信设备':'光模块|光通信|通信设备|算力网络|光互联',
         '黄金':'金价|现货黄金|美联储利率','创新药':'创新药|药品审批|医保谈判'}
 CATALYST='出口许可|出口管制|制裁|关税|禁令|落地|获批|降息|加息|订单|中标|集采|招标|扩产|政策|监管'
-URL='https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&fields=f12,f14,f3,f62,f124&secids='+','.join('90.'+s for s in SECTORS)
+URL='https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&fields=f12,f14,f3,f62,f124&secids='
 WIRE='https://np-listapi.eastmoney.com/comm/web/getFastNewsList?client=web&biz=web_724&fastColumn=102&pageSize=200&sortEnd='
 
 def fetch(url):
     with urlopen(Request(url,headers={'User-Agent':'Mozilla/5.0'}),timeout=6) as resp:
         return json.load(resp)['data']
 
-def sectors(clock):
-    data=fetch(URL)['diff']
+def industry_list():
+    from .market import get_text
+    html=get_text(DIRECTORY)
+    block=html.split('pop-cont')[1]
+    names=dict(re.findall(r'/bkzj/(BK[0-9]+)\.html">([^<]+)',block))
+    if not 50<=len(names)<=500 or names.get('BK1036')!='半导体' or '北京板块' in names:
+        raise ValueError('行业目录不完整')
+    return names
+
+def sectors(clock,universe):
+    data=[]
+    names={**universe,**DETAIL}
+    keys=list(names)
+    for i in range(0,len(keys),80):
+        try:
+            page=fetch(URL+','.join('90.'+k for k in keys[i:i+80]))['diff']
+            data.extend(page.values() if isinstance(page,dict) else page)
+        except (KeyError,ValueError,OSError,TypeError):continue
     rows={}
     for x in data:
-        label=SECTORS.get(x.get('f12'))
+        label=names.get(x.get('f12'))
         if not label or label!=x.get('f14'):continue
         if not all(type(x.get(k)) in (float,int) and math.isfinite(x[k]) for k in ('f3','f62','f124')):continue
         at=datetime.fromtimestamp(x['f124'],CN)
@@ -32,7 +48,11 @@ def sectors(clock):
         rows[label]=dict(pct=x['f3'],flow=x['f62']/1e8,at=at.isoformat(),code=x['f12'])
     return rows
 
-def headlines(clock,morning):
+def headlines(clock,morning,universe=None):
+    topics=dict(TOPICS)
+    for label in (universe or {}).values():
+        keyword=label.rstrip('ⅡⅢ')
+        if len(keyword)>=2:topics.setdefault(label,re.escape(keyword))
     start=(clock-timedelta(days=3 if clock.weekday()==0 else 1)).replace(hour=15,minute=0,second=0,microsecond=0) if morning else clock.replace(hour=9,minute=15,second=0,microsecond=0)
     cursor=str(int(clock.timestamp()*1000000))
     found={}
@@ -43,7 +63,7 @@ def headlines(clock,morning):
             at=datetime.strptime(x['showTime'],'%Y-%m-%d %H:%M:%S').replace(tzinfo=CN)
             title=x.get('title') or ''
             if not start<=at<=clock or not re.fullmatch(r'\d{18}',x['code']) or not re.search(CATALYST,title):continue
-            for name,pattern in TOPICS.items():
+            for name,pattern in topics.items():
                 if re.search(pattern,title) and name not in found and len(title)<=65:
                     found[name]=dict(title=title,at=at.isoformat(),source='东方财富快讯',
                                      link='https://finance.eastmoney.com/a/'+x['code']+'.html')
@@ -70,8 +90,13 @@ def overseas(clock):
 
 def capture(clock,morning):
     result=dict(as_of=clock.isoformat(),failed=[])
-    calls={'market':lambda:indices(False),'breadth':breadth,'groups':lambda:sectors(clock),
-           'news':lambda:headlines(clock,morning)}
+    try:universe=industry_list()
+    except Exception:
+        universe={}
+        result['failed'].append('directory')
+    result['universe']=universe
+    calls={'market':lambda:indices(False),'breadth':breadth,'groups':lambda:sectors(clock,universe),
+           'news':lambda:headlines(clock,morning,universe)}
     if morning:calls['us']=lambda:overseas(clock)
     with ThreadPoolExecutor(5) as pool:
         futures={k:pool.submit(fn) for k,fn in calls.items()}
@@ -102,6 +127,9 @@ def attach(store,day,key,r):
             last=json.loads(row[0])
             if last.get('market',{}).get('date','')>=snap.get('market',{}).get('date','') or snap.get('market',{}).get('date')==day:
                 baseline=last
+    supplement=store.setting('industry-close:'+baseline.get('market',{}).get('date','')) if key=='morning' else None
+    if isinstance(supplement,dict) and supplement.get('universe') and supplement.get('as_of','')<=snap['as_of']:
+        baseline={**baseline,'groups':{**baseline.get('groups',{}),**supplement['groups']},'universe':supplement['universe']}
     codes={x['code'] for k in ('quotes','focus','deferred','issues') for x in r.get(k,[])}
     if not codes:codes={x['code'] for x in store.watches()}
     lines,links=interpret(day,key,baseline,snap.get('news',{}),codes,snap['as_of'])
@@ -120,7 +148,7 @@ def attach(store,day,key,r):
             if not old or not current or current['at'][:10]!=day:continue
             if old['flow']*current['flow']<0:
                 change='由净流入转为净流出' if old['flow']>0 else '由净流出转为净流入'
-                lines=[line.replace(name+' ',name+'资金'+change+'，板块 ') if ' · '+name+' ' in line else line for line in lines]
+                lines=[line.replace(name+' ',name+'资金'+change+'，板块 ') if '（' in line and name+' ' in line else line for line in lines]
     r['sector_checks']=baseline.get('groups',{})
     r.update(context_lines=lines,context_links=links,context_at=snap['as_of'],
              reconstructed=bool(snap.get('retrospective')))
@@ -159,24 +187,42 @@ def interpret(day,key,baseline,news,codes,cutoff):
         elif pct<0 and flow>0:tag='分歧';wait='有资金流入，仍需板块转强'
         else:continue
         ranked.append((name in peers,abs(pct-sh),name,tag,wait))
-    ranked.sort(reverse=True)
-    winners=[name for relevant,_,name,tag,_ in ranked if relevant and tag=='机会观察']
-    losers=[name for relevant,_,name,tag,_ in ranked if relevant and tag=='风险']
-    if winners and losers:
-        intro='开盘先验证上个交易日的分化' if morning else '同属科技，资金方向相反'
-        lines.insert(0,f'{intro}。{winners[0]}有资金配合，{losers[0]}反弹仍需看资金回流。')
-    elif losers and b.get('date')==date and b['up']>b['down']:
-        lines.insert(0,f'多数个股上涨，{losers[0]}却价跌、资金流出，风险更集中在板块。')
-    elif winners and b.get('date')==date and b['up']<b['down']:
-        lines.insert(0,f'{winners[0]}逆势走强，先观察资金能否延续。')
-    selected=ranked[:2]
-    for relevant,_,name,tag,wait in selected:
-        g=groups[name]
-        if not relevant:tag='板块扫描 · '+tag
-        if morning:
-            tag='开盘验证' if tag=='机会观察' else '盘前'+tag
-        lines.append(f"{tag} · {name} {g['pct']:+.2f}%，板块主力净{'流入' if g['flow']>0 else '流出'} {abs(g['flow']):.2f} 亿。{wait}。")
-    for name in dict.fromkeys([x[2] for x in ranked if x[0]]+active):
+    universe=set(baseline.get('universe',{}).values())
+    available=universe.intersection(groups)
+    candidates=[x for x in ranked if x[2] in available]
+    picks=[]
+    if universe:
+        lines.append(f'行业扫描 · {len(available)}/{len(universe)}，括号为主力净流向')
+    # Equal weight for price leadership and absolute net flow rank within each side.
+    for side in ('机会观察','风险'):
+        pool=[x for x in candidates if x[3]==side]
+        if not pool:continue
+        def score(x):
+            name=x[2]
+            strength=sum(y[1]>x[1] for y in pool)
+            flow=sum(abs(groups[y[2]]['flow'])>abs(groups[name]['flow']) for y in pool)
+            return (strength+flow,strength,name)
+        pool=sorted(pool,key=score)
+        chosen=pool[:2 if side=='机会观察' else 1]
+        picks.extend(x[2] for x in chosen)
+        def label(x):
+            g=groups[x[2]]
+            return f"{x[2]} {g['pct']:+.2f}%（{g['flow']:+.2f} 亿）"
+        prefix=('开盘验证' if morning else '机会观察') if side=='机会观察' else '资金流出风险'
+        lines.append(prefix+' · '+'、'.join(map(label,chosen)))
+    if universe and available and sh is not None and not any(x[3]=='机会观察' for x in candidates):
+        lines.append('有效行业中没有同时上涨、跑赢上证且主力净流入的方向。')
+    personal=[x for x in ranked if x[0]]
+    if personal:
+        notes=[]
+        for _,_,name,tag,wait in personal:
+            if name in picks:continue
+            g=groups[name]
+            notes.append(f"{name} {g['pct']:+.2f}%（{g['flow']:+.2f} 亿）")
+        if notes:lines.append('自选关联 · '+'、'.join(notes))
+    if picks and any(x[3]=='机会观察' for x in candidates):
+        lines.append('后续看强势行业能否继续跑赢上证、主力保持净流入。')
+    for name in dict.fromkeys(picks+active):
         item=news.get(name)
         if not item or item['at']>cutoff or (not morning and (item['at'][:10]!=day or item['at'][11:16]>'15:10')):continue
         title=item['title']
@@ -185,7 +231,7 @@ def interpret(day,key,baseline,news,codes,cutoff):
                 lines.append(f"政策风险 · {item['at'][11:16]} {title}。板块已偏弱，先核对限制范围和供应商敞口。")
                 links.append(item)
                 break
-        check={'黄金':'看金价与利率预期是否同向变化','创新药':'核对受影响的药品和公司','通信设备':'看是否转成设备订单','半导体设备':'核对涉及的设备和供应商'}[name]
+        check={'黄金':'看金价与利率预期是否同向变化','创新药':'核对受影响的药品和公司','通信设备':'看是否转成设备订单','半导体设备':'核对涉及的设备和供应商'}.get(name,'观察板块与资金是否同步走强')
         lines.append(f"消息 · {item['at'][11:16]} {title}。{check}。")
         links.append(item)
         break
