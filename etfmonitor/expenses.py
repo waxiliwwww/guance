@@ -12,7 +12,7 @@ SETTING='assistant:expense_budget'
 RATES={'input':.70,'cached':.035,'output':3.50}
 GROUP_MULTIPLIER=.5/.35
 ACTIVE={'queued','running'}
-SUPPORTED_MODELS={'gpt-6.1-sol','gpt-6.2-sol'}
+MODEL_FACTORS={'gpt-6.1-sol':1,'gpt-6.2-sol':1,'gpt-6.3-astra':4}
 
 def _root(monitor):
     return Path(os.environ.get('PERSONAL_AGENT_DATA_DIR') or os.environ.get('GUANCE_ASSISTANT_DATA_DIR') or monitor.store.directory/'assistant')
@@ -43,7 +43,7 @@ def _read_jobs(monitor):
     return jobs,goals
 
 def _category(key):
-    if key=='guance-monitor':return '盯盘研判'
+    if key.startswith('guance-monitor'):return '盯盘研判'
     if key=='owner-default':return '聊天与长任务'
     if key.startswith('evolution-'):return '自动学习'
     if key.startswith('acceptance-'):return '验收'
@@ -71,6 +71,7 @@ def snapshot(monitor,now=None):
         error='用量账本暂不可读'
     groups={}
     records=[]
+    history=monitor.store.setting('assistant:price_history',{})
     for row in jobs:
         try:day=datetime.fromisoformat(row['created']).astimezone(CN).date().isoformat()
         except (ValueError,TypeError):continue
@@ -80,9 +81,12 @@ def snapshot(monitor,now=None):
         except (ValueError,TypeError):usage={}
         if not isinstance(usage,dict):usage={}
         units=_units(usage)
-        known=units is not None and row['model'] in SUPPORTED_MODELS and 'total' not in usage
+        for change in history.get(row['key'],[]):
+            if datetime.fromisoformat(row['created'])<datetime.fromisoformat(change['before']):
+                row['model']=change['model'];break
+        known=units is not None and row['model'] in MODEL_FACTORS and 'total' not in usage
         route='dsh' if units is not None else row['provider']
-        cost=sum(units[k]*RATES[k] for k in RATES)/1e6 if known else None
+        cost=sum(units[k]*RATES[k] for k in RATES)*MODEL_FACTORS[row["model"]]/1e6 if known else None
         current=row['status'] in ACTIVE
         reason='固定节点或事件研判' if category=='盯盘研判' else category
         records.append(dict(id=row['id'],time=row['created'],category=category,reason=reason,
@@ -111,7 +115,7 @@ def snapshot(monitor,now=None):
                                       scope='观策自动研判准入，按已记录用量估算上界；运行中的请求会继续计费'),
                 monitor_enabled=monitor.store.setting('assistant:monitor',{}).get('enabled',False),
                 currency='CNY',kind='estimate',error=error,
-                pricing=dict(uncached_per_million=.70,cached_per_million=.035,output_per_million=3.50,
+                pricing=dict(model_factors=MODEL_FACTORS,uncached_per_million=.70,cached_per_million=.035,output_per_million=3.50,
                              group_range=[.35,.5],reference='https://www.runtoken.ai/pricing',
                              checked='2026-12-14'),
                 coverage='RunToken 普通上下文参考估算。Codex 累计会话用量、Goal 无分项及缺失回执单列为未知；金额以供应商账单为准。')

@@ -40,7 +40,7 @@
      (item.outcome? ' · '+esc(item.outcome.created.slice(11,16)):'')+(item.was_in_brief?' · 盘前已记录':'')+'</li>').join('')+'</ul></details>':'';
     if(!record&&!job&&!(time==='09:15'&&data.news))return '';
     const news=time==='09:15'&&data.news?'<details><summary>隔夜财经 · '+data.news.items.length+' 条'+(data.news.failed.length?' · 部分来源不可用':'')+'</summary>'+data.news.items.map(n=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(n.link)+'">'+esc(n.title)+'</a> · '+esc(n.source+' '+n.at.slice(5,16).replace('T',' '))+'</p>').join('')+'</details>':'';
-    return '<article><h3>'+time+' '+label+captured+'</h3>'+context+evidence+(context?(summary||focus?'<details><summary>自选信号</summary>'+(summary||focus)+'</details>':''):(summary||((focus||!record?'':'<p>'+esc(record.headline.split('；')[0])+'</p>')+counts+focus)))+review+news+
+    return '<article><h3>'+time+' '+label+captured+'</h3>'+(record?.deep_analysis?'<p class="journal-assessment">'+esc(record.deep_analysis)+'</p><details><summary>市场数据</summary>'+context+'</details>':context)+evidence+(context?(summary||focus?'<details><summary>自选信号</summary>'+(summary||focus)+'</details>':''):(summary||((focus||!record?'':'<p>'+esc(record.headline.split('；')[0])+'</p>')+counts+focus)))+review+news+
      (job?'<p class="journal-assessment">'+esc(assessment(job))+'</p>':'')+'</article>';
    }).join('')+(events.length?'<details><summary>事件研判 '+events.length+' 条</summary>'+events.map(job=>
      '<p>'+esc([job.created.slice(11,16),job.code,assessment(job)].filter(Boolean).join(' · '))+'</p>').join('')+'</details>':'');

@@ -4,7 +4,7 @@ from datetime import datetime
 
 KEY='assistant:policy'
 DEFAULTS=dict(checkpoints=['10:00','14:30'],event_kinds=['确认','失效','条件触发'],
-              max_events=2,max_jobs=4,cooldown=0,push_types=[],closing=False)
+              max_events=2,max_jobs=4,deep=False,cooldown=0,push_types=[],closing=False)
 BRIEFS={'morning':('09:15','盘前日报'),'close':('15:10','收盘复盘')}
 
 def read(store):
@@ -14,6 +14,7 @@ def validate(data):
     if not isinstance(data,dict) or set(data)!=set(DEFAULTS):
         raise ValueError('研判设置字段不完整')
     p=data.copy()
+    if type(p['deep'])!=bool:raise ValueError('深度日报开关无效')
     if type(p['closing'])!=bool:raise ValueError('盘后事件开关无效')
     for k,choices in [('checkpoints',None),('event_kinds',DEFAULTS['event_kinds']),
                       ('push_types',[*BRIEFS,'event','observation'])]:
@@ -38,7 +39,7 @@ def validate(data):
 def today(db,now):
     return db.execute("SELECT kind,created,json_extract(payload,'$.event.code') code,"
                       "json_extract(payload,'$.event.kind') trigger_kind FROM assistant_jobs "
-                      "WHERE kind IN ('observation','event') AND created>=? AND created<?",
+                      "WHERE kind IN ('observation','event','morning','close') AND created>=? AND created<?",
                       (now.date().isoformat(),now.date().isoformat()+'T24')).fetchall()
 
 def prior_close(store,day):
@@ -54,6 +55,7 @@ def prior_close(store,day):
 def format_brief(store,day,key,r):
     """Render the frozen node only. On failure use dated, strictly older close data."""
     title=BRIEFS[key][1]
+    if r.get('deep_analysis'):return title+' · '+day+'\n'+r['deep_analysis']
     context=r.get('context_lines',[])
     if context:
         headline=title+' · '+day
@@ -111,13 +113,17 @@ def bulletins(store,now,jobs):
         if key not in types:continue
         r=store.setting(f'node_brief:{day}:{at}')
         if not r or not fresh(r['created']):continue
+        if read(store)['deep'] and store.setting('assistant:monitor',{}).get('enabled'):
+            job=next((j for j in jobs if j['kind']==key and j['created'][:10]==day),None)
+            if not job and (now-datetime.fromisoformat(r['created'])).total_seconds()<180:continue
+            if job and job['status'] in ('pending','running'):continue
         text=format_brief(store,day,key,r)
         if not text:continue
         out.append(dict(id=f'brief-{day}-{key}',type=key,text=text))
     if not store.setting('assistant:monitor',{}).get('enabled'):return out
     for j in jobs:
         k=j['kind']
-        if k not in types or j['status']!='complete' or not fresh(j['finished']) or j['created']<since or j['expires']<=now.isoformat():continue
+        if k in BRIEFS or k not in types or j['status']!='complete' or not fresh(j['finished']) or j['created']<since or j['expires']<=now.isoformat():continue
         result=j['result'] or {}
         line=(result.get('analysis') or '').strip().split('。')[0].split('\n')[0].strip('* ')
         if not line or any(s in line for s in ('stale=', 'get_quote','冻结','PushPlus','timestamp=',

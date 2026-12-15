@@ -7,6 +7,7 @@ async function openMonitorSettings(){
  const rules=settings.policy;
  $('policy-times').value=rules.checkpoints.join('，');
  $('policy-closing').checked=rules.closing;
+ $('policy-deep').checked=rules.deep;
  const limits=['max_jobs','max_events','cooldown'];
  for(const key of limits)$('policy-'+key).value=rules[key];
  $('policy-money').value=settings.daily_limit_cny??'';
@@ -15,7 +16,7 @@ async function openMonitorSettings(){
  const read=()=>({
   policy:{
    checkpoints:$('policy-times').value.trim().split(/[,，、\s]+/).filter(Boolean),
-   event_kinds:selected('trigger'),closing:$('policy-closing').checked,
+   deep:$('policy-deep').checked,event_kinds:selected('trigger'),closing:$('policy-closing').checked,
    ...Object.fromEntries(limits.map(key=>[key,Number($('policy-'+key).value)])),
    push_types:selected('digest')
   },
@@ -34,7 +35,7 @@ async function openMonitorSettings(){
  const preview=()=>{
   const {policy:p,automatic,channels}=read();
   const events=p.event_kinds.length?Math.min(p.max_events,p.max_jobs):0;
-  const n=Math.min(p.max_jobs,p.checkpoints.length+events);
+  const n=Math.min(p.max_jobs,p.checkpoints.length+events+(p.deep?2:0));
   $('policy-preview').textContent=(automatic?'每日最多 '+n+' 次':'自动研判已暂停')+
    ' · 今日已安排 '+settings.used+' 次 · '+($('push-active').checked&&channels.length&&p.push_types.length?p.push_types.length+' 类订阅':'订阅仅看板可见');
  };

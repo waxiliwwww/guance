@@ -33,6 +33,27 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.p.snapshot()['counts'],{'cancelled':2})
         self.assertIn('10:01',[x['time'] for x in journal(self.m.store,'2026-12-11')['nodes']])
 
+    def test_deep_briefs_once_and_event_only_between(self):
+        with patch('etfmonitor.proactive.now_cn',return_value=self.now.replace(hour=8)):
+            rules=dict(self.m.monitoring_settings()['policy'],deep=True,checkpoints=[],push_types=['morning','close'])
+            self.m.configure(dict(policy=rules))
+        self.m.store.set_setting('assistant:push_since','')
+        for hour,minute,kind in [(9,15,'morning'),(15,10,'close')]:
+            now=self.now.replace(hour=hour,minute=minute)
+            name='node_brief:'+now.isoformat()[:10]+':'+now.strftime('%H:%M')
+            self.m.store.set_setting(name,dict(created=now.isoformat(),available=1,context_lines=['大盘分化']))
+            with patch('etfmonitor.proactive.now_cn',return_value=now):
+                job=self.p.claim({'worker':'local'})['job']
+                self.assertEqual(job['kind'],kind)
+                self.assertFalse(self.p.snapshot()['bulletins'])
+                if kind=='close':self.assertEqual(job['payload']['report']['morning'],'测试研判')
+                self.p.complete(dict(id=job['id'],lease=job['lease'],result=dict(analysis='测试研判',notify=False)))
+                self.assertIsNone(self.p.claim({'worker':'local'})['job'])
+                self.assertEqual(len(self.p.snapshot()['bulletins']),1)
+                self.assertIn('测试研判',self.p.snapshot()['bulletins'][0]['text'])
+        self.p.tick(self.now)
+        self.assertEqual(self.p.snapshot()['counts'],{'complete':2})
+
     def test_after_hours_requires_opt_in(self):
         self.now=self.now.replace(hour=15,minute=12)
         self.event('unselected')

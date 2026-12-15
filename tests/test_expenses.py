@@ -47,6 +47,15 @@ class ExpenseTests(unittest.TestCase):
         self.assertTrue(expenses.allow_automatic(self.monitor,self.now)['allowed'])
         self.job('unknown','2026-12-14T10:00:00+08:00',{},'failed')
         self.assertFalse(expenses.allow_automatic(self.monitor,self.now)['allowed'])
+    def test_astra_switch_keeps_historical_cost(self):
+        with closing(sqlite3.connect(self.root/'runtime.sqlite')) as db:
+            db.execute("UPDATE sessions SET model='gpt-6.3-astra'")
+            db.commit()
+        self.monitor.store.set_setting('assistant:price_history',{'guance-monitor':[dict(before='2026-12-14T09:00:00+08:00',model='gpt-6.1-sol')]})
+        for hour in ['08','10']:
+            self.job(hour,'2026-12-14T'+hour+':00:00+08:00',dict(inputTokens=1000000))
+        self.assertAlmostEqual(expenses.snapshot(self.monitor,self.now)['totals']['today']['estimated_low_cny'],3.5)
+
     def test_invalid_and_cumulative_usage(self):
         for cap in [True,0,-1,float('nan')]:
             with self.assertRaises(ValueError):expenses.update(self.monitor,dict(daily_limit_cny=cap))

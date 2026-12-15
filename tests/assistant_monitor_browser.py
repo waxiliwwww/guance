@@ -74,6 +74,7 @@ def main():
      p.locator('#policy-cooldown').fill('20')
      assert not p.locator('#policy-closing').is_checked()
      p.locator('#policy-closing').check()
+     p.locator('#policy-deep').check()
      p.locator('input[value="morning"][name="digest"]').check()
      assert p.locator('#settings').evaluate('d=>d.scrollWidth<=d.clientWidth+1')
      p.locator('#rule-monitor').uncheck();p.locator('#auto-analysis').check();p.locator('#push-qq').uncheck()
@@ -86,6 +87,7 @@ def main():
      p.locator('#settings-open').click();p.locator('#settings').wait_for()
      assert not p.locator('#push-active').is_checked()
      assert p.locator('#policy-closing').is_checked()
+     assert p.locator('#policy-deep').is_checked()
      assert p.locator('#policy-cooldown').input_value()=='20' and p.locator('#policy-money').input_value()=='2.5'
      assert p.locator('#auto-analysis').is_checked() and not p.locator('#push-qq').is_checked()
      p.locator('#auto-analysis').uncheck();p.locator('#push-weixin').uncheck()

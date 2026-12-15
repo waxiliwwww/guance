@@ -40,7 +40,7 @@ class Proactive:
                 prior=policy.read(self.store)
                 changed=any(prior[k]!=values[policy.KEY][k] for k in prior if k!='push_types')
                 if changed:
-                    db.execute("UPDATE assistant_jobs SET status='cancelled',error='研判规则已修改',finished=? WHERE status='pending' AND kind IN ('event','observation')",(stamp,))
+                    db.execute("UPDATE assistant_jobs SET status='cancelled',error='研判规则已修改',finished=? WHERE status='pending' AND kind IN ('event','observation','morning','close')",(stamp,))
             if enabled and (not previous or changed):
                 maximum=db.execute('SELECT COALESCE(MAX(id),0) FROM events').fetchone()[0]
                 db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('event_cursor',?)",(str(maximum),))
@@ -131,12 +131,32 @@ class Proactive:
     def in_window(self,now):
         phase=session(now)
         return phase=='intraday' or (phase=='closing' and policy.read(self.store)['closing'])
+    def brief_window(self,now):
+        if now.weekday()>4 or not policy.read(self.store)['deep']:return None
+        for key,(t,_) in policy.BRIEFS.items():
+            delta=now.hour*60+now.minute-int(t[:2])*60-int(t[3:])
+            if 0<=delta<3:return key
     def tick(self,clock=None):
         now=clock or now_cn()
         with self.m.lock,self.store.connect() as db:
-            allowed=self.enabled() and self.in_window(now) and self.budget_ok(now)
+            key=self.brief_window(now)
+            allowed=self.enabled() and (key or self.in_window(now)) and self.budget_ok(now)
             db.execute("UPDATE assistant_jobs SET status='expired',error='超过有效时间，未补发旧研判' WHERE status IN ('pending','running') AND expires<?",(now.isoformat(),))
             if not self.enabled():return
+            if key and allowed:
+                day=now.date().isoformat()
+                stamp=policy.BRIEFS[key][0]
+                node=self.store.setting('node_brief:'+day+':'+stamp)
+                if not node or len(policy.today(db,now))>=policy.read(self.store)['max_jobs']:return
+                if node['created']<self.store.setting('assistant:monitor',{}).get('updated',''):return
+                fields=('context_lines','context_links','summary','focus','quotes','issues','created')
+                evidence={k:node[k][:8] if isinstance(node[k],list) else node[k] for k in fields if k in node}
+                if not node.get('context_lines') and not node.get('available'):return
+                if key=='close':
+                    morning=self.store.setting('node_brief:'+day+':09:15') or {}
+                    evidence['morning']=morning.get('deep_analysis') or morning.get('context_lines')
+                self._insert(db,key,'brief:'+day+':'+key,dict(watches=[],report=evidence),now,seconds=330)
+                return
             if not allowed:return
             self.source_health(db,now)
             last=db.execute("SELECT value FROM assistant_meta WHERE key='event_cursor'").fetchone()
@@ -191,12 +211,15 @@ class Proactive:
         if not isinstance(worker,str) or not 1<=len(worker)<=80:raise ValueError('worker长度无效')
         now=now_cn();self.tick(now)
         with self.m.lock,self.store.connect() as db:
-            allowed=self.enabled() and self.in_window(now) and self.budget_ok(now)
+            brief=self.brief_window(now)
+            allowed=self.enabled() and (brief or self.in_window(now)) and self.budget_ok(now)
             db.execute('BEGIN IMMEDIATE')
             db.execute("INSERT OR REPLACE INTO assistant_meta VALUES ('worker_poll',?)",(dumps(dict(worker=worker,at=now.isoformat())),))
             db.execute("UPDATE assistant_jobs SET status='pending',worker=NULL,lease=NULL WHERE status='running' AND lease_until<? AND expires>?",(now.isoformat(),now.isoformat()))
             query="SELECT * FROM assistant_jobs WHERE status='pending' AND expires>?"
-            if session(now)=='closing':query+=" AND (kind IN ('manual','test') OR (kind='event' AND substr(created,12,5)>='15:10'))"
+            if brief:query+=" AND kind IN ('manual','test','morning','close')"
+            else:query+=" AND kind NOT IN ('morning','close')"
+            if not brief and session(now)=='closing':query+=" AND (kind IN ('manual','test') OR (kind='event' AND substr(created,12,5)>='15:10'))"
             if not allowed or not self.enabled():query+=" AND kind IN ('manual','test')"
             row=db.execute(query+" ORDER BY CASE kind WHEN 'test' THEN 0 WHEN 'manual' THEN 0 WHEN 'event' THEN 1 ELSE 2 END,created LIMIT 1",(now.isoformat(),)).fetchone()
             if not row:return {'job':None}
@@ -218,6 +241,12 @@ class Proactive:
             if row['status']=='complete':return dict(id=row['id'],status='complete',result=json.loads(row['result']),reused=True)
             if row['status']!='running' or row['expires']<now.isoformat() or row['lease_until']<now.isoformat():raise ValueError('任务已失效；不发布旧研判')
             payload=json.loads(row['payload']);event=payload.get('event');codes=[event['code']] if event and event.get('code') else [w['code'] for w in payload['watches']][:30]
+            if row['kind'] in policy.BRIEFS:
+                name='node_brief:'+row['created'][:10]+':'+policy.BRIEFS[row['kind']][0]
+                node=self.store.setting(name)
+                if not node:raise ValueError('报告快照不存在')
+                node.update(deep_analysis=analysis,deep_sources=sources,deep_job=row['id'])
+                db.execute('INSERT OR REPLACE INTO settings VALUES (?,?)',(name,dumps(node)))
             body=analysis+'\n\n依据：'+dumps(sources)+'\n条件化操作参考：'+dumps(actions)
             notes=self.m.workbench.records('notes');note_id=None
             if len(notes)<300:
@@ -269,6 +298,6 @@ class Proactive:
             worker={r['key'].removeprefix('worker_'):json.loads(r['value']) for r in db.execute("SELECT key,value FROM assistant_meta WHERE key LIKE 'worker_%'")}
             sources={r['key'].removeprefix('source_health:'):json.loads(r['value']) for r in db.execute("SELECT key,value FROM assistant_meta WHERE key LIKE 'source_health:%'")}
         rules=policy.read(self.store)
-        return dict(enabled=self.enabled(),phase=session(now_cn()),checkpoints=rules['checkpoints'],
+        return dict(enabled=self.enabled(),phase=session(now_cn()),checkpoints=rules['checkpoints'],deep=rules['deep'],
                     bulletins=policy.bulletins(self.store,now_cn(),jobs),daily_job_limit=rules['max_jobs'],
                     daily_event_limit=rules['max_events'] if rules['event_kinds'] else 0,event_scan_seconds=5,event_max_age_seconds=180,job_ttl_seconds=900,lease_seconds=360,last_tick=last['value'] if last else None,loop_error=self.store.setting('assistant:loop_error'),benchmark_loop_error=self.store.setting('assistant:benchmark_loop_error'),source_health=sources,worker=worker,counts=counts,jobs=jobs,external_news_collection=True,budget_reason=self.store.setting("assistant:budget_reason"),model_worker_required=True)

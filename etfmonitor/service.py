@@ -96,7 +96,7 @@ class Monitor:
                 values['assistant:push_paused']=data['push_paused']
             if 'channels' in data or 'push_paused' in data or selected['push_types']!=policy.read(self.store)['push_types']:
                 values['assistant:push_since']=now_cn().isoformat()
-            if data.get('automatic',self.proactive.enabled()) and not (selected['checkpoints'] or (selected['event_kinds'] and selected['max_events'])):
+            if data.get('automatic',self.proactive.enabled()) and not (selected['deep'] or selected['checkpoints'] or (selected['event_kinds'] and selected['max_events'])):
                 raise ValueError('请先选择研判时间或事件，或关闭自动研判')
             if data.get('token') and data.get('clear_token'):raise ValueError('不能同时保存和清除密钥。')
             # Validate and protect credentials before committing any settings.
