@@ -39,9 +39,9 @@ class Monitor:
     def profile_research(self):
         from .profile_research import read
         return read(self.store.directory)
-    def state(self):
+    def state(self,compact=False):
         rows=[{**w,'data':self.store.cache(w['code'])} for w in self.store.watches()]
-        return dict(assistant_monitor=self.proactive.snapshot(),workbench=self.workbench.snapshot(),version=__version__,movements=self.movements.get(),watches=rows,events=self.store.events(),episodes=self.store.episodes(),
+        return dict(assistant_monitor=None if compact else self.proactive.snapshot(),workbench=self.workbench.snapshot(),version=__version__,movements=self.movements.get(),watches=rows,events=self.store.events(),episodes=self.store.episodes(),
                     candidates=CANDIDATES,enabled=self.store.setting('enabled',True),parameters=self.parameters(),
                     wechat_configured=self.notifier.configured(),busy=self.busy,last_check=self.last_check,
                     next_check=self.next_check,server_time=now_cn().isoformat(),phase=session(now_cn()),

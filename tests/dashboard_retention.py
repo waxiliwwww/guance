@@ -1,0 +1,95 @@
+"""Controlled browser replay. No live settings, data feeds or messages."""
+from pathlib import Path
+import sys,tempfile,threading
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from etfmonitor.market import now_cn,TencentMarket
+from etfmonitor.storage import Store
+from etfmonitor.service import Monitor
+from etfmonitor.notify import PushPlus
+from etfmonitor.server import make_server
+from etfmonitor.opportunities import save
+from playwright.sync_api import sync_playwright
+
+def wait(p,expr):
+ for _ in range(70):
+    if p.evaluate(expr):return
+    p.wait_for_timeout(75)
+ raise AssertionError((expr,p.locator('body').inner_text()[:500]))
+with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
+ store=Store(tmp)
+ m=Monitor(store,TencentMarket(),PushPlus(tmp))
+ now=now_cn()
+ def quote(code):
+    return dict(code=code,name='验证ETF'+code,kind='etf',price=1.02,previous=1.,high=1.04,low=.99,open=1.,
+                date=str(now.date()),timestamp=now.isoformat(),volume=1500,source='fixture')
+ m.market.quote=quote
+ m.launch_check=lambda:False
+ m.add('159516')
+ save(m,dict(date=str(now.date()),slot='intraday',finished=now.isoformat(),picks=[quote('159278')]))
+ server=make_server(m,0)
+ t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
+ base='http://127.0.0.1:'+str(server.server_port)
+ browser=pw.chromium.launch(channel='chrome',headless=True)
+ errors=[]
+ def page():
+    p=browser.new_page(viewport={'width':1440,'height':940})
+    p.set_default_timeout(5000)
+    p.on('pageerror',lambda e:errors.append(e.stack))
+    def route(r):
+        url=r.request.url
+        if any(x in url for x in ['/api/benchmarks','/api/overview','/api/intraday','/api/auction']):
+            return r.fulfill(status=503,json={'error':'fixture'})
+        if '/api/chart?' in url:
+            from urllib.parse import urlparse,parse_qs
+            q=parse_qs(urlparse(url).query)
+            bars=[dict(timestamp=1797210000000+i*86400000,date='2026-12-'+str(14+i)+'T15:00',open=1,high=1.05,low=.99,close=1+i*.02,volume=10) for i in range(2)]
+            return r.fulfill(json=dict(code=q['code'][0],period=q['period'][0],adjust='qfq',kind='日K',source='fixture',bars=bars,indicators=[]))
+        return r.continue_()
+    p.route('**/api/**',route)
+    p.goto(base)
+    wait(p,'!!state && deskCharts.size===1')
+    return p
+ try:
+    p=page()
+    assert p.locator('#watchlist .watch').count()==1
+    p.locator('[data-period-shortcut="day"]').click()
+    p.locator('[data-open="159278"]').click()
+    wait(p,"selected==='159278' && deskCharts.has('159278')")
+    p.evaluate('()=>saveChain')
+    assert store.setting('dashboard:preferences:1')['selected']=='159278'
+    p.close()
+    p=page()
+    assert p.evaluate("[selected,deskPeriod]")==['159278','day']
+    p.locator('[data-code="159516"].watch').click()
+    wait(p,"deskCharts.has('159516')")
+    p.evaluate('()=>saveChain')
+    p.reload()
+    wait(p,"deskCharts.has('159516')")
+    assert p.evaluate("deskPeriod==='day'")
+    p.evaluate("window.oldRow=document.querySelector('.watch');window.oldCanvas=document.querySelector('.live-canvas canvas')")
+    p.evaluate("async()=>{await refresh();await plot()}")
+    assert p.evaluate("oldRow===document.querySelector('.watch') && oldCanvas===document.querySelector('.live-canvas canvas')")
+    assert p.evaluate("candleReadout({close:1.02},{close:1},null,false).value.text")=='+2.00%'
+    p.evaluate('''() => {
+        window.drawn=[];
+        const raw=CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText=function(...args){drawn.push(args[0]);return raw.apply(this,args)};
+    }''')
+    p.locator('.live-canvas').scroll_into_view_if_needed()
+    point=p.evaluate('''() => {
+        const c=deskCharts.get(selected).c;
+        const pixel=c.convertToPixel({dataIndex:1,value:1.02},{paneId:'candle_pane'});
+        const rect=c.getDom('candle_pane').getBoundingClientRect();
+        return [rect.left+pixel.x,rect.top+pixel.y]
+    }''')
+    p.mouse.move(*point)
+    p.wait_for_timeout(300)
+    assert p.evaluate("drawn.includes('+2.00%') && drawn.includes('涨跌幅：')"),p.evaluate('drawn.slice(-35)')
+    p.locator('[data-fav="159278"]').click()
+    wait(p,"document.querySelectorAll('#watchlist .watch').length===2")
+    assert len(store.watches())==2
+    assert not errors,errors
+    print('PASS: tracking, preview, add, restore, stable DOM, change')
+ finally:
+    print(errors[:2])
+    browser.close();server.shutdown();server.server_close();m.close()

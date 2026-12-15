@@ -16,7 +16,7 @@ const marketCompare=document.createElement('button');marketCompare.textContent='
 const oldWorkspaceDetail=renderDetail;
 renderDetail=function(){oldWorkspaceDetail();syncWorkspaceContext();applyWorkspaceVisibility();if(workspaceTab==='tracking'&&state?.workbench)renderWorkbenchList()};
 const oldWorkspacePlot=plot;
-plot=async function(){syncPeriodButtons();if(workspaceTab!=='quote'){plotQueued=true;return}plotQueued=false;return oldWorkspacePlot()};
+plot=async function(){lastPlotAt=Date.now();saveDashboard();syncPeriodButtons();if(workspaceTab!=='quote'){plotQueued=true;return}plotQueued=false;return oldWorkspacePlot()};
 function applyWorkspaceVisibility(){
  const hasInstrument=!!state&&!!watch();$('instrument').hidden=workspaceTab!=='quote'||!hasInstrument;$('empty').hidden=workspaceTab!=='quote'||hasInstrument;
  backtestPanel.hidden=workspaceTab!=='backtest';trackingPanel.hidden=workspaceTab!=='tracking';workspaceContext.hidden=workspaceTab==='quote';
@@ -49,7 +49,7 @@ document.querySelector('.group-row').hidden=true;
 const groupLabel=document.createElement('label');groupLabel.className='watch-group-label';groupLabel.innerHTML='<span>自选分组</span><select id="watch-group" aria-label="自选分组"></select>';
 document.querySelector('.list-panel .list-head').before(groupLabel);
 const oldWorkspaceList=renderList;
-renderList=function(){oldWorkspaceList();$('watch-group').innerHTML=[['','全部自选'],['__none','未分组'],...state.groups.map(g=>[g,g])].map(([v,n])=>`<option value="${esc(v)}">${esc(n)}</option>`).join('');$('watch-group').value=group};
+renderList=function(){oldWorkspaceList();saveDashboard();renderTracked();const choices=[['','全部自选'],['__none','未分组'],...state.groups.map(g=>[g,g])].map(([v,n])=>`<option value="${esc(v)}">${esc(n)}</option>`).join('');const select=$('watch-group');if(select.dataset.choices!==choices){select.innerHTML=choices;select.dataset.choices=choices}select.value=group};
 $('watch-group').onchange=()=>{group=$('watch-group').value;localStorage.setItem('etf-list-group',group);renderList()};
 // Four frequent periods remain one click away. The original selector handles every period.
 const periodButtons=document.createElement('div');periodButtons.className='period-buttons';periodButtons.setAttribute('aria-label','常用周期');
@@ -118,3 +118,105 @@ async function showExistingStrategies(){
 }
 if(state){renderList();syncWorkspaceContext();applyWorkspaceVisibility()}
 if(location.hash==='#backtest')switchWorkspace('backtest');
+
+// The research ledger and personal favorites are separate, even for the same instrument.
+const trackedBox=document.createElement('section');
+trackedBox.id='tracked-etfs';
+trackedBox.setAttribute('aria-label','系统追踪');
+groupLabel.before(trackedBox);
+const offline=document.createElement('span');
+offline.id='dashboard-offline';offline.hidden=true;offline.className='warning';
+workspaceTabs.after(offline);
+function renderTracked(){
+ const data=state.tracking,rows=data?.rows||[];
+ trackedBox.hidden=!rows.length;
+ const html='<div class="tracking-head"><strong>系统追踪 '+rows.length+'</strong><button data-review>5日复盘 ›</button></div>'+
+  '<div class="tracking-rows">'+rows.map(r=>{
+   const saved=state.watches.some(w=>!w.ephemeral&&w.code===r.code);
+   return '<div class="tracking-row"><button class="tracked-name" data-open="'+esc(r.code)+'" aria-pressed="'+(r.code===selected)+'"><strong>'+esc(r.name)+'</strong><small>'+esc(r.code)+' · '+esc(r.since.slice(5,10))+' '+(r.source==='agent'?'研判':'初筛')+'</small></button>'+
+    '<button data-fav="'+esc(r.code)+'" '+(saved?'disabled':'')+' aria-label="'+(saved?'已在自选':'加入自选')+esc(r.name+r.code)+'">'+(saved?'已自选':'＋自选')+'</button></div>';
+  }).join('')+'</div>';
+ if(trackedBox.dataset.html!==html){trackedBox.innerHTML=html;trackedBox.dataset.html=html}
+}
+trackedBox.onclick=async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.hasAttribute('data-review')){[...workspaceTabs.children].find(x=>x.textContent==='决策中心')?.click();return}
+ const code=b.dataset.open||b.dataset.fav;
+ b.disabled=true;
+ try{
+  if(b.dataset.fav){
+   await api('/api/watch/add',{code,group:group==='__none'?'':group});
+   await refresh();toast('已加入自选 · 提醒未开启');return;
+  }
+  deskMode='single';await switchWorkspace('quote');
+  if(state.watches.some(w=>w.code===code))await focus(code);
+  else{
+   await api('/api/workbench/view',{codes:[code],mode:'single',period:deskPeriod,indicators:deskPrefs.single,adjust:deskPrefs.adjust,axis:deskPrefs.axis});
+   await refresh();
+  }
+  if(innerWidth<850)$('instrument').scrollIntoView({block:'start'});
+ }catch(error){toast(error.message)}finally{if(b.isConnected)b.disabled=false}
+};
+function patchList(host,html){
+ if(host.dataset.rendered===html)return;
+ const template=document.createElement('template');template.innerHTML=html;
+ const existing=new Map([...host.children].map(n=>[n.dataset.code||n.dataset.marketCode||'',n]));
+ [...template.content.children].forEach((next,i)=>{
+  const key=next.dataset.code||next.dataset.marketCode||'';
+  const old=existing.get(key);
+  let node=next;
+  if(old&&key){
+   node=old;old.className=next.className;
+   if(next.title)old.title=next.title;
+   for(const part of next.children){
+    const prior=[...old.children].find(c=>c.tagName===part.tagName&&c.classList[0]===part.classList[0])||
+                [...old.children].find(c=>c.tagName===part.tagName&&c.tagName!=='DIV');
+    if(!prior)continue;
+    if(part.matches('[data-spark]')){Object.assign(prior.dataset,part.dataset);continue}
+    prior.className=part.className;
+    if(prior.outerHTML!==part.outerHTML){
+     const badge=prior.querySelector('.spark-state');
+     if(badge)badge.remove();
+     if(prior.innerHTML!==part.innerHTML)prior.innerHTML=part.innerHTML;
+     if(badge)(prior.querySelector('small')||prior).append(badge);
+    }
+   }
+   existing.delete(key);
+  }
+  if(host.children[i]!==node)host.insertBefore(node,host.children[i]||null);
+ });
+ for(const n of existing.values())n.remove();
+ host.dataset.rendered=html;
+}
+let previousDashboard='',saveChain=Promise.resolve(),dashboardReady=false;
+function restoreDashboard(){
+ let p=state.preferences;
+ try{const cached=JSON.parse(localStorage.getItem('guance-desk-v1'));if(cached&&!p&&cached.prefs&&Array.isArray(cached.compare))p=cached}catch{}
+ if(p){
+  selected=p.selected;group=p.group;wbApplied=p.view;
+  deskMode=p.mode;deskCompare=p.compare.slice();deskPeriod=p.period;
+  deskPrefs=p.prefs;
+  $('desk-period').value=p.period;
+  $('sort').value=p.sort;$('filter').value=p.filter;
+  localStorage.setItem('etf-list-filter',p.filter);
+  previousDashboard=JSON.stringify(p);
+ }
+ dashboardReady=true;
+}
+function saveDashboard(){
+ if(!dashboardReady||!state)return;
+ const body=JSON.stringify({selected,group,period:deskPeriod,sort:$('sort').value,filter:$('filter').value,
+   view:wbApplied,mode:deskMode,compare:deskMode==='compare'?deskCompare:[],prefs:deskPrefs});
+ if(previousDashboard===body)return;
+ previousDashboard=body;
+ try{localStorage.setItem('guance-desk-v1',body)}catch{}
+ saveChain=saveChain.then(async()=>{
+  if(previousDashboard!==body)return;
+  try{
+   const response=await fetch('/api/dashboard/preferences',{method:'POST',keepalive:true,
+     headers:{'Content-Type':'application/json','X-App-Token':state.csrf},body});
+   if(!response.ok)throw Error();
+  }
+  catch{if(previousDashboard===body){previousDashboard='';toast('偏好暂存在本浏览器，后台同步失败')}}
+ });
+}

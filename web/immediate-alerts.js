@@ -22,4 +22,3 @@ function renderAssistantMonitor(){
 }
 async function refreshAssistantMonitor(){try{assistantMonitor=await api('/api/assistant/monitor');assistantMonitorError=''}catch(e){assistantMonitor=state?.assistant_monitor||null;assistantMonitorError='监控状态读取失败，暂不能确认最新运行状态'}renderAssistantMonitor()}
 const monitorRefresh=refresh;refresh=async function(){await monitorRefresh();await refreshAssistantMonitor()};
-refreshAssistantMonitor();

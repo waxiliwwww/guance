@@ -583,6 +583,29 @@
         "tests.test_bulletins"
       ],
       "timeout": 60
+    },
+    {
+      "id": "dashboard-retention",
+      "inputs": [
+        "tests/dashboard_retention.py",
+        "web/sparks.js",
+        "web/unified.js",
+        "web/unified.css",
+        "web/workbench.js",
+        "web/daily.js",
+        "web/desk.js",
+        "web/context.js",
+        "web/immediate-alerts.js",
+        "etfmonitor/dashboard.py",
+        "etfmonitor/server.py",
+        "etfmonitor/service.py",
+        "etfmonitor/opportunities.py"
+      ],
+      "command": [
+        "{python}",
+        "tests/dashboard_retention.py"
+      ],
+      "timeout": 60
     }
   ]
 }

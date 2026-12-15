@@ -178,3 +178,23 @@ header .app-menu{margin-left:auto}.workspace-tabs{display:flex;gap:6px;border-bo
 #settings .channel-options label{margin:7px 0;font-size:14px}
 #settings .channel-options legend{font-size:13px;color:#adc8e7}
 #settings .settings-actions{position:sticky;bottom:0;background:#192435;padding:8px;z-index:1}
+
+html{scrollbar-gutter:stable}
+#watchlist,#chart-timeline,.tracking-rows{scrollbar-gutter:stable;overflow-anchor:none}
+#tracked-etfs{border-bottom:1px solid #334459;padding:9px 10px;background:#19273a;border-radius:10px 10px 0 0}
+.tracking-head,.tracking-row{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.tracking-head{font-size:14px;color:#c6ddfb;margin:0 2px 4px}
+#tracked-etfs button{font-size:12px;padding:5px;background:transparent;color:#a9cffb;white-space:nowrap;border:0}
+#tracked-etfs button:hover,#tracked-etfs [aria-pressed=true]{background:#2e4866}
+#tracked-etfs .tracked-name{flex:1;text-align:left;min-width:0}
+.tracked-name strong,.tracked-name small{display:block;text-overflow:ellipsis;overflow:hidden;font-size:13px;color:#e8f2ff}
+.tracked-name small{font-size:11px;color:#9ab0ca;margin-top:4px}
+.tracking-rows{max-height:162px;overflow:auto}
+#tracked-etfs button:disabled{color:#9fb2ca}
+#market-summary,#price-block,.watch .value,.market-card,.bar-legend{font-variant-numeric:tabular-nums}
+.bar-legend{display:flex;align-items:center;gap:8px;min-height:26px;padding:0 10px;color:#b9cee9;font-size:12px}
+.bar-legend::before{content:"";border-top:1px dashed #94c4fb;width:22px}
+#dashboard-offline:not([hidden]){display:block;padding:6px}
+#watch-sidebar .list-head{min-height:54px}
+#market-summary{min-height:24px}
+@media(max-width:940px){.tracking-rows{max-height:112px}}
