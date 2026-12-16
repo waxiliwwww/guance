@@ -9,6 +9,18 @@ from agent_runtime.dsh import DshAdapter
 from agent_runtime.contracts import RunRequest
 
 class DshContract(unittest.TestCase):
+    def test_channel_turn_model(self):
+        config={'tool_servers':{key:{'command':sys.executable} for key in ('personal','guance')}}
+        def route(text,channel='qq',**extra):
+            prompt=f'当前回复渠道：{channel}。只在此渠道答复\n用户消息：\n{text}'
+            req=RunRequest(prompt,Path.cwd(),'gpt-6.3-astra',config={**config,**extra})
+            return DshAdapter().overlay(req)[0]['config']['model']
+        self.assertEqual(route('还没提醒吗？'),'gpt-6-luna')
+        self.assertEqual(route('159516现价','weixin'),'gpt-6-luna')
+        self.assertEqual(route('你好',dsh_goal={'key':'test'}),'gpt-6.3-astra')
+        for text in ('模拟买入是让我买吗？','159516现价，能买吗','你好\n继续研究','港药大跌','/goal 你好'):
+            self.assertEqual(route(text),'gpt-6.3-astra')
+
     def test_maps_live_context_and_filtered_tools(self):
         with tempfile.TemporaryDirectory() as root:
             base=Path(root)/'base.md';base.write_text('CURRENT_BASE',encoding='utf8')

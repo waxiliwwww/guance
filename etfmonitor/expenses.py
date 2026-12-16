@@ -10,6 +10,7 @@ from .market import CN, now_cn
 
 SETTING='assistant:expense_budget'
 RATES={'input':.70,'cached':.035,'output':3.50}
+LUNA_RATES={'input':.035,'cached':.0035,'output':.175}
 GROUP_MULTIPLIER=.5/.35
 ACTIVE={'queued','running'}
 MODEL_FACTORS={'gpt-6.1-sol':1,'gpt-6.2-sol':1,'gpt-6.3-astra':4}
@@ -84,9 +85,12 @@ def snapshot(monitor,now=None):
         for change in history.get(row['key'],[]):
             if datetime.fromisoformat(row['created'])<datetime.fromisoformat(change['before']):
                 row['model']=change['model'];break
-        known=units is not None and row['model'] in MODEL_FACTORS and 'total' not in usage
+        if usage.get('routed_model')=='gpt-6-luna':
+            row['model']='gpt-6-luna'
+        rates=LUNA_RATES if row['model']=='gpt-6-luna' else RATES
+        known=units is not None and (rates is LUNA_RATES or row['model'] in MODEL_FACTORS) and 'total' not in usage
         route='dsh' if units is not None else row['provider']
-        cost=sum(units[k]*RATES[k] for k in RATES)*MODEL_FACTORS[row["model"]]/1e6 if known else None
+        cost=sum(units[k]*rates[k] for k in rates)*MODEL_FACTORS.get(row["model"],1)/1e6 if known else None
         current=row['status'] in ACTIVE
         reason='固定节点或事件研判' if category=='盯盘研判' else category
         records.append(dict(id=row['id'],time=row['created'],category=category,reason=reason,
@@ -116,10 +120,10 @@ def snapshot(monitor,now=None):
                                       scope='仅计盯盘研判，按已记录用量估算上界；运行中的请求会继续计费'),
                 monitor_enabled=monitor.store.setting('assistant:monitor',{}).get('enabled',False),
                 currency='CNY',kind='estimate',error=error,
-                pricing=dict(model_factors=MODEL_FACTORS,uncached_per_million=.70,cached_per_million=.035,output_per_million=3.50,
+                pricing=dict(luna_per_million=LUNA_RATES,luna_reference='https://agentied.work/site/fast.runtoken.ai/',model_factors=MODEL_FACTORS,uncached_per_million=.70,cached_per_million=.035,output_per_million=3.50,
                              group_range=[.35,.5],reference='https://www.runtoken.ai/pricing',
                              checked='2026-12-14'),
-                coverage='RunToken 普通上下文参考估算。Codex 累计会话用量、Goal 无分项及缺失回执单列为未知；金额以供应商账单为准。')
+                coverage='RunToken 普通上下文参考估算，Luna 使用第三方参考价。Codex 累计会话用量、Goal 无分项及缺失回执单列为未知；金额以供应商账单为准。')
 
 def validated_budget(data):
     if not isinstance(data,dict) or set(data)!={'daily_limit_cny'}:raise ValueError('仅支持 daily_limit_cny')

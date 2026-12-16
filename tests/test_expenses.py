@@ -31,6 +31,15 @@ class ExpenseTests(unittest.TestCase):
         with closing(sqlite3.connect(self.root/'runtime.sqlite')) as db:
             db.execute('INSERT INTO jobs VALUES (?,?,?,?,?,?)',(identity,'s',created,status,json.dumps(usage),0))
             db.commit()
+    def test_luna_turn_uses_separate_cached_rate_and_no_monitor_budget(self):
+        with closing(sqlite3.connect(self.root/'runtime.sqlite')) as db:
+            db.execute("UPDATE sessions SET key='owner-default',model='gpt-6.3-astra'")
+            db.commit()
+        self.job('light',self.now.isoformat(),dict(routed_model='gpt-6-luna',inputTokens=1000000,cacheReadTokens=1000000,outputTokens=1000000))
+        value=expenses.snapshot(self.monitor,self.now)
+        self.assertEqual(value['recent'][0]['model'],'gpt-6-luna')
+        self.assertAlmostEqual(value['recent'][0]['estimated_cny'],.2135)
+        self.assertEqual(value['budget']['automatic_today']['jobs'],0)
     def test_local_date_and_cached_cost_are_not_double_counted(self):
         self.job('yesterday','2026-12-13T14:00:00+00:00',dict(inputTokens=1000000,cacheReadTokens=1000000,outputTokens=0))
         self.job('today','2026-12-13T17:00:00+00:00',dict(inputTokens=1000000,cacheReadTokens=1000000,outputTokens=0))

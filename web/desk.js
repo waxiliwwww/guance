@@ -222,8 +222,8 @@ function drawDecisionLevels(w){
   if(Number.isFinite(w.owner_exit)&&w.owner_exit>0&&w.data?.quote?.date===day)
    levels.push({value:w.owner_exit,text:'计划卖 ≤ '+w.owner_exit.toFixed(3),color:'#ffbd73'});
   if(s&&s.date===day&&Number.isFinite(s.enter)&&Number.isFinite(s.exit)&&s.enter>s.exit&&s.exit>0){
-   levels.push({value:s.enter,text:'模拟买 收盘≥'+s.enter.toFixed(3),color:'#ff898e'},
-               {value:s.exit,text:'模拟卖 收盘≤'+s.exit.toFixed(3),color:'#55dfbd'});
+   levels.push({value:s.enter,text:'演示入场 收盘≥'+s.enter.toFixed(3),color:'#ff898e'},
+               {value:s.exit,text:'演示退出 收盘≤'+s.exit.toFixed(3),color:'#55dfbd'});
   }
  }
  const key=JSON.stringify([latest?.timestamp,levels]);

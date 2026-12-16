@@ -18,6 +18,26 @@ from .windows_job import WindowsJob, CREATE_SUSPENDED
 from .codex import CodexAdapter
 
 
+def chat_model(request):
+    """Only standalone, read-only channel requests qualify for a cheaper turn."""
+    if (request.model != 'gpt-6.3-astra' or request.config.get('dsh_goal')
+            or request.images or request.context_only or request.output_schema
+            or not {'personal', 'guance'}.issubset(request.config.get('tool_servers') or {})):
+        return request.model
+    header, sep, body = request.prompt.partition('\n用户消息：\n')
+    if not sep or not header.startswith(('当前回复渠道：qq。', '当前回复渠道：weixin。')):
+        return request.model
+    text = body.strip().rstrip('。！？!?~～')
+    if re.fullmatch(
+        r'你好|在吗|早安|早上好|晚上好|晚安|谢谢你?|辛苦了|还没提醒吗|今天发过提醒吗|盯盘开了吗|'
+        r'(?:帮我)?(?:查一下|查下|看看|查看)?(?:今天|今日|本月)?'
+        r'(?:用量|预算余额|自选列表|盯盘状态|研判剩余额度|模型开销)(?:是多少|还有多少)?|'
+        r'(?:帮我)?(?:查一下|查下|看看)?(?:\d{6}|[\u4e00-\u9fff]{1,10}ETF)'
+        r'(?:现在|最新)?(?:价格|报价|现价|涨跌幅|多少钱)(?:是多少|多少)?', text, re.I):
+        return 'gpt-6-luna'
+    return request.model
+
+
 class DshAdapter:
     capabilities = {'provider': 'dsh', 'resume': True, 'interrupt': True,
                     'streaming': True, 'steer': False, 'images': False,
@@ -49,7 +69,7 @@ class DshAdapter:
         instructions = (Path(base).read_text(encoding='utf-8-sig') if base else '')
         instructions += '\n\n' + request.config.get('instructions', '')
         patches = [
-            {'id': 'agent-default-model', 'config': {'provider': 'runtoken', 'model': request.model}},
+            {'id': 'agent-default-model', 'config': {'provider': 'runtoken', 'model': chat_model(request)}},
             {'id': 'system-prompt', 'config': {'personaPrefix': instructions}},
             {'id': 'session-title-llm', 'disabled': True},
         ]
@@ -93,6 +113,8 @@ class DshAdapter:
             if not self.executable:
                 raise ValueError('Installed DSH launcher not found')
             patches = self.overlay(request)
+            if patches[0]['config']['model'] != request.model:
+                usage['routed_model'] = patches[0]['config']['model']
             if plan:
                 if request.output_schema or request.images:
                     raise ValueError('DSH Goal expects a text request without an output schema')

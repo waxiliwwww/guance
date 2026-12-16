@@ -84,11 +84,11 @@ const decisionPage=(()=>{
    html+='<h3>我的退出计划</h3>'+line('盘中卖出','价格 ≤ '+w.owner_exit.toFixed(3));
   if(s){
    const next=esc(s.next_day?.slice(5)||'下个交易日'),enter=s.price>=s.enter,exit=s.price<=s.exit;
-   html+='<h3>均线波段 · 模拟 <small>'+esc(s.date.slice(5))+' '+(s.final?'收盘':esc(s.stamp.slice(11,16)))+'</small></h3>'+
-    line('空仓', '收盘 ≥ '+s.enter.toFixed(3)+' 买入')+
-    line('持仓', '收盘 ≤ '+s.exit.toFixed(3)+' 卖出')+
-    '<b>'+(s.final?(enter?next+' 开盘模拟入场':exit?next+' 开盘模拟退出':'未触发均线买卖条件'):
-      (enter?'已到买入线':exit?'已到卖出线':'尚未触线')+'，等收盘确认后次日开盘模拟')+'</b>';
+   html+='<h3>均线波段 · 仅演示，不跟单 <small>'+esc(s.date.slice(5))+' '+(s.final?'收盘':esc(s.stamp.slice(11,16)))+'</small></h3>'+
+    line('假设空仓', '收盘 ≥ '+s.enter.toFixed(3)+' 达到入场条件')+
+    line('假设持仓', '收盘 ≤ '+s.exit.toFixed(3)+' 达到退出条件')+
+    '<b>'+(s.final?(enter?'假设空仓，按 '+next+' 开盘价试算买入':exit?'假设持仓，按 '+next+' 开盘价试算卖出':'未触发均线买卖条件'):
+      (enter?'已达入场条件':exit?'已达退出条件':'尚未触线')+'，等收盘确认')+'</b>';
    if(s.cooldown)html+=line('限制','退出后5个交易日内不重入');
    html+=line('另行退出','触及保护条件或持满20个交易日');
   }
