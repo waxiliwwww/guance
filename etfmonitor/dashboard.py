@@ -56,7 +56,10 @@ def snapshot(monitor):
         days=(ep.get('payload') or {}).get('confirm_days',3)
         sessions=[ep['date']]+window(ep['date'])
         if 1<=days<=len(sessions):ep['deadline']=sessions[days-1]
+    owner=monitor.store.setting('portfolio:owner') or {}
+    exits={p['code']:p['exit_at'] for p in owner.get('positions',[]) if p.get('exit_at')} if owner.get('updated','')[:10]==now.date().isoformat() else {}
     for w in data['watches']:
+        w['owner_exit']=exits.get(w['code'])
         problem=any(x['code']==w['code'] for x in data['brief'].get('issues',[]))
         w['swing']=None if problem else preview(w['data'],now,candidates.get(w['code']))
         w['data']={k:v for k,v in w['data'].items() if k!='bars'}

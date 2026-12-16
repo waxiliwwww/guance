@@ -36,9 +36,15 @@ def main():
      mover=Movements(store);mover.track_crossings('159516',probe,start)
      hit=start+timedelta(seconds=30)
      mover.track_crossings('159516',{**probe,'price':1.03,'high':1.03,'timestamp':hit.isoformat()},hit)
+     # The fixture has only 09:30, 10:00 and 15:00 ticks. Use its daily bar
+     # for historical events at 09:32 and 14:15, not placeholder minutes.
+     p.locator('[data-period-shortcut="day"]').click()
+     wait(p,"deskCharts.get(selected)?.data.period==='day'")
      p.evaluate('refresh()')
      row=p.locator('#live-events article').filter(has_text='进入观察区')
-     row.wait_for();assert '报价 0.561 · 距支撑 0.016' in row.inner_text()
+     assert row.count()==0 and not p.locator('#live-events article').filter(has_text='今日走强').count()
+     p.evaluate("document.getElementById('toggle-observations').click()")
+     row.wait_for(timeout=5000);assert '报价 0.561 · 距支撑 0.016' in row.inner_text()
      assert '0.528–0.562' not in row.inner_text()
      no_overlay="""()=>{
       const c=deskCharts.get(selected)?.c;
@@ -78,17 +84,17 @@ def main():
      aligned="""()=>{
       const box=id=>$(id).getBoundingClientRect(),chart=box('live-charts'),timeline=box('chart-timeline'),
             watch=box('watch-sidebar'),workspace=document.querySelector('.detail-panel').getBoundingClientRect();
-      return Math.abs(chart.top-timeline.top)<2 && Math.abs(chart.bottom-timeline.bottom)<2
+      return Math.abs(chart.top-timeline.top)<2 && Math.abs(($('decision-focus').hidden?chart:box('decision-focus')).bottom-timeline.bottom)<2
           && Math.abs(watch.top-workspace.top)<2 && Math.abs(watch.bottom-workspace.bottom)<2
           && getComputedStyle($('live-events')).overflowY==='auto';
      }"""
-     wait(p,aligned)
+     wait(p,aligned,seconds=6)
      before=p.locator('#chart-timeline').bounding_box()['height']
      p.locator('#desk-settings-open').click()
      p.locator('#indicator-options input[value="KDJ"]').check()
      p.locator('#save-desk-settings').click()
      wait(p,"deskCharts.get(selected)?.settingsKey.includes('KDJ')")
-     wait(p,aligned)
+     wait(p,aligned,seconds=6)
      assert p.locator('#chart-timeline').bounding_box()['height']>before+100
      wait(p,"""()=>{
       const c=deskCharts.get(selected).c, pane=c.getDom('candle_pane');
@@ -97,6 +103,9 @@ def main():
       return bounds?.result.some(r=>Math.abs(r.low-.5280270372546969)<1e-8&&Math.abs(r.high-.5619729627453032)<1e-8)
           &&y>0&&y<pane.getBoundingClientRect().height;
      }""")
+     p.locator('#live-charts').evaluate("el=>el.scrollIntoView({block:'start'})")
+     p.evaluate("()=>{const c=deskCharts.get(selected).c;c.setOffsetRightDistance(185);c.scrollToRealTime(0)}")
+     p.wait_for_timeout(200)
      point=p.evaluate("""()=>{
       const c=deskCharts.get(selected).c, rect=c.getDom('candle_pane').getBoundingClientRect();
       const overlay=c.getOverlayById('current-support');
@@ -112,7 +121,7 @@ def main():
      }""")
      p.mouse.click(point['x'],point['y'])
      detail=p.locator('#support-detail')
-     detail.wait_for(state='visible')
+     detail.wait_for(state='visible',timeout=4000)
      assert '14:15:36' in detail.inner_text()
      assert '0.528–0.562' in detail.inner_text() and '支撑中线' in detail.inner_text()
      assert '0.561' in detail.inner_text()

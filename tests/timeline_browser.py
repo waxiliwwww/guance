@@ -12,6 +12,8 @@ with sync_playwright() as p:
  # Controlled display records only; never written to the service.
  page.evaluate('''()=>{const code=selected;instrumentEvents.delete(code);const date=state.server_time.slice(0,10);const stamp=t=>date+'T'+t+':00+08:00';const lead={code,name:'测试ETF',change:-.01,timestamp:stamp('09:15')};state.brief={phase:'盘后',nodes:[]};state.briefs={'盘前':{created:stamp('09:15'),leaders:[lead]},'盘后':{created:stamp('15:10'),leaders:[{...lead,change:.02,timestamp:stamp('15:00')} ]}};state.workbench={annotations:[],plans:[]};state.watches.find(w=>w.code===code).data.quote=null;state.events=[{id:1,code,created:stamp('10:20'),kind:'涨跌幅条件',body:'涨跌幅达到 +2%',delivery:'仅记录'}];renderLiveTimeline()}''')
  assert page.locator('.live-timeline h2').inner_text()=='时间线'
+ assert page.locator('.timeline-item time').count()==0
+ page.evaluate("document.getElementById('toggle-observations').click()")
  assert page.locator('.timeline-item time').all_inner_texts()==['10:20']
  assert page.locator('.event-type').count()==0
  assert page.locator('.citation').count()==0

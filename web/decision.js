@@ -79,29 +79,18 @@ const decisionPage=(()=>{
  plan.id='swing-plan';plan.hidden=true;$('chart-timeline').prepend(plan);
  function renderPlan(w){
   const s=w?.swing;
-  const ep=state.episodes?.find(x=>x.code===w?.code);
-  const item=state.brief?.focus?.find(f=>f.code===w?.code&&f.observed_on===ep?.date);
   let html='';
+  if(w?.owner_exit>0&&w.data?.quote?.date===state.server_time.slice(0,10))
+   html+='<h3>我的退出计划</h3>'+line('盘中卖出','价格 ≤ '+w.owner_exit.toFixed(3));
   if(s){
-   const fmt=x=>x.toFixed(3),gap=x=>fmt(Math.floor(x*1000+1e-9)/1000),date=s.date.slice(5),next=s.next_day?.slice(5)||'下个交易日';
-   const enter=s.price>=s.enter,exit=s.price<=s.exit;
-   const status=s.final?(enter?'空仓满足入场条件':exit?'价格触发退出':'未触发价格条件'):
-    (enter?'盘中达标 · 等收盘':exit?'盘中已到退出线':'盘中在两线之间');
-   html='<h3>规则预演 <small>'+esc(date)+' '+(s.final?'收盘':esc(s.stamp.slice(11,16)))+'</small></h3>'+
-    '<b>'+status+'</b>'+
-    line('空仓',s.final?(enter?next+' 开盘模拟入场':'下次开盘不买'):
-      '收盘 ≥ '+fmt(s.enter)+'，'+next+' 开盘模拟买入；否则不买。')+
-    line('持仓',s.final?(exit?next+' 开盘模拟卖出':'均线未触发，仍检查保护线和20日上限。'):
-      '收盘 ≤ '+fmt(s.exit)+' 或持满20个交易日，次日开盘模拟卖出。');
-   if(s.cooldown)html+=line('限制','退出后5个交易日内不重入。');
-   if(s.atr)html+=line('提前退出','收盘较买入价跌超 '+gap(2*s.atr)+' 或较持仓最高收盘回落超 '+gap(3*s.atr)+'，次日开盘模拟卖出。');
-   if(s.next_levels)html+=line(next+' 收盘'+(s.final?'':'预估'),'空仓 ≥ '+fmt(s.next_levels.enter)+' 入场，持仓 ≤ '+fmt(s.next_levels.exit)+' 退出，次日开盘模拟。');
-  }
-  if(ep&&ep.status==='观察中'&&item?.quote_time&&!w.data?.quote_error){
-   const threshold=Math.max(Math.ceil(item.center*1000),Math.round(item.prior_high*1000)+1)/1000;
-   const deadline=ep.deadline?' · 最晚 '+ep.deadline.slice(5):'';
-   html+=line('反弹观察',item.status.startsWith('观察')?item.status:
-    item.quote_time.slice(5,10)+' 收盘 ≥ '+threshold.toFixed(3)+' 确认'+deadline+'，逾期结束。');
+   const next=esc(s.next_day?.slice(5)||'下个交易日'),enter=s.price>=s.enter,exit=s.price<=s.exit;
+   html+='<h3>均线波段 · 模拟 <small>'+esc(s.date.slice(5))+' '+(s.final?'收盘':esc(s.stamp.slice(11,16)))+'</small></h3>'+
+    line('空仓', '收盘 ≥ '+s.enter.toFixed(3)+' 买入')+
+    line('持仓', '收盘 ≤ '+s.exit.toFixed(3)+' 卖出')+
+    '<b>'+(s.final?(enter?next+' 开盘模拟入场':exit?next+' 开盘模拟退出':'未触发均线买卖条件'):
+      (enter?'已到买入线':exit?'已到卖出线':'尚未触线')+'，等收盘确认后次日开盘模拟')+'</b>';
+   if(s.cooldown)html+=line('限制','退出后5个交易日内不重入');
+   html+=line('另行退出','触及保护条件或持满20个交易日');
   }
   plan.hidden=!html;
   if(plan.dataset.content!==html){plan.innerHTML=html;plan.dataset.content=html}

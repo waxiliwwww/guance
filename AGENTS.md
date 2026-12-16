@@ -133,3 +133,5 @@
 | 已接收的中途补充进入同一逻辑历史及跨harness交接；未知/拒绝不冒称接收；历史工具独立于观策并绑定实际任务会话 | test_conversation_transcript实际SQLite/服务往返与游标、旧行为回植失败；test_personal_history_mcp真实stdio+HTTP、无业务包、错误active隔离、认证和旧记录边界 |
 
 2026-12-16 微信和 QQ 的工具管道统一 UTF-8。观策拒绝连接时等待已有守护进程拉起并核对实例，保留手动停机，写入结果不明时先回查。见 tests/test_guance_connection.py。
+
+2026-12-16 主图与时间线默认仅展示买卖相关信息。个人计划与前向模拟分开，条件线使用真实价格轴，出界显示方向，普通观察只在更多中主动调出，选中后定位。验证见 dashboard_retention.py、immediate_browser.py。

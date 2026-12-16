@@ -68,7 +68,21 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     p.evaluate('''()=>{watch().swing={date:'2026-12-15',stamp:'2026-12-15T14:40',price:.584,enter:.568,exit:.546,next_day:'2026-12-16',atr:.03316,next_levels:{enter:.567,exit:.546}};
      window.renderDecisionFocus()}''')
     plan=p.locator('#swing-plan')
-    assert all(x in plan.inner_text() for x in ['等收盘','0.568','0.546','0.066','0.099','12-16 收盘预估'])
+    assert all(x in plan.inner_text() for x in ['等收盘','0.568','0.546','均线波段 · 模拟'])
+    assert '预估' not in plan.inner_text()
+    assert p.evaluate('''()=>{
+      const w=watch(),row=deskCharts.get(selected);
+      const probe={...w,owner_exit:.554,data:{quote:{date:state.server_time.slice(0,10)}},swing:{...w.swing,date:state.server_time.slice(0,10)}};
+      const stale=row.data.stale;row.data.stale=false;
+      drawDecisionLevels(probe);
+      const o=row.c.getOverlayById('decision-levels');
+      if(!o||o.points.map(p=>p.value).join(',')!=='0.554,0.568,0.546')return false;
+      const figures=o.createPointFigures({overlay:o,bounding:{width:600,height:300},coordinates:[135,130,320].map(y=>({x:510,y}))});
+      const labels=figures.filter(f=>f.type==='text');
+      row.data.stale=true;drawDecisionLevels(probe);row.data.stale=stale;
+      return labels.length===3 && labels[2].attrs.text.startsWith('↓') &&
+        labels[1].attrs.y-labels[0].attrs.y>=24 && !row.c.getOverlayById('decision-levels');
+    }''')
     p.evaluate("watch().swing.final=true;window.renderDecisionFocus()")
     assert '12-16 开盘模拟入场' in plan.inner_text() and '预估' not in plan.inner_text()
     p.evaluate("watch().swing=null;window.renderDecisionFocus()")
@@ -92,6 +106,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
       renderLiveTimeline();
     }''')
     card=p.locator('#live-events article').filter(has_text='冲高回落')
+    assert card.count()==0
+    assert p.evaluate("!deskCharts.get(selected).c.getOverlayById('key-event-0')")
+    p.evaluate("document.getElementById('toggle-observations').click()")
     assert card.count()==1 and '1.55%' in card.inner_text() and '弱势延续' not in p.locator('#live-events').inner_text()
     card.click()
     assert p.evaluate("deskCharts.get(selected).c.getOverlayById('key-event-0').extendData.active")
