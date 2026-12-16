@@ -104,6 +104,14 @@ def make_server(monitor,port=18765):
                 query=parse_qs(urlparse(self.path).query)
                 try:
                     result=monitor.market.search(query.get('q',[''])[0]) if path=='/api/search' else (monitor.desk.quote(query.get('code',[''])[0]) if path=='/api/quote' else monitor.desk.intraday(query.get('code',[''])[0]))
+                    if path=='/api/quote' and isinstance(result,dict):
+                        from .live_advice import decisions
+                        code=query.get('code',[''])[0]
+                        watches=monitor.store.watches()
+                        if any(w['code']==code for w in watches):
+                            for w in watches:
+                                if w['code']==code:w['data']={'quote':result}
+                            result={**result,'live':decisions(monitor.store,watches,now_cn())[code]}
                     return self.reply(result)
                 except ValueError as exc:return self.reply({'error':str(exc)},400)
                 except Exception:return self.reply({'error':'行情服务暂不可用，请稍后重试。'},502)

@@ -550,8 +550,15 @@
       "timeout": 60
     },
     {
+      "id": "live-advice",
+      "inputs": ["etfmonitor/live_advice.py", "etfmonitor/tail.py", "tests/test_tail.py", "tests/test_live_advice.py"],
+      "command": ["{python}", "-m", "unittest", "tests.test_live_advice", "tests.test_tail"],
+      "timeout": 60
+    },
+    {
       "id": "decision-portfolio",
       "inputs": [
+        "web/portfolio.js",
         "etfmonitor/portfolio.py",
         "tests/test_portfolio.py"
       ],

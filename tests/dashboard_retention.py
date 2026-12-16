@@ -65,9 +65,11 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     menu.locator('summary').click()
     p.keyboard.press('Escape')
     assert not menu.locator('.menu-body').is_visible()
-    p.evaluate('''()=>{watch().swing={date:'2026-12-15',stamp:'2026-12-15T14:40',price:.584,enter:.568,exit:.546,next_day:'2026-12-16',atr:.03316,next_levels:{enter:.567,exit:.546}};
+    p.evaluate('''()=>{watch().live={buy:0,buy_text:'不买 · 0 份',sell_text:'未核实今日持仓',reason:'未完成独立验证'};watch().swing={date:'2026-12-15',stamp:'2026-12-15T14:40',price:.584,enter:.568,exit:.546,next_day:'2026-12-16',atr:.03316,next_levels:{enter:.567,exit:.546}};
      window.renderDecisionFocus()}''')
     plan=p.locator('#swing-plan')
+    assert '不买 · 0 份' in plan.inner_text() and '演示' not in plan.inner_text()
+    p.evaluate("delete watch().live;window.renderDecisionFocus()")
     assert all(x in plan.inner_text() for x in ['等收盘','0.568','0.546','均线波段 · 仅演示，不跟单'])
     assert '预估' not in plan.inner_text()
     assert p.evaluate('''()=>{

@@ -221,7 +221,9 @@ function drawDecisionLevels(w){
  if(deskMode==='single'&&row.data.adjust!=='hfq'&&!row.data.stale&&latest&&!w.data?.quote_error){
   if(Number.isFinite(w.owner_exit)&&w.owner_exit>0&&w.data?.quote?.date===day)
    levels.push({value:w.owner_exit,text:'计划卖 ≤ '+w.owner_exit.toFixed(3),color:'#ffbd73'});
-  if(s&&s.date===day&&Number.isFinite(s.enter)&&Number.isFinite(s.exit)&&s.enter>s.exit&&s.exit>0){
+  if(w.live?.buy>0)levels.push({value:w.live.buy_price,text:'买 '+w.live.buy+'份 ≤ '+w.live.buy_price.toFixed(3),color:'#ff898e'});
+  if(w.live?.sell>0&&w.live.sell_price!==w.owner_exit)levels.push({value:w.live.sell_price,text:'卖 '+w.live.sell+'份 · '+w.live.sell_price.toFixed(3),color:'#55dfbd'});
+  if(!w.live&&s&&s.date===day&&Number.isFinite(s.enter)&&Number.isFinite(s.exit)&&s.enter>s.exit&&s.exit>0){
    levels.push({value:s.enter,text:'演示入场 收盘≥'+s.enter.toFixed(3),color:'#ff898e'},
                {value:s.exit,text:'演示退出 收盘≤'+s.exit.toFixed(3),color:'#55dfbd'});
   }

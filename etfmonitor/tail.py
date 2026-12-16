@@ -51,7 +51,12 @@ def explain(row):
 
 def format_call(stamp, rows, missing, verified=False):
     lines=[stamp+' 尾盘建议']
-    if rows:
+    if rows and all('live' in r for r in rows):
+        for r in rows:
+            a=r['live']
+            risk=f" · 波动风险 {r['score']}/10" if 'score' in r else ''
+            lines.append(f"{r['name']}（{r['code']}）{risk}\n买：{a['buy_text']}。卖：{a['sell_text']}。{a['reason']}")
+    elif rows:
         exits=[r for r in rows if r.get('sell')]
         if exits:
             names='、'.join(f"{r['name']}（{r['code']}）" for r in exits)
@@ -100,14 +105,39 @@ def decision(store, now):
     owner = store.setting('portfolio:owner') or {}
     verified = owner.get('updated','')[:10]==day
     plans={r['code']:r['exit_at'] for r in owner.get('positions',[]) if r.get('exit_at')} if verified else {}
-    if not fallback and not plans:
+    opening=now.strftime('%H:%M')=='09:30'
+    if not fallback and not plans and not opening:
         return
+    from .live_advice import decisions
+    watches=store.watches()
+    advice=decisions(store,watches,now)
+    if opening:
+        active=[w for w in watches if w['enabled'] and (advice[w['code']]['buy'] or
+                (advice[w['code']]['sell'] and advice[w['code']]['reason']!='个人退出计划优先'))]
+        if active and not any(a['reason']=='个人退出计划优先' for a in advice.values()):
+            identity='trade-open-'+day
+            key='intraday:'+identity
+            lines=[]
+            for w in active:
+                a=advice[w['code']]
+                lines.append(f"{w['name']}（{w['code']}） 买：{a['buy_text']}。卖：{a['sell_text']}。{a['reason']}")
+            record=dict(created=now.isoformat(),identity=identity,text='\n'.join(lines),
+                        quotes=[dict(code=w['code'],name=w['name'],price=advice[w['code']].get('buy_price') or
+                                     advice[w['code']]['sell_price'],**advice[w['code']]) for w in active])
+            if delivered_today(store,now,identity):
+                return
+            with store.connect() as db:
+                db.execute('INSERT OR IGNORE INTO settings VALUES (?,?)',(key,json.dumps(record,ensure_ascii=False)))
+            saved=store.setting(key)
+            if saved['text']==record['text'] and saved['created']>=store.setting('assistant:push_since',''):
+                return saved
+            return
     valid, missing = [], []
-    for w in store.watches():
+    for w in watches:
         if not w['enabled']:
             continue
         code = w['code']
-        if not fallback and code not in plans:
+        if not fallback and (code not in plans or advice[code]['reason']!='个人退出计划优先'):
             continue
         label = w['name']+'（'+code+'）'
         d = store.cache(code)
@@ -118,8 +148,9 @@ def decision(store, now):
         if not fallback and q['price']>plans[code]:
             continue
         valid.append(dict(code=code,name=w['name'],price=q['price'],timestamp=q['timestamp']))
+        valid[-1]['live']=advice[code]
         if code in plans:
-            valid[-1].update(exit_at=plans[code],sell=q['price']<=plans[code])
+            valid[-1].update(exit_at=plans[code],sell=advice[code]['reason']=='个人退出计划优先' and advice[code]['sell']!=0)
         ep = next((e for e in store.episodes(code) if e['status']=='观察中'),None)
         prior = [b for b in d.get('bars',[]) if b['date'] < day]
         valid[-1].update(evidence(prior,q['price'],q['previous']))

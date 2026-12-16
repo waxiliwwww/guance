@@ -48,7 +48,7 @@
     (a.positions.length?'<details><summary>估值时间</summary>'+a.positions.map(r=>'<p>'+esc(r.code+' · '+(r.quote_time||'报价缺失'))+'</p>').join('')+'</details>':'');
    host.innerHTML='<h3>当前持仓</h3>'+(account?accountTable(account):'<p>请录入当前现金和持仓。</p>')+
     '<details><summary>更新持仓</summary><form data-owner><label>现金合计（元）<input name="cash" type="number" min="0" step="0.01" required value="'+(account?.cash??'')+'"></label>'+
-    '<label>每行填代码、份额、单位成本。第4列可填盘中退出价。当日更新持仓后，盘中报价不高于该价时提醒一次，不下单。<textarea name="positions" rows="4" placeholder="518850,6400,7.802">'+esc((account?.positions||[]).map(r=>[r.code,r.quantity,r.cost,r.exit_at].filter(v=>v!=null).join(',')).join('\n'))+'</textarea></label><button>保存当前持仓</button></form></details>'+
+    '<label>每行填代码、份额、单位成本。可选第4至6列依次为退出价、可卖份额、买入日期（年-月-日）。用逗号分隔，空列保留逗号。<textarea name="positions" rows="4" placeholder="518850,6400,7.802">'+esc((account?.positions||[]).map(r=>[r.code,r.quantity,r.cost,r.exit_at,r.available,r.entry_day].join(',')).join('\n'))+'</textarea></label><label>上一交易日（策略核对）<input type="date" name="previous" value="'+esc(account?.previous_session||'')+'"></label><label>通信ETF国泰（515880）最近退出日（冷静期核对）<input type="date" name="last" value="'+esc(account?.last_exit?.['515880']||'')+'"></label><button>保存当前持仓</button></form></details>'+
     '<h3>纸面模拟</h3>'+(paper?accountTable(paper)+
     '<form data-trade><p>登记情景成交价，佣金万0.85。这里只累计手工模拟的成交。</p><label>ETF代码<input name="code" pattern="[0-9]{6}" required></label><label>方向<select name="side"><option value="buy">买入</option><option value="sell">卖出</option></select></label><label>份额<input type="number" name="quantity" min="100" step="100" required></label><label>情景成交价<input type="number" name="price" min="0.001" step="0.001" required></label><label>策略和理由<input name="reason" maxlength="500" required></label><button>登记模拟成交</button></form>'+
     '<details><summary>成交记录 · '+paper.executions.length+'</summary>'+paper.executions.slice().reverse().map(e=>'<p>'+esc(e.created.slice(5,16)+' '+e.code+' '+(e.side==='buy'?'买':'卖')+' '+e.quantity+'份 @'+e.price+' · '+e.reason)+
@@ -59,9 +59,9 @@
    event.preventDefault();
    const form=event.target, fields=Object.fromEntries(new FormData(form)),button=form.querySelector('button');
    const payload=form.matches('[data-owner]')?
-    {action:'save_owner',cash:Number(fields.cash),positions:fields.positions.trim()?fields.positions.trim().split(/\n/).map(line=>{
-      const [code,quantity,cost,exit,...rest]=line.trim().split(/[,，\s]+/);
-      return {code,quantity:Number(quantity),cost:Number(cost),exit_at:rest.length?0:exit?Number(exit):null}
+    {action:'save_owner',previous_session:fields.previous,last_exit:fields.last?{'515880':fields.last}:null,cash:Number(fields.cash),positions:fields.positions.trim()?fields.positions.trim().split(/\n/).map(line=>{
+      const [code,quantity,cost,exit,available,entry_day,...rest]=line.trim().split(/[,，]/.test(line)?/\s*[,，]\s*/:/\s+/);
+      return {code,quantity:Number(quantity),cost:Number(cost),exit_at:rest.length?0:exit?Number(exit):null,available:available?Number(available):null,entry_day}
     }):[]}:
     form.matches('[data-open]')?{action:'open_paper',cash:Number(fields.cash)}:
     {action:'paper_trade',...fields,quantity:Number(fields.quantity),price:Number(fields.price),

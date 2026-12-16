@@ -80,9 +80,11 @@ const decisionPage=(()=>{
  function renderPlan(w){
   const s=w?.swing;
   let html='';
-  if(w?.owner_exit>0&&w.data?.quote?.date===state.server_time.slice(0,10))
+  const live=w?.live;
+  if(live)html+='<h3>实盘建议</h3>'+line('买',live.buy_text)+line('卖',live.sell_text)+line('依据',live.reason);
+  if(!live&&w?.owner_exit>0&&w.data?.quote?.date===state.server_time.slice(0,10))
    html+='<h3>我的退出计划</h3>'+line('盘中卖出','价格 ≤ '+w.owner_exit.toFixed(3));
-  if(s){
+  if(s&&!live){
    const next=esc(s.next_day?.slice(5)||'下个交易日'),enter=s.price>=s.enter,exit=s.price<=s.exit;
    html+='<h3>均线波段 · 仅演示，不跟单 <small>'+esc(s.date.slice(5))+' '+(s.final?'收盘':esc(s.stamp.slice(11,16)))+'</small></h3>'+
     line('假设空仓', '收盘 ≥ '+s.enter.toFixed(3)+' 达到入场条件')+

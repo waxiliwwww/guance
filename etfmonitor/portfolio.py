@@ -36,6 +36,13 @@ def positions(rows):
         position=dict(code=code, quantity=quantity, cost=number(row.get('cost'), '成本'))
         if row.get('exit_at') is not None:
             position['exit_at']=number(row['exit_at'], '盘中退出价')
+        if row.get('available') is not None:
+            n=row['available']
+            if type(n) is not int or not 0<=n<=quantity:
+                raise ValueError('可卖份额须为0至持仓份额之间的整数')
+            position['available']=n
+        if row.get('entry_day'):
+            position['entry_day']=datetime.strptime(row['entry_day'],'%Y-%m-%d').date().isoformat()
         result.append(position)
     return result
 
@@ -110,6 +117,14 @@ def update(monitor, data):
         account = dict(cash=number(data.get('cash'), '现金', zero=True),
                        positions=positions(data.get('positions')),
                        updated=stamp)
+        if data.get('previous_session'):
+            previous=datetime.strptime(data['previous_session'],'%Y-%m-%d').date()
+            if previous>=datetime.fromisoformat(stamp).date():
+                raise ValueError('上一交易日必须早于今天')
+            account['previous_session']=previous.isoformat()
+        if data.get('last_exit'):
+            account['last_exit']={code:datetime.strptime(value,'%Y-%m-%d').date().isoformat()
+                                  for code,value in data['last_exit'].items()}
         monitor.store.set_setting(KEY, account)
     elif action == 'open_paper':
         with monitor.store.connect() as db:
