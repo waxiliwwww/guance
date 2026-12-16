@@ -520,6 +520,7 @@
         "assistant/agent_runtime/dsh.py",
         "assistant/agent_runtime/dsh_goal.py",
         "assistant/agent_runtime/dsh_goal_driver.mjs",
+        "assistant/agent_runtime/dsh_chat_history.mjs",
         "assistant/agent_runtime/goal_budget.py",
         "assistant/agent_runtime/service.py",
         "tests/test_dsh_harness.py",

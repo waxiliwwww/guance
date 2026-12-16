@@ -25,7 +25,7 @@
 <label>每日总上限（次）<input id="policy-max_jobs" type="number" required min="1" max="24"></label>
 <label>其中事件最多（次）<input id="policy-max_events" type="number" required min="0" max="24"></label>
 <label>同一标的同类事件冷却（分钟）<input id="policy-cooldown" type="number" required min="0" max="240"></label>
-<label>每日费用上限（元）<input id="policy-money" type="number" min="0.01" max="10000" step="any" placeholder="沿用次数限制"></label>
+<label>自动研判日限（元，聊天另计）<input id="policy-money" type="number" min="0.01" max="10000" step="any" placeholder="沿用次数限制"></label>
 <small class="wide">与费用页共用当天全部模型用量。估算上界达限或用量不明时暂停新研判，已开始的调用仍会计费。留空仅限次数。</small>
 <output class="wide" id="policy-preview" aria-live="polite"></output></div>
 <fieldset class="channel-options"><legend>订阅内容</legend>

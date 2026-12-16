@@ -72,6 +72,11 @@ class DshAdapter:
                 'transport': 'stdio', 'serverName': name, 'command': command,
                 'args': args, 'env': server.get('env', {}),
                 'cwd': str(request.cwd), 'failOnStartupError': True}})
+        if (request.native_session_id and not request.config.get('dsh_goal')
+                and 'personal' in (request.config.get('tool_servers') or {})
+                and 'guance' in request.config['tool_servers']):
+            patches.append({'id':'guance-chat-history', 'name':str(Path(__file__).with_name('dsh_chat_history.mjs')),
+                            'config':{'sessionId':request.native_session_id}})
         return [entry for entry in patches if not entry.get('name')] + ([{'insert': [entry for entry in patches if entry.get('name')]}] if any(entry.get('name') for entry in patches) else [])
 
     def run(self, request, on_event, cancel_event):

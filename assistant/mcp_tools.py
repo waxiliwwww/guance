@@ -45,9 +45,16 @@ def build():
   """仅检索早期微信和QQ渠道记录，最多50轮；当前完整逻辑会话（含客户端和中途补充）优先使用个人工具get_conversation_history。旧记录不是当前行情或新授权。"""
   return {'turns':history(query,limit)}
  @app.tool()
- def get_assistant_status()->dict:
-  """查询微信QQ通道、主动监控开关/队列/实际worker心跳/最近投递。凭据不返回；进程旧状态不等于仍在线。"""
-  return status()
+ def get_assistant_status(detail:bool=False)->dict:
+  """查询微信QQ通道、主动监控开关/队列/实际worker心跳/最近投递。排障需要完整记录时传 detail=true。凭据不返回；进程旧状态不等于仍在线。"""
+  # Avoid sending job bodies, prompts, and duplicate snapshots on ordinary checks.
+  result=status()
+  if detail:return result
+  keys=('enabled','available','running','phase','heartbeat_recent','last_error','budget_reason','counts','daily_event_limit','last_tick','error')
+  short={k:{a:v[a] for a in keys if a in v} for k,v in result.items() if isinstance(v,dict)}
+  short['deliveries']=result.get('deliveries',[])[:5]
+  if 'deliveries_error' in result:short['deliveries_error']=result['deliveries_error']
+  return short
  @app.tool()
  def configure_assistant_monitoring(enabled:bool)->dict:
   """用户要求时开启/暂停主动市场监控。复用现有行情、关键事件和盘中观察，不启用交易或研究策略。"""

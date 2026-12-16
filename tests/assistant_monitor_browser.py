@@ -36,6 +36,7 @@ def main():
      for title,content in [('判断复盘','支撑观察'),('策略中心','正式前向验证'),('持仓模拟','纸面模拟'),('用量预算','每日自动研判预算')]:
       p.locator('#decision-center nav').get_by_text(title).click()
       p.locator('#decision-center section').get_by_text(content,exact=False).first.wait_for(timeout=4000)
+     assert '聊天和长任务单独统计' in p.locator('#decision-center').inner_text()
      p.keyboard.press('Escape')
      event=store.event('159516','策略条件',now_cn().isoformat(),'受控程序事件，等待研判','pending-ui','仅记录')
      job=dict(id='job-ui',kind='event',source_event_id=event,created=stamp,status='pending',result=None)
@@ -51,8 +52,9 @@ def main():
      snapshot['worker']['poll']['at']='2000-01-01T10:00:00+08:00';p.evaluate('refresh()');assert '研判未在线' in p.locator('#assistant-monitor-open').inner_text()
      snapshot['enabled']=False;p.evaluate('refresh()');assert p.locator('#assistant-monitor-open').inner_text()=='AI研判已暂停'
      p.set_viewport_size({'width':390,'height':844});assert p.evaluate('document.documentElement.scrollWidth<=innerWidth');p.locator('#assistant-monitor-open').click();p.screenshot(path=str(out/'mobile.png'),full_page=True);p.locator('#assistant-monitor-close').click()
-     endpoint['ok']=False;p.evaluate('refresh()')
-     assert '状态读取异常' in p.locator('#assistant-monitor-open').inner_text()
+     endpoint['ok']=False;p.evaluate('refreshAssistantMonitor()')
+     # No cached monitor state produces the unavailable label. Both paths must explain the failure below.
+     assert p.locator('#assistant-monitor-open').inner_text() in ('盯盘：状态不可用','盯盘：状态读取异常')
      p.locator('#assistant-monitor-open').click()
      assert '暂不能确认最新运行状态' in p.locator('#assistant-monitor-summary').inner_text()
      for width in [720,820,1024,1200,1440,390]:

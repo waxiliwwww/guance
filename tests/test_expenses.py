@@ -47,6 +47,20 @@ class ExpenseTests(unittest.TestCase):
         self.assertTrue(expenses.allow_automatic(self.monitor,self.now)['allowed'])
         self.job('unknown','2026-12-14T10:00:00+08:00',{},'failed')
         self.assertFalse(expenses.allow_automatic(self.monitor,self.now)['allowed'])
+    def test_chat_usage_and_unknown_do_not_block_monitor(self):
+        expenses.update(self.monitor,dict(daily_limit_cny=1))
+        self.job('morning','2026-12-14T09:15:00+08:00',dict(inputTokens=100000))
+        with closing(sqlite3.connect(self.root/'runtime.sqlite')) as db:
+            db.execute("INSERT INTO sessions VALUES ('c','owner-default','dsh','gpt-6.3-astra')")
+            for i,u in enumerate([dict(inputTokens=1000000),{},dict(run={})]):
+                db.execute("INSERT INTO jobs VALUES (?,'c','2026-12-14T11:00:00+08:00','completed',?,0)",(str(i),json.dumps(u)))
+            db.commit()
+        report=expenses.snapshot(self.monitor,self.now)
+        self.assertGreater(report['totals']['today']['estimated_high_cny'],4)
+        self.assertEqual(report['totals']['today']['unknown'],2)
+        self.assertAlmostEqual(report['budget']['remaining_estimated_cny'],.9)
+        self.assertTrue(expenses.allow_automatic(self.monitor,self.now)['allowed'])
+
     def test_astra_switch_keeps_historical_cost(self):
         with closing(sqlite3.connect(self.root/'runtime.sqlite')) as db:
             db.execute("UPDATE sessions SET model='gpt-6.3-astra'")

@@ -24,6 +24,16 @@ class DshContract(unittest.TestCase):
             self.assertIn('logical',server['args'])
             self.assertIn('get_conversation_history',' '.join(server['args']))
             self.assertEqual(server['serverName'],'personal')
+    def test_chat_history_only_on_resumed_personal_chat(self):
+        native='session-00000000-0000-0000-0000-000000000001'
+        servers={key:dict(command=sys.executable) for key in ('guance','personal')}
+        def enabled(**options):
+            request=RunRequest('chat',Path.cwd(),'gpt-6.3-astra',native,config=options)
+            return any(item['id']=='guance-chat-history' for patch in DshAdapter().overlay(request) for item in patch.get('insert',[]))
+        self.assertTrue(enabled(tool_servers=servers))
+        self.assertFalse(enabled(tool_servers=servers,dsh_goal={'active':True}))
+        self.assertFalse(enabled(tool_servers={'guance':servers['guance']}))
+
     def test_rejects_foreign_native_id(self):
         with tempfile.TemporaryDirectory() as root:
             result=DshAdapter().run(RunRequest('x',root,'gpt-6.1-sol','codex-id'),lambda e:None,Event())

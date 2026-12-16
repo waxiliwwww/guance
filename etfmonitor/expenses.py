@@ -109,10 +109,11 @@ def snapshot(monitor,now=None):
         totals[period]={key:sum(d[key] for d in data) for key in
                         ('jobs','unknown','estimated_low_cny','estimated_high_cny','active')}
     cap=monitor.store.setting(SETTING,{}).get('daily_limit_cny')
-    remaining=max(0,cap-totals['today']['estimated_high_cny']) if cap is not None else None
+    auto=groups.get(('today','盯盘研判'),dict(jobs=0,unknown=0,estimated_high_cny=0.,estimated_low_cny=0.,active=0))
+    remaining=max(0,cap-auto['estimated_high_cny']) if cap is not None and not error and not auto['unknown'] else None
     return dict(date=today,totals=totals,categories=list(groups.values()),recent=records[-30:][::-1],
-                goals=goals,budget=dict(daily_limit_cny=cap,remaining_estimated_cny=remaining,
-                                      scope='观策自动研判准入，按已记录用量估算上界；运行中的请求会继续计费'),
+                goals=goals,budget=dict(automatic_today=auto,daily_limit_cny=cap,remaining_estimated_cny=remaining,
+                                      scope='仅计盯盘研判，按已记录用量估算上界；运行中的请求会继续计费'),
                 monitor_enabled=monitor.store.setting('assistant:monitor',{}).get('enabled',False),
                 currency='CNY',kind='estimate',error=error,
                 pricing=dict(model_factors=MODEL_FACTORS,uncached_per_million=.70,cached_per_million=.035,output_per_million=3.50,
@@ -135,9 +136,9 @@ def allow_automatic(monitor,now=None):
     cap=monitor.store.setting(SETTING,{}).get('daily_limit_cny')
     if cap is None:return dict(allowed=True,reason=None)
     value=snapshot(monitor,now)
-    total=value['totals']['today']
+    total=value['budget']['automatic_today']
     if value['error'] or total['unknown']:
-        return dict(allowed=False,reason='今日部分模型用量未核清，预算保护已暂停自动研判')
+        return dict(allowed=False,reason='今日部分研判用量未核清，预算保护已暂停自动研判')
     if total['estimated_high_cny']>=cap:
         return dict(allowed=False,reason='今日自动研判预算已用完')
     return dict(allowed=True,reason=None,remaining_estimated_cny=value['budget']['remaining_estimated_cny'])
