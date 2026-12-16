@@ -4,18 +4,19 @@ import json
 from . import __version__
 from urllib.request import Request,urlopen
 
-def build_server(port=18765,mcp_port=18766):
+def build_server(port=18765,mcp_port=18766, *, opener=None):
+    open_backend = opener or urlopen
     from mcp.server.mcpserver import MCPServer
     app=MCPServer('观策',version=__version__)
     base=f'http://127.0.0.1:{int(port)}'
     def request(path,data=None):
         headers={}
         if data is not None:
-            with urlopen(base+'/api/state',timeout=5) as r:state=json.load(r)
+            with open_backend(base+'/api/state',timeout=5) as r:state=json.load(r)
             if state.get('app_id')!='local.etf.observer':raise ValueError('目标不是ETF观察服务。')
             headers={'Content-Type':'application/json','X-App-Token':state['csrf']}
         req=Request(base+path,data=json.dumps(data).encode() if data is not None else None,headers=headers)
-        with urlopen(req,timeout=120) as r:return json.load(r)
+        with open_backend(req,timeout=120) as r:return json.load(r)
     def compact(run):
         return {**{k:v for k,v in run.items() if k not in ('bars','variants')},
                 'variants':[{**v,'development':{k:x for k,x in v['development'].items() if k not in ('equity','signals')},

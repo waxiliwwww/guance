@@ -509,6 +509,12 @@
       "timeout": 160
     },
     {
+      "id": "guance-chat-connection",
+      "inputs": ["assistant/dsh_mcp_filter.py", "assistant/guance_connection.py", "etfmonitor/mcp_server.py", "assistant/mcp_tools.py", "tests/test_guance_connection.py"],
+      "command": ["{python}", "-m", "unittest", "tests.test_guance_connection"],
+      "timeout": 25
+    },
+    {
       "id": "dsh-native-goal-boundary",
       "inputs": [
         "assistant/agent_runtime/dsh.py",

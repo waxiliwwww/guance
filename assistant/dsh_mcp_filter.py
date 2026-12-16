@@ -1,5 +1,6 @@
 """Line-framed stdio MCP allow-list bridge; never widens the original bundle."""
 import argparse
+import os
 import json
 import subprocess
 import sys
@@ -7,13 +8,16 @@ import threading
 
 
 def main():
+    # DSH and MCP both speak UTF-8 even with Windows legacy pipe defaults.
+    sys.stdin.reconfigure(encoding='utf-8', errors='strict')
+    sys.stdout.reconfigure(encoding='utf-8', errors='strict', newline='\n')
     parser = argparse.ArgumentParser()
     parser.add_argument('--allowed', required=True)
     parser.add_argument('command', nargs=argparse.REMAINDER)
     args = parser.parse_args()
     allowed = set(json.loads(args.allowed))
     command = args.command[1:] if args.command[:1] == ['--'] else args.command
-    child = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    child = subprocess.Popen(command, env=dict(os.environ, PYTHONIOENCODING="utf-8"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=sys.stderr, text=True, encoding='utf8', bufsize=1)
     lock = threading.Lock()
     def emit(value):

@@ -2,7 +2,8 @@
 import json,sys,sqlite3,time
 from pathlib import Path
 from contextlib import closing
-from urllib.request import Request,urlopen
+from urllib.request import Request
+from guance_connection import open_backend as urlopen
 from paths import REPO,DATA,WORKSPACE
 sys.path.insert(0,str(REPO))
 from etfmonitor.mcp_server import build_server
@@ -38,7 +39,7 @@ def status():
  except Exception as e:result['deliveries_error']=type(e).__name__
  return result
 def build():
- app=build_server()
+ app=build_server(opener=urlopen)
  @app.tool()
  def get_chat_history(query:str='',limit:int=20)->dict:
   """仅检索早期微信和QQ渠道记录，最多50轮；当前完整逻辑会话（含客户端和中途补充）优先使用个人工具get_conversation_history。旧记录不是当前行情或新授权。"""
