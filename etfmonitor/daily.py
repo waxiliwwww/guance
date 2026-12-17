@@ -197,7 +197,10 @@ def save_brief(monitor,now=None):
                 record={k:value[k] for k in ('created','headline','up','down','flat','available','total','focus','deferred','issues','quote_dates','quotes')}
                 if t in ('09:15','15:10'):
                     from .market_brief import attach
-                    attach(monitor.store,value['date'],'morning' if t=='09:15' else 'close',record)
+                    from .monitor_policy import freeze_report
+                    phase='morning' if t=='09:15' else 'close'
+                    attach(monitor.store,value['date'],phase,record)
+                    freeze_report(monitor.store,value['date'],phase,record)
                 if t=='09:15':
                     record['observations']=[e for e in monitor.store.episodes() if e['status']=='观察中']
                 if t=='15:10':

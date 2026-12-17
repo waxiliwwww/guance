@@ -93,7 +93,7 @@ def highlights(store,day,key,r):
         for name in pre.get('机会观察',[]):
             if name not in signals.get('checked',[]):continue
             if name in signals.get('qualified',[]):lines.append(name+'延续强势，收盘仍跑赢上证且资金净流入，保留观察。')
-            else:lines.append(name+'没能同时保持上涨、跑赢上证和资金净流入，移出优先观察。')
+            else:lines.append(name+'没能同时保持上涨、跑赢上证和资金净流入，停止跟踪。')
         if not lines:
             from .closing import summarize
             for line in r.get('summary') or summarize(store,day,r):
@@ -101,7 +101,7 @@ def highlights(store,day,key,r):
                     lines.append(line)
                     break
     if picks and not any(picks[0] in line for line in lines):
-        lines.append(picks[0]+'上涨有资金配合，若不再跑赢上证或主力转为净流出，就取消优先观察。')
+        lines.append(picks[0]+'上涨有资金配合，若不再跑赢上证或主力转为净流出，就停止跟踪。')
     if risks:
         lines.append(risks[0]+'偏弱且主力净流出，等资金回流、板块重新跑赢上证再看。')
     if not lines and key=='morning':
@@ -114,7 +114,110 @@ def highlights(store,day,key,r):
                 break
     return lines[:2]
 
+def followup(store,day,key,r):
+    """Keep two theses through close and next open, regardless of rank changes."""
+    signals=signals_for(r)
+    groups=r.get('sector_checks',{})
+    checked=set(signals.get('checked',[]))
+    qualified=set(signals.get('qualified',[]))
+    morning=key=='morning'
+    baseline=signals.get('date') or max((g.get('at','')[:10] for n,g in groups.items()
+                     if n in checked and g.get('at','')[:10]<day),default='')
+    if morning:
+        prior=store.setting(f'node_brief:{baseline}:15:10') if baseline else {}
+        if prior and 'thread' not in prior and prior.get('signals'):
+            prior={'thread':followup(store,baseline,'close',prior)}
+    else:
+        prior=store.setting(f'node_brief:{day}:09:15') or {}
+    if not prior and hasattr(store,'connect'):
+        import json
+        with store.connect() as db:
+            row=db.execute("SELECT value FROM settings WHERE key LIKE 'node_brief:____-__-__:15:10' AND key<? ORDER BY key DESC LIMIT 1",
+                           (f'node_brief:{day}:15:10',)).fetchone()
+        if row:prior=json.loads(row[0])
+    prior=prior or {}
+    old=prior.get('thread',{}).get('focus',signals_for(prior).get('机会观察',[]))[:2]
+    focus=[]
+    lines=[]
+    for name in old:
+        if name not in checked:
+            lines.append(name+'数据不全，暂不换掉')
+            focus.append(name)
+        elif name in qualified:
+            focus.append(name)
+        else:
+            g=groups.get(name,{})
+            reason=('主力净流出'+f"{-g['flow']:.2f}亿" if g.get('flow',0)<0 else
+                    '资金净流入不足' if g.get('flow',0)<.01 else
+                    '收盘没涨' if g.get('pct',0)<=0 else '没跑赢上证')
+            lines.append(name+'因'+reason+'，结束跟踪')
+    for name in signals.get('机会观察',[]):
+        if len(focus)>=2:break
+        if name not in focus and name in qualified and name in checked:
+            focus.append(name)
+    for name in focus:
+        if name not in checked:continue
+        g=groups.get(name,{})
+        if morning and name in old:
+            continue
+        label='继续跟踪' if name in old else '新增'
+        reason='上涨、跑赢上证'
+        if g.get('flow',0)>0:
+            reason+=f"，主力净流入{g['flow']:.2f}亿"
+        lines.append(f'{label} · {name} {reason}')
+    if checked and not focus:lines.append('没有板块同时上涨、跑赢上证且资金净流入')
+    if focus:
+        continued=[n for n in focus if n in checked and n in old]
+        if morning and continued:
+            lines.insert(0,'继续看'+'、'.join(continued)+'，上次上涨有资金配合。')
+        if morning:lines.append('今天收盘仍要上涨、跑赢上证且资金净流入，缺一就移出。')
+        elif any(n in checked for n in focus):lines.append('下一交易日收盘再查相对强弱和资金方向。')
+    return dict(focus=focus,lines=lines,baseline=baseline if morning else day)
+
+
+def freeze_report(store,day,key,r):
+    r['thread']=followup(store,day,key,r)
+    from .tail import evidence,stars
+    from .live_advice import decisions
+    clock=datetime.fromisoformat(r['created'])
+    watches=[w for w in store.watches() if w.get('enabled')]
+    actions=decisions(store,watches,clock)
+    date=r['thread']['baseline']
+    rows=[]
+    for w in watches:
+        code=w['code']
+        bars=[b for b in store.cache(code).get('bars',[]) if b.get('date','')<=date]
+        if len(bars)<273 or bars[-1]['date']!=date:continue
+        score=evidence(bars[:-1],bars[-1].get('close'),bars[-2].get('close')).get('score')
+        if score:rows.append((score,instrument_label(w)))
+    r['risk_notes']=[name+' '+stars(score) for score,name in sorted(rows,reverse=True)[:2]]
+    if actions and all('未完成独立验证' in a['reason'] or a['reason']=='无已验证策略' for a in actions.values()):
+        r['entry_note']='自选暂无通过验证的买点，不新开仓、不加仓。'
+
+
 def format_brief(store,day,key,r):
+    thread=r.get('thread')
+    if thread and thread['lines']:
+        lines=[BRIEFS[key][1]+' · '+day]
+        if r.get('entry_note'):lines.append(r['entry_note'])
+        if key=='morning' and thread['baseline'] not in ('','-'):
+            lines[0]+='（依据 '+thread['baseline'][5:]+' 收盘）'
+        lines.extend(thread['lines'])
+        if key=='close':
+            for item in r.get('review',[]):
+                if item.get('outcome') and item.get('status') in ('确认','失效','到期'):
+                    quote=next((q for q in r.get('quotes',[]) if q['code']==item['code']),item)
+                    lines.append(instrument_label(quote)+' · 反弹条件'+item['status'])
+                    break
+        if r.get('deep_analysis'):
+            for comment in highlights(store,day,key,r):
+                if (any(name in comment for name in thread['focus']) and
+                        not re.search('优先观察|移出|取消|结束跟踪|保留观察|停止跟踪|主力净流入|跑赢上证',comment)
+                        and comment in r['deep_analysis'] and comment not in lines):
+                    lines.append('短评 · '+comment)
+                    break
+        if r.get('risk_notes'):lines.append('波动风险（星多波动大）\n'+'\n'.join(r['risk_notes']))
+        return '\n'.join(lines)
     lines=highlights(store,day,key,r)
     return '\n'.join([BRIEFS[key][1]+' · '+day,*lines]) if lines else ''
 

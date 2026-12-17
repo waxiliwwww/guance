@@ -148,6 +148,8 @@ def decisions(store, watches, now):
                    and not (d.get('quote_error') or d.get('stale') or q.get('stale') or q.get('refresh_error'))
                    and positive(q.get('price')) and q.get('timestamp')
                    and 0<=(now-datetime.fromisoformat(q['timestamp'])).total_seconds()<=120)
+            if fresh and positive(q.get('previous')):
+                action['previous']=q['previous']
             if pos and pos.get('exit_at'):
                 stop=pos['exit_at']
                 action.update(sell_text=f"按个人计划 ≤ {stop:.3f} 卖出可卖份额",sell_price=stop)
@@ -156,7 +158,7 @@ def decisions(store, watches, now):
                     if units==0:
                         action.update(sell_text='达到退出价，今日可卖 0 份',reason='个人退出计划优先')
                         continue
-                    action.update(sell=units,sell_text=f"已触及 {stop:.3f}，卖出"+(f"{units} 份" if units is not None else "可卖份额"),
+                    action.update(sell=units,sell_fraction=units/pos['quantity'] if units else None,sell_text=f"已触及 {stop:.3f}，卖出"+(f"{units} 份" if units is not None else "可卖份额"),
                                   reason='个人退出计划优先')
                     continue
             approved,why=release(store,code,day)
@@ -175,7 +177,7 @@ def decisions(store, watches, now):
             if pos:
                 if target==0 and pos.get('available'):
                     n=pos['available']
-                    action.update(sell=n,sell_price=q['open'],sell_text=f"开盘参考 {q['open']:.3f}，卖 {n} 份")
+                    action.update(sell=n,sell_fraction=n/pos['quantity'],sell_price=q['open'],sell_text=f"开盘参考 {q['open']:.3f}，卖 {n} 份")
                 elif target==0:
                     action.update(sell_text='触发退出，待核对可卖份额')
                 elif not pos.get('exit_at'):
@@ -196,7 +198,7 @@ def decisions(store, watches, now):
             exit_rule={'regression_trend':'斜率转负、跌破20日指数均线或满30日',
                        'momentum_acceleration':'10日动量转负、跌破20日指数均线、触发保护线或满20日'}.get(
                            cfg['strategy'],'跌破自适应均线、触发保护线或满20日')
-            action.update(buy=units,buy_price=price,risk_cny=risk,
+            action.update(buy=units,cash_fraction=price*units/owner['cash'],buy_price=price,risk_cny=risk,
                           buy_text=f"限价 {price:.3f} 买 {units} 份 · 压力损失估算 {risk:.2f} 元",
                           sell_text='收盘'+exit_rule+'，次日开盘退出')
         except (KeyError,ValueError,TypeError,OSError,IndexError,ArithmeticError,ImportError):

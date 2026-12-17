@@ -58,7 +58,8 @@ class AdviceTests(TestCase):
             a=self.advice()
             self.assertEqual(a['buy'],1900)
             self.assertEqual(a['risk_cny'],95)
-            self.assertIn('限价 1.000 买 1900 份',tail.decision(self.s,self.now)['text'])
+            self.assertIn('较昨收 +1.01%',tail.decision(self.s,self.now)['text'])
+            self.assertIn('限价 1.000 买 1,900 份，约 1,900 元',tail.decision(self.s,self.now)['text'])
             for change in [dict(price=1.01),dict(stale=True),dict(timestamp=(self.now-timedelta(minutes=5)).isoformat())]:
                 self.s.put_cache('159516',dict(quote={**self.q,**change}))
                 self.assertEqual(self.advice()['buy'],0)
@@ -73,6 +74,6 @@ class AdviceTests(TestCase):
         self.s.set_setting(portfolio.KEY,{**self.owner,'positions':pos})
         with patch.object(live,'release',return_value=((self.cfg,self.stress),'')),patch.object(live,'signal',return_value=(0.,'测试策略')):
             self.assertEqual(self.advice()['sell'],200)
-            self.assertIn('卖 200 份',tail.decision(self.s,self.now)['text'])
+            self.assertIn('减仓 67%，卖 200 份',tail.decision(self.s,self.now)['text'])
         with self.assertRaises(ValueError):
             portfolio.positions([{**pos[0],'available':400}])

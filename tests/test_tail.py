@@ -23,8 +23,8 @@ class TailTests(unittest.TestCase):
             s.set_setting('portfolio:owner',dict(positions=pos,updated=t.isoformat()))
             s.put_cache('159516',dict(quote=dict(date='2026-12-15',timestamp=t.isoformat(),price=1,previous=1),bars=bars))
             msg=bulletins(s,t,[])[0]['text']
-            self.assertIn('卖：已触及 1.000，卖出可卖份额',msg)
-            self.assertIn('风险 1/10',msg)
+            self.assertIn('已触及 1.000，卖出可卖份额',msg)
+            self.assertIn('★☆☆☆☆',msg)
             self.assertNotIn('不减仓',msg)
 
     def test_intraday_receipts_and_fallback(self):
@@ -61,7 +61,7 @@ class TailTests(unittest.TestCase):
                 self.assertFalse(bulletins(s,t,[]))
                 price(t,1)
                 alert=bulletins(s,t,[])[0]
-                self.assertIn('盘中建议',alert['text'])
+                self.assertIn('实盘建议 · 盘中',alert['text'])
                 self.assertEqual(bulletins(s,t,[])[0],alert)
                 receipt(alert['id'],'qq')
                 db.execute("DELETE FROM delivery WHERE id='digest-real'")
@@ -87,7 +87,7 @@ class TailTests(unittest.TestCase):
             s.set_setting(KEY,dict(read(s),push_types=['tail']))
             self.assertFalse(bulletins(s,t.replace(minute=49),[]))
             first=bulletins(s,t,[])
-            self.assertIn('买：不买 · 0 份。卖：未核实今日持仓。',first[0]['text'])
+            self.assertIn('不买，卖出需核对今天的持仓',first[0]['text'])
             s.put_cache('159516',{})
             self.assertEqual(first,bulletins(s,t.replace(second=20),[]))
             self.assertFalse(bulletins(s,t.replace(minute=51),[]))

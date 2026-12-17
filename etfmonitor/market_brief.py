@@ -216,6 +216,7 @@ def interpret(day,key,baseline,news,codes,cutoff,signals=None):
     if universe and available and sh is not None and not any(x[3]=='机会观察' for x in candidates):
         lines.append('有效行业中没有同时上涨、跑赢上证且主力净流入的方向。')
     if signals is not None:
+        signals['date']=date
         signals['qualified']=[x[2] for x in candidates if x[3]=='机会观察']
         signals['checked']=sorted(available) if sh is not None else []
     personal=[x for x in ranked if x[0]]

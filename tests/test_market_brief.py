@@ -15,6 +15,24 @@ def data():
         groups={'半导体设备':dict(at=AT,pct=-2,flow=-9.62),'通信设备':dict(at=AT,pct=.38,flow=11.9)})
 
 class BriefTests(unittest.TestCase):
+    def test_chain_retains_survivor_replaces_only_failure(self):
+        from etfmonitor.monitor_policy import followup,format_brief
+        records={'node_brief:2026-12-16:09:15':dict(signals={'机会观察':['半导体','自动化设备']})}
+        store=Mock()
+        store.setting.side_effect=records.get
+        r=dict(signals=dict(date='2026-12-16',机会观察=['通信设备','能源金属'],
+               checked=['通信设备','能源金属','自动化设备','半导体'],qualified=['自动化设备','能源金属','通信设备']),
+               sector_checks={'半导体':dict(flow=-5.59)},deep_analysis='无变化')
+        r['thread']=followup(store,'2026-12-16','close',r)
+        self.assertEqual(r['thread']['focus'],['自动化设备','通信设备'])
+        self.assertIn('主力净流出5.59亿',format_brief(store,'2026-12-16','close',r))
+        records['node_brief:2026-12-16:15:10']=r
+        pre=followup(store,'2026-12-17','morning',r)
+        self.assertEqual(pre['focus'],r['thread']['focus'])
+        self.assertNotIn('能源金属',''.join(pre['lines']))
+        r['signals']['checked'].remove('自动化设备')
+        self.assertIn('数据不全',''.join(followup(store,'2026-12-17','morning',r)['lines']))
+
     def test_both_directions_late_headlines_and_negative_sign(self):
         late={'半导体设备':dict(at=DAY+'T21:00:00+08:00',title='出口管制')}
         lines,links=m.interpret(DAY,'close',data(),late,set(m.PEERS),AT)
@@ -47,7 +65,7 @@ class BriefTests(unittest.TestCase):
         m.attach(store,'2026-12-15','morning',r)
         text=format_brief(store,'2026-12-15','morning',r)
         for word in ['隔夜','出口许可','上证 +','行业扫描']:self.assertNotIn(word,text)
-        self.assertIn('取消优先观察',text)
+        self.assertIn('停止跟踪',text)
         self.assertIn('半导体设备',text)
         store.setting.side_effect=[data(),dict(sector_checks={'通信设备':dict(flow=-2)})]
         r=dict(created=AT,quotes=[dict(code='515880')],summary=['本地结果'])
