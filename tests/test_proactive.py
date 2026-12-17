@@ -38,7 +38,7 @@ class Tests(unittest.TestCase):
             rules=dict(self.m.monitoring_settings()['policy'],deep=True,checkpoints=[],push_types=['morning','close'])
             self.m.configure(dict(policy=rules))
         self.m.store.set_setting('assistant:push_since','')
-        for hour,minute,kind in [(9,15,'morning'),(15,10,'close')]:
+        for hour,minute,kind in [(9,15,'morning')]:
             now=self.now.replace(hour=hour,minute=minute)
             name='node_brief:'+now.isoformat()[:10]+':'+now.strftime('%H:%M')
             self.m.store.set_setting(name,dict(created=now.isoformat(),available=1,context_lines=['大盘分化']))
@@ -46,13 +46,12 @@ class Tests(unittest.TestCase):
                 job=self.p.claim({'worker':'local'})['job']
                 self.assertEqual(job['kind'],kind)
                 self.assertFalse(self.p.snapshot()['bulletins'])
-                if kind=='close':self.assertEqual(job['payload']['report']['morning'],'通信若失去资金支持就取消观察')
                 self.p.complete(dict(id=job['id'],lease=job['lease'],result=dict(analysis='通信若失去资金支持就取消观察',notify=False)))
                 self.assertIsNone(self.p.claim({'worker':'local'})['job'])
-                self.assertEqual(len(self.p.snapshot()['bulletins']),1)
-                self.assertIn('通信若失去资金支持就取消观察',self.p.snapshot()['bulletins'][0]['text'])
+                self.assertFalse(self.p.snapshot()['bulletins'])
+        self.assertIsNone(self.p.brief_window(self.now.replace(hour=15,minute=10)))
         self.p.tick(self.now)
-        self.assertEqual(self.p.snapshot()['counts'],{'complete':2})
+        self.assertEqual(self.p.snapshot()['counts'],{'complete':1})
 
     def test_after_hours_requires_opt_in(self):
         self.now=self.now.replace(hour=15,minute=12)
@@ -191,7 +190,7 @@ class Tests(unittest.TestCase):
         try:
             state=json.load(urllib.request.urlopen(base+'/api/state'))
             log=json.load(urllib.request.urlopen(base+'/api/market-journal?date=2026-12-11'))
-            self.assertEqual([n['time'] for n in log['nodes']],['09:15','10:00','14:30','15:10'])
+            self.assertEqual([n['time'] for n in log['nodes']],['09:15','10:00','14:30'])
             def post(path,data,token):
                 req=urllib.request.Request(base+'/api/assistant/monitor/'+path,data=json.dumps(data).encode(),headers={'Content-Type':'application/json','X-App-Token':token})
                 return json.load(urllib.request.urlopen(req))

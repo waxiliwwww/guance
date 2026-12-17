@@ -35,7 +35,7 @@
      (item.outcome? ' · '+esc(item.outcome.created.slice(11,16)):'')+(item.was_in_brief?' · 盘前已记录':'')+'</li>').join('')+'</ul></details>':'';
     if(!record&&!job)return '';
     if(!job&&!focus&&!review&&!highlights)return '';
-    const report=time==='09:15'||time==='15:10';
+    const report=['09:15','09:25','15:10'].includes(time);
     if(report&&!highlights&&!job)return '';
     return '<article><h3>'+time+' '+label+'</h3>'+(report?highlights:focus)+review+
      (job?'<p class="journal-assessment">'+esc(assessment(job))+'</p>':'')+'</article>';
@@ -47,8 +47,8 @@
      (data.tail.review.length?'<h4>提醒价 → 收盘价</h4>'+data.tail.review.map(q=>'<p>'+esc(q.name+'（'+q.code+'） ')+q.price.toFixed(3)+' → '+q.close.toFixed(3)+'（'+pct(q.close/q.price-1)+'）</p>').join(''):'');
     const update=data.tail.clarification;
     if(update)card.innerHTML+='<details><summary>补充说明</summary>'+update.text.split('\n').map(x=>'<p>'+esc(x)+'</p>').join('')+'</details>';
-    const scored=(update?.quotes||data.tail.quotes).filter(r=>r.method==='vol20-rank252-v1');
-    if(scored.length)card.innerHTML+='<details><summary>风险分怎么算</summary><p>近20个交易日的日涨跌幅标准差，与自身前252个交易日各自的20日波动比较。每10个百分点一档，10分最高。仅反映相对波动，不预测涨跌。</p>'+scored.map(r=>'<p>'+esc(r.name+'（'+r.code+'）')+' 日波动 '+(100*r.volatility).toFixed(2)+'%，高于自身 '+(100*r.rank).toFixed(1)+'% 的历史窗口。</p>').join('')+'</details>';
+
+
     content.prepend(card);
    }
    for(const record of [...(data.alerts||[])].reverse()){

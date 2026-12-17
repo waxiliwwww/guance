@@ -4,7 +4,7 @@ import json
 from .market import now_cn
 
 NODES=[('09:15','盘前检查'),('09:30','开盘'),('10:00','早盘观察'),('11:30','午间回看'),
-       ('13:00','午后开盘'),('14:30','尾盘观察'),('15:00','收盘'),('15:10','收盘核对')]
+       ('13:00','午后开盘'),('14:30','尾盘观察'),('15:00','收盘')]
 
 def phase_at(now):
     if now.weekday()>=5:return '休市回看'
@@ -142,7 +142,13 @@ def journal(store,day):
             r['summary']=summarize(store,day,r)
         if r and node['time'] in ('09:15','15:10'):
             from .monitor_policy import highlights
-            r['highlights']=highlights(store,day,'morning' if node['time']=='09:15' else 'close',r)
+            r['highlights']=(r.get('thread') or {}).get('lines') or highlights(store,day,'morning' if node['time']=='09:15' else 'close',r)
+    opening=store.setting('opening:v1:'+day)
+    if not store.setting('node_brief:'+day+':15:10'):
+        nodes=[n for n in nodes if n['time']!='15:10']
+    if opening:
+        nodes=[n for n in nodes if n['time']!='09:15']
+        nodes.insert(0,dict(time='09:25',label='开盘计划',record=dict(highlights=opening['text'].splitlines()[1:])))
     tail=store.setting('tail:v1:'+day)
     if tail:
         tail['clarification']=store.setting('tail:clarify:'+day)
@@ -195,19 +201,12 @@ def save_brief(monitor,now=None):
             key='node_brief:'+value['date']+':'+t
             if 0<=age<3 and not monitor.store.setting(key):
                 record={k:value[k] for k in ('created','headline','up','down','flat','available','total','focus','deferred','issues','quote_dates','quotes')}
-                if t in ('09:15','15:10'):
+                if t=='09:15':
                     from .market_brief import attach
                     from .monitor_policy import freeze_report
-                    phase='morning' if t=='09:15' else 'close'
-                    attach(monitor.store,value['date'],phase,record)
-                    freeze_report(monitor.store,value['date'],phase,record)
-                if t=='09:15':
+                    attach(monitor.store,value['date'],'morning',record)
+                    freeze_report(monitor.store,value['date'],'morning',record)
                     record['observations']=[e for e in monitor.store.episodes() if e['status']=='观察中']
-                if t=='15:10':
-                    if value['date'] not in value['quote_dates']:continue
-                    from .closing import summarize
-                    record['review']=journal_review(monitor.store,value['date'])
-                    record['summary']=summarize(monitor.store,value['date'],record)
                 with monitor.store.connect() as db:
                     db.execute('INSERT OR IGNORE INTO settings(key,value) VALUES (?,?)',
                                (key,json.dumps(record,ensure_ascii=False,allow_nan=False)))

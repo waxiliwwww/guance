@@ -82,9 +82,11 @@ class DailyTests(unittest.TestCase):
         self.store.close_observation(identity,'确认',day+'T15:08:00+08:00','条件满足')
         self.store.put_cache('510300',{'quote':{**self.q,'timestamp':day+'T15:00:00+08:00'}})
         save_brief(self.m,datetime(2026,12,10,15,10,tzinfo=CN))
-        morning,_,_,close=journal(self.store,day)['nodes']
+        from etfmonitor.daily import journal_review
+        self.assertIsNone(self.store.setting('node_brief:'+day+':15:10'))
+        morning,_,_=journal(self.store,day)['nodes']
         self.assertEqual(morning['record']['observations'][0]['payload']['value'],4.)
-        review=close['record']['review'][0]
+        review=journal_review(self.store,day)[0]
         self.assertEqual((review['episode_id'],review['status'],review['was_in_brief']),(identity,'确认',True))
         self.assertTrue(review['outcome']['id'])
         self.assertTrue(all(node['record'] is None for node in journal(self.store,'2026-12-11')['nodes']))

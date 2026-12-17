@@ -124,8 +124,9 @@ def followup(store,day,key,r):
     baseline=signals.get('date') or max((g.get('at','')[:10] for n,g in groups.items()
                      if n in checked and g.get('at','')[:10]<day),default='')
     if morning:
-        prior=store.setting(f'node_brief:{baseline}:15:10') if baseline else {}
-        if prior and 'thread' not in prior and prior.get('signals'):
+        prior=(store.setting(f'node_brief:{baseline}:15:10') or
+               store.setting(f'node_brief:{baseline}:09:15')) if baseline else {}
+        if prior and 'thread' not in prior and prior.get('signals') and prior.get('created','')[11:16]=='15:10':
             prior={'thread':followup(store,baseline,'close',prior)}
     else:
         prior=store.setting(f'node_brief:{day}:09:15') or {}
@@ -177,20 +178,10 @@ def followup(store,day,key,r):
 
 def freeze_report(store,day,key,r):
     r['thread']=followup(store,day,key,r)
-    from .tail import evidence,stars
     from .live_advice import decisions
     clock=datetime.fromisoformat(r['created'])
     watches=[w for w in store.watches() if w.get('enabled')]
     actions=decisions(store,watches,clock)
-    date=r['thread']['baseline']
-    rows=[]
-    for w in watches:
-        code=w['code']
-        bars=[b for b in store.cache(code).get('bars',[]) if b.get('date','')<=date]
-        if len(bars)<273 or bars[-1]['date']!=date:continue
-        score=evidence(bars[:-1],bars[-1].get('close'),bars[-2].get('close')).get('score')
-        if score:rows.append((score,instrument_label(w)))
-    r['risk_notes']=[name+' '+stars(score) for score,name in sorted(rows,reverse=True)[:2]]
     if actions and all('未完成独立验证' in a['reason'] or a['reason']=='无已验证策略' for a in actions.values()):
         r['entry_note']='自选暂无通过验证的买点，不新开仓、不加仓。'
 
@@ -216,10 +207,76 @@ def format_brief(store,day,key,r):
                         and comment in r['deep_analysis'] and comment not in lines):
                     lines.append('短评 · '+comment)
                     break
-        if r.get('risk_notes'):lines.append('波动风险（星多波动大）\n'+'\n'.join(r['risk_notes']))
+
         return '\n'.join(lines)
     lines=highlights(store,day,key,r)
     return '\n'.join([BRIEFS[key][1]+' · '+day,*lines]) if lines else ''
+
+def opening_note(store,now):
+    """Use the precomputed close review plus today's auction, never yesterday's open."""
+    from .tail import action_lines
+    from .live_advice import decisions
+
+    import json
+    day=now.date().isoformat()
+    if not '09:25'<=now.strftime('%H:%M')<'09:30':return
+    key='opening:v1:'+day
+    saved=store.setting(key)
+    if saved:return saved
+
+    watches=[w for w in store.watches() if w['enabled']]
+    if not watches:return
+    pre=store.setting(f'node_brief:{day}:09:15') or {}
+    actions=decisions(store,watches,now)
+    rows=[]
+    prices={}
+    for w in watches:
+        code=w['code']
+        data=store.cache(code)
+        q=data.get('quote') or {}
+        a=actions[code]
+        rows.append(dict(code=code,name=w['name'],live=a))
+        try:
+            stamp=datetime.fromisoformat(q['timestamp'])
+            if (q.get('code',code)!=code or q['date']!=day or stamp.date()!=now.date()
+                    or stamp.strftime('%H:%M')<'09:25' or not 0<=(now-stamp).total_seconds()<=120
+                    or data.get('quote_error') or q.get('stale') or q.get('refresh_error')
+                    or not (0<q['open']<float('inf') and 0<q['previous']<float('inf'))):continue
+            prices[code]=dict(price=q['open'],previous=q['previous'],timestamp=q['timestamp'])
+        except (KeyError,TypeError,ValueError):continue
+    if len(prices)<len(rows) and now.strftime('%H:%M:%S')<'09:25:45':return
+    if not prices and not any((store.cache(w['code']).get('quote') or {}).get('date')==day for w in watches):return
+    lines=['09:25 开盘计划']
+    if all('未完成独立验证' in a['reason'] or a['reason']=='无已验证策略' for a in actions.values()):
+        lines+=action_lines(rows)
+        lines.append('策略还在验证，开盘不追、不补。')
+    else:
+        lines.append('等 09:30 核对开盘价和可用仓位，未触发不买。')
+        lines.extend(action_lines([r for r in rows if r['live'].get('sell_price')]))
+    for row in rows:
+        code=row['code']
+        mark=prices.get(code)
+        stop=row['live'].get('sell_price')
+        if not mark or not stop:continue
+        price=mark['price']
+        distance=price/stop-1
+        note='已到退出线，开盘复核可卖份额' if distance<=0 else f'高于退出线 {distance:.1%}'
+        lines.append(f"{instrument_label(row)} 竞价 {price:.3f}，{note}。")
+    if len(prices)<len(rows):lines.append('部分竞价未更新，等开盘报价。' if prices else '竞价未更新，等开盘报价。')
+    focus=(pre.get('thread') or {}).get('focus',[])
+    if pre.get('thread'):
+        changes=[line for line in pre['thread'].get('lines',[]) if '结束跟踪' in line or line.startswith('新增')]
+        lines.extend(changes[:2])
+        for comment in (pre.get('deep_analysis') or '').splitlines():
+            if (len(comment)<=65 and any(n in comment for n in focus) and re.search('跌破|突破|失效|若',comment)
+                    and not re.search('观察|买|卖|加仓|减仓|清仓|胜率|建议|移出|撤销|取消',comment)):
+                lines.append(comment)
+                break
+    record=dict(created=now.isoformat(),text='\n'.join(lines),prices=prices,focus=focus)
+    with store.connect() as db:
+        db.execute('INSERT OR IGNORE INTO settings VALUES (?,?)',(key,json.dumps(record,ensure_ascii=False)))
+    return store.setting(key)
+
 
 def bulletins(store,now,jobs):
     types=read(store)['push_types']
@@ -230,22 +287,16 @@ def bulletins(store,now,jobs):
     def fresh(stamp):
         return bool(stamp and stamp>=since and stamp[:10]==day and
                     0<=(now-datetime.fromisoformat(stamp)).total_seconds()<600)
-    if 'tail' in types:
+    if 'morning' in types:
+        note=opening_note(store,now)
+        if note and fresh(note['created']):
+            out.append(dict(id=f'brief-{day}-morning',type='morning',text=note['text']))
+    if 'tail' in types or 'close' in types:
         from .tail import decision
-        record=decision(store,now)
+        record=decision(store,now,scheduled='close' in types,alerts='tail' in types)
         if record and fresh(record['created']):
-            out.append(dict(id=record.get('identity',f'tail-{day}'),type='tail',text=record['text']))
-    for key,(at,title) in BRIEFS.items():
-        if key not in types:continue
-        r=store.setting(f'node_brief:{day}:{at}')
-        if not r or not fresh(r['created']):continue
-        if read(store)['deep'] and store.setting('assistant:monitor',{}).get('enabled'):
-            job=next((j for j in jobs if j['kind']==key and j['created'][:10]==day),None)
-            if not job and (now-datetime.fromisoformat(r['created'])).total_seconds()<180:continue
-            if job and job['status'] in ('pending','running'):continue
-        text=format_brief(store,day,key,r)
-        if not text:continue
-        out.append(dict(id=f'brief-{day}-{key}',type=key,text=text))
+            kind='tail' if record.get('identity') else 'close'
+            out.append(dict(id=record.get('identity',f'brief-{day}-close'),type=kind,text=record['text']))
     if not store.setting('assistant:monitor',{}).get('enabled'):return out
     for j in jobs:
         k=j['kind']

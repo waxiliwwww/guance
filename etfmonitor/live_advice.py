@@ -203,4 +203,7 @@ def decisions(store, watches, now):
                           sell_text='收盘'+exit_rule+'，次日开盘退出')
         except (KeyError,ValueError,TypeError,OSError,IndexError,ArithmeticError,ImportError):
             action.update(reason='验证资料或交易数据不完整')
+    from .tail import recommendation
+    for action in out.values():
+        action['rating']=recommendation(action)
     return out

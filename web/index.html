@@ -19,7 +19,7 @@
 <label><input type="checkbox" name="trigger" value="确认">形态确认</label>
 <label><input type="checkbox" name="trigger" value="失效">形态失效</label>
 <label><input type="checkbox" name="trigger" value="条件触发">自定义条件触发</label></fieldset>
-<label class="setting-switch"><input type="checkbox" id="policy-deep">盘前和收盘各一次深度分析（计入每日上限）</label>
+<label class="setting-switch"><input type="checkbox" id="policy-deep">盘前分析一次（计入每日上限）</label>
 <label class="setting-switch"><input type="checkbox" id="policy-closing">盘后也允许事件研判（15:10–18:00）</label>
 <div class="policy-grid">
 <label>每日总上限（次）<input id="policy-max_jobs" type="number" required min="1" max="24"></label>
@@ -29,12 +29,12 @@
 <small class="wide">与费用页共用当天全部模型用量。估算上界达限或用量不明时暂停新研判，已开始的调用仍会计费。留空仅限次数。</small>
 <output class="wide" id="policy-preview" aria-live="polite"></output></div>
 <fieldset class="channel-options"><legend>订阅内容</legend>
-<label><input type="checkbox" name="digest" value="morning">09:15 盘前日报</label>
-<label><input type="checkbox" name="digest" value="tail">盘中按需提醒 · 当天未提醒才在 14:50 前补发</label>
-<label><input type="checkbox" name="digest" value="close">15:10 收盘复盘</label>
+<label><input type="checkbox" name="digest" value="morning">09:25 开盘计划</label>
+<label><input type="checkbox" name="digest" value="tail">盘中买卖提醒</label>
+<label><input type="checkbox" name="digest" value="close">14:50 尾盘决策</label>
 <label><input type="checkbox" name="digest" value="observation">定时研判摘要</label>
 <label><input type="checkbox" name="digest" value="event">事件研判摘要</label></fieldset>
-<small>深度分析暂停、失败或超预算时，日报和复盘使用本机摘要。</small>
+<small>买入评级从一星到五星，三星表示不评价，不代表胜率。</small>
 <label class="setting-switch"><input type="checkbox" id="push-active">允许主动推送</label>
 <fieldset class="channel-options"><legend>主动推送渠道</legend><label><input type="checkbox" id="push-weixin">微信</label><label><input type="checkbox" id="push-qq">QQ</label></fieldset>
 <small>双选只发到你最近说话的一端。单选固定渠道，都不选则仅记录。</small>

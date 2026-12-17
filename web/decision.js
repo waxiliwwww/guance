@@ -81,7 +81,7 @@ const decisionPage=(()=>{
   const s=w?.swing;
   let html='';
   const live=w?.live;
-  if(live)html+='<h3>实盘建议</h3>'+line('买',live.buy_text)+line('卖',live.sell_text)+line('依据',live.reason);
+  if(live)html+='<h3>实盘建议</h3>'+line('买',live.buy_text)+line('卖',live.sell_text)+line('依据',live.reason)+(live.rating?line('买入评级',live.rating):'');
   if(!live&&w?.owner_exit>0&&w.data?.quote?.date===state.server_time.slice(0,10))
    html+='<h3>我的退出计划</h3>'+line('盘中卖出','价格 ≤ '+w.owner_exit.toFixed(3));
   if(s&&!live){

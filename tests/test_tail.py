@@ -7,6 +7,22 @@ from etfmonitor.daily import journal
 
 
 class TailTests(unittest.TestCase):
+    def test_opening_auction_and_no_close(self):
+        with TemporaryDirectory() as tmp:
+            s=Store(tmp)
+            s.add('159516','半导体设备ETF国泰',True)
+            t=datetime.fromisoformat('2026-12-17T09:25:05+08:00')
+            s.set_setting(KEY,dict(read(s),push_types=['morning','close']))
+            s.set_setting('portfolio:owner',dict(updated=t.isoformat(),positions=[dict(code='159516',quantity=300,exit_at=1)]))
+            s.put_cache('159516',dict(quote=dict(date='2026-12-17',open=.99,previous=1,timestamp=t.isoformat())))
+            self.assertFalse(bulletins(s,t.replace(minute=15),[]))
+            msg=bulletins(s,t,[])[0]
+            self.assertIn('竞价 0.990',msg['text'])
+            self.assertIn('开盘复核',msg['text'])
+            self.assertEqual(msg,bulletins(s,t.replace(second=25),[])[0])
+            self.assertFalse(bulletins(s,t.replace(hour=15,minute=10),[]))
+            self.assertFalse(bulletins(s,t.replace(minute=30),[]))
+
     def test_risk_and_exit(self):
         from etfmonitor.tail import evidence
         from etfmonitor.portfolio import positions
@@ -18,7 +34,7 @@ class TailTests(unittest.TestCase):
             s=Store(tmp)
             s.add('159516','半导体设备ETF国泰',True)
             t=datetime.fromisoformat('2026-12-15T14:50:00+08:00')
-            s.set_setting(KEY,dict(read(s),push_types=['tail']))
+            s.set_setting(KEY,dict(read(s),push_types=['tail','close']))
             pos=positions([dict(code='159516',quantity=100,cost=1.1,exit_at=1)])
             s.set_setting('portfolio:owner',dict(positions=pos,updated=t.isoformat()))
             s.put_cache('159516',dict(quote=dict(date='2026-12-15',timestamp=t.isoformat(),price=1,previous=1),bars=bars))
@@ -35,9 +51,9 @@ class TailTests(unittest.TestCase):
         with TemporaryDirectory() as tmp,patch.dict('os.environ',PERSONAL_AGENT_DATA_DIR=tmp):
             s=Store(tmp)
             s.add('159516','半导体设备ETF国泰',True)
-            s.set_setting(KEY,dict(read(s),push_types=['tail']))
+            s.set_setting(KEY,dict(read(s),push_types=['tail','close']))
             t=datetime.fromisoformat('2026-12-16T10:25:00+08:00')
-            late=t.replace(hour=14,minute=49,second=50)
+            late=t.replace(hour=14,minute=50,second=0)
             def price(at,px):
                 s.put_cache('159516',dict(quote=dict(date='2026-12-16',timestamp=at.isoformat(),price=px,previous=1)))
             folder=Path(tmp)/'monitor-state'
@@ -53,8 +69,10 @@ class TailTests(unittest.TestCase):
                 receipt('digest-old','qq',at=t-timedelta(days=1))
                 receipt('digest-failed','qq','rejected')
                 price(late,1.1)
-                self.assertEqual(bulletins(s,late,[])[0]['id'],'tail-2026-12-16')
+                self.assertEqual(bulletins(s,late,[])[0]['id'],'brief-2026-12-16-close')
                 receipt('digest-real','weixin')
+                self.assertEqual(bulletins(s,late,[])[0]['type'],'close')
+                receipt('brief-2026-12-16-close','weixin',at=late)
                 self.assertFalse(bulletins(s,late,[]))
                 s.set_setting('portfolio:owner',dict(positions=[dict(code='159516',exit_at=1)],updated=t.isoformat()))
                 price(t,1.05)
@@ -84,7 +102,7 @@ class TailTests(unittest.TestCase):
             q = dict(date='2026-12-15',timestamp=t.isoformat(),price=1,previous=1)
             s.put_cache('159516',dict(quote=q))
             self.assertFalse(bulletins(s,t,[]))
-            s.set_setting(KEY,dict(read(s),push_types=['tail']))
+            s.set_setting(KEY,dict(read(s),push_types=['tail','close']))
             self.assertFalse(bulletins(s,t.replace(minute=49),[]))
             first=bulletins(s,t,[])
             self.assertIn('不买，卖出需核对今天的持仓',first[0]['text'])

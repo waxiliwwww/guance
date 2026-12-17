@@ -134,6 +134,7 @@ class Proactive:
     def brief_window(self,now):
         if now.weekday()>4 or not policy.read(self.store)['deep']:return None
         for key,(t,_) in policy.BRIEFS.items():
+            if key=='close':continue  # legacy journals remain readable; no post-close report job
             delta=now.hour*60+now.minute-int(t[:2])*60-int(t[3:])
             if 0<=delta<3:return key
     def tick(self,clock=None):
