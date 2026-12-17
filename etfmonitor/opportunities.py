@@ -159,7 +159,9 @@ def review(store,clock):
         stats[source]=dict(pending=len(group)-len(done),count=len(done),
             hit=sum(x['correct'] for x in done)/len(done) if done else None,
             edge=sum(x['directional_edge'] for x in done)/len(done) if done else None)
-    return dict(scan=compact_scan(store,clock),audit=store.setting(KEY+'audit') or {},stats=stats,calls=rows[:12],execution_allowed=False)
+    from .tracked_pipeline import summary,records
+    return dict(studies=[summary(r) for r in records(store)],limit=store.setting('tracked-limit'),
+                scan=compact_scan(store,clock),audit=store.setting(KEY+'audit') or {},stats=stats,calls=rows[:12],execution_allowed=False)
 
 
 def compact_scan(store,clock):
@@ -210,6 +212,8 @@ def tick(m):
     if not m.store.setting('enabled',True):return
     collect(m,clock)
     settle(m,clock)
+    from . import tracked_pipeline
+    tracked_pipeline.tick(m.store,clock)
     pointer=m.store.directory/'profile_research/latest.json'
     if pointer.exists() and (m.store.setting(KEY+'audit') or {}).get('plan')!=json.loads(pointer.read_text())['id']:
         if m.store.setting(KEY+'audit-day')==str(clock.date()):return

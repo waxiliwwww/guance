@@ -1,6 +1,7 @@
 """Advice only. Reuse sealed outcomes and the original close-to-open rules."""
 import json
 import math
+import sqlite3
 import os
 from datetime import datetime
 from pathlib import Path
@@ -18,6 +19,20 @@ def positive(value):
 def release(store, code, day):
     """A statistical pass alone is insufficient. Require a separate reviewed allocation."""
     root = Path(os.environ.get('PERSONAL_AGENT_DATA_DIR') or store.directory/'assistant')/'research-maintenance'
+    from . import tracked_pipeline as pipeline
+    tracked=store.setting(pipeline.tr.KEY+code)
+    if tracked and tracked.get('status')==pipeline.PASSED:
+        from . import research_protocol as protocol,independent_research
+        package=independent_research.read(store.directory)
+        if code in (package.get('future') or {}).get('candidate_by_asset',{}):
+            return None,'原前向计划优先'
+        base=store.directory/'tracked-research'/code
+        plan=pipeline.checked_plan(base,tracked)
+        if day<=plan['request']['end'] or plan['strategy'] not in NAMES:return None,'前向期未结束'
+        with pipeline.closing(protocol.connection()) as db:
+            if not db.execute("SELECT 1 FROM confirmation WHERE selection=? AND attempt=? AND status='confirmed_pass'",
+                              (plan['selection_id'],plan['id'])).fetchone():return None,'前向结果未确认'
+        return reviewed(base/'prospective',plan,plan['strategy'],code,day)
     status = root/'status.json'
     if not status.exists():
         return None, '无已验证策略'
@@ -34,7 +49,11 @@ def release(store, code, day):
         return None, '验证记录不匹配'
     if not plan.get('source') or any(protocol.filehash(Path(__file__).with_name(k))!=v for k,v in plan['source'].items()):
         return None, '策略版本已变化'
-    folder = root/'forward'/plan['id']
+    return reviewed(root/'forward'/plan['id'],plan,strategy,code,day)
+
+
+def reviewed(folder,plan,strategy,code,day):
+    from . import research_protocol as protocol
     receipt = protocol.load(folder/'status.json')
     digest = protocol.filehash(folder/'result.json')
     if receipt['status']!='completed' or receipt['result_sha256']!=digest:
@@ -46,11 +65,12 @@ def release(store, code, day):
     checks = {'positive_base_net','positive_stress_net','stress_profit_factor_gt1',
               'majority_calendar_folds_positive','at_least_30_completed_trades',
               'holding_days_to_weeks','average_win_exceeds_loss','beats_bond'}
+    if 'history' in plan:checks.add('beats_hold')
     if (row['strategy']!=strategy or row['statistical_pass'] is not True
             or not checks.issubset(row['checks']) or not all(v is True for v in row['checks'].values())):
         return None, NAMES[strategy]+'未通过验证'
     stress = row['metrics']['full/True']
-    if stress['trades_count']<plan['minimum_completed_trades']:
+    if stress['trades_count']<max(30,plan['minimum_completed_trades']):
         return None, '独立交易样本不足'
     path = folder/'live-review.json'
     if not path.exists():
@@ -78,8 +98,20 @@ def signal(store, code, strategy, pos, q, owner):
     from . import research_expansion_rules as rules, research_guarded as guarded, research_protocol as p
     root = research_jobs.ResearchJobs(store.directory/'research_jobs').snapshot_root
     m = wf.snapshot(root)
-    data, raw = single._raw(root,m,code)
-    actions = wf.frozen_json(root,m,m['actions'])
+    if code in m['assets']:
+        data, raw = single._raw(root,m,code)
+        actions = wf.frozen_json(root,m,m['actions'])
+    else:
+        from . import tracked_pipeline as pipeline
+        row=store.setting(pipeline.tr.KEY+code)
+        base=store.directory/'tracked-research'/code
+        plan=pipeline.checked_plan(base,row)
+        current=p.load(base/'current.json')
+        if (current['plan']!=plan['id'] or plan['strategy']!=strategy
+                or p.digest(current['data'])!=current['digest']):raise ValueError('行情版本不一致')
+        raw=current['data']['raw']
+        data=dict(code=code,series=dict(raw=raw))
+        actions={code:current['data']['actions']}
     single.validate_actions(raw,actions[code],code)
     if (raw[-1]['date']!=owner['previous_session'] or raw[-1]['date']!=m['cutoff'] or raw[-1]['date']>=q['date']
             or abs(raw[-1]['close']-q['previous'])>.00001 or len(raw)<200
@@ -221,7 +253,7 @@ def decisions(store, watches, now):
             action.update(buy=units,equity_fraction=price*units/equity,cash_fraction=price*units/owner['cash'],buy_price=price,risk_cny=risk,
                           buy_text=f"限价 {price:.3f} 买 {units} 份 · 压力损失估算 {risk:.2f} 元",
                           sell_text='收盘'+exit_rule+'，次日开盘退出')
-        except (KeyError,ValueError,TypeError,OSError,IndexError,ArithmeticError,ImportError):
+        except (KeyError,ValueError,TypeError,OSError,IndexError,ArithmeticError,ImportError,sqlite3.Error):
             action.update(reason='验证资料或交易数据不完整')
     from .tail import recommendation
     for action in out.values():

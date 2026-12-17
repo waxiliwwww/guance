@@ -52,6 +52,9 @@ def tracking(store,include_ended=False):
             item['reason']='核对研判，预计五日'+('跑赢' if r['side']=='strong' else '跑输')+'沪深300ETF（510300）'
         else:
             item['reason']='入选五日相对强度筛选'
+    from .tracked_pipeline import summary,records
+    for record in records(store):
+        if record['code'] in active:active[record['code']]['study']=summary(record)
     return dict(rows=list(active.values()),as_of=scan.get('finished'),partial=scan.get('partial',False),
                 ended={k:v for k,v in ended.items() if k not in active} if include_ended else {})
 

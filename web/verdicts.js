@@ -35,7 +35,16 @@ function discoveryPanel(d,pct){
  const s=d.scan, a=d.audit, labels={screen:'初筛',partial:'初筛（部分覆盖）',agent:'助手判断'};
  const rows=Object.entries(d.stats).filter(([,x])=>x.count||x.pending);
  const names={kama_swing_risk10:'自适应均线控波动',kama_swing_risk10_cool5:'自适应均线控波动＋冷静期',regression_trend:'回归趋势',momentum_acceleration:'动量加速'};
- return (s.date?'<section><h3>ETF 观察 · '+esc(s.date)+' '+esc(s.finished.slice(11,16))+'</h3><p>'+
+ const studies=d.studies||[];
+ const research=studies.length?'<section><h3>策略核验 · '+studies.length+' 只</h3>'+
+  (d.limit?'<p>本批已达 '+esc(String(d.limit))+' 只，暂停新增研究。</p>':'')+
+  '<small>压力成本后收益，与同期持有比较。初筛仅列收益最高的一组。</small>'+
+  studies.map(x=>'<article><strong>'+esc(x.name+'（'+x.code+'）')+'</strong>　'+esc(x.status)+
+   (x.reason!==x.status?' · '+esc(x.reason):'')+
+   (x.through?'<p>前向核对至 '+esc(x.through)+'</p>':'')+
+   (x.stage?'<p>'+esc(x.stage+' · '+names[x.strategy]+' · '+x.start+' 至 '+x.end)+'</p>':'')+
+   (x.trades_count!=null?'<p>策略 '+pct(x.net_return)+(x.hold!=null?'　持有 '+pct(x.hold):'')+'　最大回撤 '+pct(x.max_drawdown)+'　'+x.trades_count+' 笔</p>':'')+'</article>').join('')+'</section>':'';
+ return research+(s.date?'<section><h3>ETF 观察 · '+esc(s.date)+' '+esc(s.finished.slice(11,16))+'</h3><p>'+
    (s.error?esc(s.error):'有效报价 '+s.valid+' 只 · '+(s.partial?'部分覆盖 · ':'')+'近 5 日 / 20 日跑赢沪深300ETF')+'</p>'+
    s.picks.map(x=>'<p><strong>'+esc(x.name+' '+x.code)+'</strong>　'+pct(x.relative5)+' / '+pct(x.relative20)+' · 当时低点 '+esc(String(x.invalidate_below))+'</p>').join('')+'</section>':'')+
   (rows.length?'<details><summary>5 日相对表现 · '+rows.map(([k,x])=>labels[k]+' '+(x.count?x.count+' 条，命中 '+pct(x.hit):'待核对 '+x.pending+' 条')).join(' · ')+'</summary><p>下一交易日开盘到第 5 日收盘，比较 510300。看弱取反，未扣费。</p>'+

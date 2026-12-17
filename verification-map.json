@@ -556,6 +556,12 @@
       "timeout": 90
     },
     {
+      "id": "tracked-pipeline",
+      "inputs": ["etfmonitor/tracked_research.py","etfmonitor/tracked_pipeline.py","etfmonitor/opportunities.py","tests/test_tracked_pipeline.py","tests/test_opportunities.py","etfmonitor/live_advice.py"],
+      "command": ["{python}","-m","unittest","tests.test_tracked_pipeline","tests.test_opportunities"],
+      "timeout": 60
+    },
+    {
       "id": "live-advice",
       "inputs": ["etfmonitor/live_advice.py", "etfmonitor/tail.py", "tests/test_tail.py", "tests/test_live_advice.py"],
       "command": ["{python}", "-m", "unittest", "tests.test_live_advice", "tests.test_tail"],

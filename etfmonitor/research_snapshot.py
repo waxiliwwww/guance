@@ -124,6 +124,23 @@ def _ratio_tolerance(event):
     return .5 * 10 ** -len(right.split('.')[1]) / float(left) + 1e-10
 
 
+# Only exact, separately checked fund announcements may extend a snapshot.
+REVIEWED = {
+    ('511010','2026-12-22'): (
+        dict(record='2026-12-21', ex='2026-12-22', pay='2026-12-25', cash_per_share=1.1084),
+        'https://qcloud.fund.eastmoney.com/gonggao/511010,AN202612161832795805.html')
+}
+
+
+def add_reviewed(code, old_cutoff, known, observed):
+    for event in observed.get('dividends',[]):
+        key=(code,event['ex'])
+        if (key in REVIEWED and event==REVIEWED[key][0] and old_cutoff<event['ex']
+                and not any(d['ex']==event['ex'] for d in known['dividends'])):
+            known['dividends'].insert(0,dict(event))
+            observed.setdefault('reviewed_announcements',[]).append(REVIEWED[key][1])
+
+
 def _action_issues(known, observed):
     if (observed.get('complete') is not True or not isinstance(observed.get('content'), str)
             or not observed.get('source') or any(not isinstance(observed.get(k), list) for k in ('dividends', 'splits'))):
@@ -228,6 +245,7 @@ def update_snapshot(source_snapshot, versions_root, *, codes=None, now=None,
             action = action_provider(code, asset=copy.deepcopy(asset), now=now)
             if isinstance(action.get('content'), str):
                 action['content_sha256'] = _hash(action['content'].encode('utf-8'))
+            add_reviewed(code,old_cutoff,known[code],action)
             entry['actions'] = copy.deepcopy(action)
             for detail in _action_issues(known[code], action):
                 issues.append(dict(status='needs_action_review', code=code, detail=detail))
@@ -285,6 +303,8 @@ def update_snapshot(source_snapshot, versions_root, *, codes=None, now=None,
     for name, raw in frozen.items():
         destination = _child(stage.resolve(), name); destination.parent.mkdir(parents=True, exist_ok=True); destination.write_bytes(raw)
     updated = copy.deepcopy(manifest)
+    if any(e['actions'].get('reviewed_announcements') for e in evidence.values()):
+        (stage / manifest['actions']).write_bytes(_json(known))
     for code, data in revised.items():
         asset = updated['assets'][code]; data['updated_from_manifest_sha256'] = parent_hash
         content = _json(data); (stage / asset['file']).write_bytes(content)
