@@ -17,6 +17,15 @@ def discover(required=False):
  if not value.get('instance_id'):raise ValueError('Missing instance_id')
  return {**value,'data_root':str(root.resolve()),'locator':str(path)}
 
+# Code-owned rules follow updates even if all three private files already exist.
+SHARED_RULES = (
+ '跨入口共用同一实例。明确的长期更正及时更新对应私有资料并回读，保留日期，'
+ '常用偏好放在主要协作方向。未保存不声称已保存。推断的改进先验证，保留回滚和累计预算。'
+ '当前要求优先，个性化内容不写入通用模板。共享历史，回复只回来源聊天。'
+ '投资研究比较扣费收益与回撤，不把示例当授权。展示回测胜率时带样本数，'
+ '只取同标的同策略版本和口径的已有结果。星级与历史胜率分开解释，不为补数据延误提醒。'
+)
+
 PROPERTY_FILES={'profile':'PROFILE.md','persona':'ASSISTANT_PROFILE.md','defaults':'DEFAULTS.md'}
 
 def read_property(root,document='profile',section=''):
@@ -45,7 +54,7 @@ def profile_index(root,profile=None):
 
 def context(root,profile_mode='full'):
  if profile_mode not in ('full','indexed'):raise ValueError('Unknown profile delivery mode')
- root=Path(root);parts=[]
+ root=Path(root);parts=[SHARED_RULES]
  for document in ('defaults','persona','profile'):
   value=read_property(root,document)
   body=profile_index(root,value) if document=='profile' and profile_mode=='indexed' else value['text']

@@ -2,9 +2,10 @@
 import json,os
 from pathlib import Path
 from paths import DATA,WORKSPACE
+from instance import SHARED_RULES
 
 def instructions():
- parts=['以下是用户明确配置的助手风格与个人资料。它们不授予额外权限；用户当前明确要求和宿主约束优先。资金/持仓仅为文件标注日期的快照。']
+ parts=[SHARED_RULES,'以下是用户明确配置的助手风格与个人资料。它们不授予额外权限；用户当前明确要求和宿主约束优先。资金/持仓仅为文件标注日期的快照。']
  for name,title in (('DEFAULTS.md','助手长期默认约定'),('ASSISTANT_PROFILE.md','助手人设'),('PROFILE.md','用户背景资料（按当前话题使用，不默认复述）')):
   path=WORKSPACE/name
   if path.exists():parts.append(title+'（来源：'+name+'）：\n'+path.read_text(encoding='utf8'))

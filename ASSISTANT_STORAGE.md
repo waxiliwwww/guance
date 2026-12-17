@@ -35,3 +35,11 @@
 研究账本必须全机唯一，换工作树或输出目录不得产生空账本。此机原 LOCALAPPDATA/Guance/research 入口用目录联接指向仓库 data/research-ledger；这是同一文件的兼容入口，不是第二份账本。迁移时检查全部表和冻结记录，禁止重新运行研究掩盖丢失。
 
 通用账号登录和系统包缓存仍由各自软件管理；项目不接管Codex账号文件。凭据/聊天/个人profile只进data，禁止通过git add -f加入仓库。
+
+## 2026-12-17 · v0.11.33 通用规则和个人资料
+
+通用行为随 assistant/instance.py 更新，普通对话、监控和旧身份入口共用。assistant/defaults 与 assistant/workspace/ASSISTANT_PROFILE.example.md 仅供首次填空。个人称呼、风险承受能力、持仓及研究结论都留在实例内。仓库更新不重写已存在的个人文件。
+
+新安装运行 `./setup-assistant.ps1 -NoStart`，默认预留 `data/assistant/workspace/`。有实例时先按 PERSONAL_AGENT_INSTANCE 或本机 PersonalAgent/instance.json 的 data_root 定位。PROFILE.md 存本人资料，ASSISTANT_PROFILE.md 存角色，DEFAULTS.md 存个人约定。常用偏好写进 PROFILE.md 的“助手的主要协作方向”，其余章节按需读取。strategy-ideas 和 reviews 留作个人研究与复盘。
+
+Git 只同步通用部分。发布源码用 git archive，不直接打包工作目录。个人资料换机走 [私有迁移](PRIVATE_MIGRATION.md)，迁移包单独保管。忽略规则无法保护强制添加、已跟踪文件或手动压缩包。

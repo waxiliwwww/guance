@@ -34,11 +34,29 @@ class StorageTests(unittest.TestCase):
     config=dialogue.configure(root,{'key':'owner-default'}, {'instructions':context(root)})
     self.assertTrue(config['continue_goals'])
     self.assertEqual(config['provider_options']['model_instructions_file'],str(root/'dialogue/conversation-base.md'))
-    self.assertIn('恋恋',config['instructions']);self.assertIn('用户背景',config['instructions'])
+    self.assertIn('助手角色',config['instructions']);self.assertIn('用户背景',config['instructions'])
     private=root/'dialogue/conversation-base.md';private.write_text('my custom base')
     disabled=root/'agent-runtime/dialogue.json';disabled.write_text('{"version":1,"enabled":false}')
     prepare_workspace.prepare(root)
     self.assertEqual(private.read_text(),'my custom base');self.assertEqual(dialogue.load(root),{})
+ def test_private_properties_survive_update_and_both_session_modes(self):
+  import dialogue,instance
+  with tempfile.TemporaryDirectory() as t:
+   root=Path(t);w=root/'workspace'
+   prepare_workspace.prepare(root)
+   fresh=instance.context(root)
+   for value in ('恋恋','主人','巫女'):
+    self.assertNotIn(value,fresh+(root/'dialogue/examples.md').read_text('utf8')+(root/'dialogue/conversation-base.md').read_text('utf8'))
+   records={'PROFILE.md':'## 助手的主要协作方向\nLOCAL_ONLY\n## 资金与持仓快照\nPRIVATE_DETAIL',
+            'DEFAULTS.md':'LOCAL_RULE','ASSISTANT_PROFILE.md':'LOCAL_PERSONA'}
+   for name,value in records.items():(w/name).write_bytes(value.encode())
+   prepare_workspace.prepare(root)
+   for name,value in records.items():self.assertEqual((w/name).read_bytes(),value.encode())
+   for key in ('owner-default','guance-monitor'):
+    text=dialogue.context_for_session(root,{'key':key})
+    for value in ('LOCAL_ONLY','LOCAL_PERSONA','LOCAL_RULE',instance.SHARED_RULES):
+     self.assertIn(value,text)
+    self.assertEqual('PRIVATE_DETAIL' in text,key=='guance-monitor')
  def test_installer_bootstraps_missing_instance_without_host_skill_or_private_data(self):
   import json,os,subprocess
   with tempfile.TemporaryDirectory() as t:

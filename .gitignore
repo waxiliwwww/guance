@@ -5,3 +5,14 @@ __pycache__/
 /.venv/
 /assistant/node_modules/
 # data/assistant/ contains private profile, conversations, credentials and runtime state.
+
+# Private instance files accidentally copied outside data/
+PROFILE.md
+DEFAULTS.md
+ASSISTANT_PROFILE.md
+!assistant/defaults/PROFILE.md
+!assistant/defaults/DEFAULTS.md
+/instance.json
+/assistant/instance.json
+/assistant/workspace/strategy-ideas/
+/assistant/workspace/reviews/
