@@ -27,6 +27,7 @@ class TailTests(unittest.TestCase):
             self.assertIn('五日到期，相对沪深300ETF（510300）-1.00',pool_update(s,later)[1][-1])
             row=dict(name='通信ETF华夏',code='515050',live=dict(reason='无已验证策略',sell_text='未持有'))
             self.assertNotIn('★',action_lines([row])[0])
+            self.assertEqual(len(action_lines([row,dict(row,name='半导体设备ETF国泰',code='159516')])),2)
             row['live']['reason']='已偏离开盘价，不追'
             self.assertTrue(action_lines([row])[0].startswith('通信ETF华夏（515050） ★★☆☆☆'))
 
@@ -40,7 +41,7 @@ class TailTests(unittest.TestCase):
             s.put_cache('159516',dict(quote=dict(date='2026-12-17',open=.99,previous=1,timestamp=t.isoformat())))
             self.assertFalse(bulletins(s,t.replace(minute=15),[]))
             msg=bulletins(s,t,[])[0]
-            self.assertIn('竞价 0.990',msg['text'])
+            self.assertIn('竞价 -1.00%',msg['text'])
             self.assertIn('开盘复核',msg['text'])
             self.assertEqual(msg,bulletins(s,t.replace(second=25),[])[0])
             self.assertFalse(bulletins(s,t.replace(hour=15,minute=10),[]))
@@ -62,8 +63,8 @@ class TailTests(unittest.TestCase):
             s.set_setting('portfolio:owner',dict(positions=pos,updated=t.isoformat()))
             s.put_cache('159516',dict(quote=dict(date='2026-12-15',timestamp=t.isoformat(),price=1,previous=1),bars=bars))
             msg=bulletins(s,t,[])[0]['text']
-            self.assertIn('已触及 1.000，卖出可卖份额',msg)
-            self.assertIn('★☆☆☆☆',msg)
+            self.assertIn('已触及退出线 +0.00%，先核对可卖份额',msg)
+            self.assertNotIn('★',msg)
             self.assertNotIn('不减仓',msg)
 
     def test_intraday_receipts_and_fallback(self):
@@ -97,12 +98,14 @@ class TailTests(unittest.TestCase):
                 self.assertEqual(bulletins(s,late,[])[0]['type'],'close')
                 receipt('brief-2026-12-16-close','weixin',at=late)
                 self.assertFalse(bulletins(s,late,[]))
-                s.set_setting('portfolio:owner',dict(positions=[dict(code='159516',exit_at=1)],updated=t.isoformat()))
+                s.set_setting('portfolio:owner',dict(positions=[dict(code='159516',quantity=300,available=300,exit_at=1)],updated=t.isoformat()))
                 price(t,1.05)
                 self.assertFalse(bulletins(s,t,[]))
                 price(t,1)
                 alert=bulletins(s,t,[])[0]
                 self.assertIn('实盘建议 · 盘中',alert['text'])
+                self.assertIn('半导体设备ETF国泰（159516） ★★★★★',alert['text'])
+                self.assertIn('清仓',alert['text'])
                 self.assertEqual(bulletins(s,t,[])[0],alert)
                 receipt(alert['id'],'qq')
                 db.execute("DELETE FROM delivery WHERE id='digest-real'")
@@ -111,7 +114,7 @@ class TailTests(unittest.TestCase):
                 price(late,1.05)
                 self.assertFalse(bulletins(s,late,[]))
                 price(late,1)
-                s.set_setting('portfolio:owner',dict(positions=[dict(code='159516',exit_at=1.02)],updated=late.isoformat()))
+                s.set_setting('portfolio:owner',dict(positions=[dict(code='159516',quantity=300,available=300,exit_at=1.02)],updated=late.isoformat()))
                 self.assertNotEqual(bulletins(s,late,[])[0]['id'],alert['id'])
 
     def test_once_and_journal(self):

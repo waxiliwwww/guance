@@ -27,44 +27,56 @@ def evidence(prior, price, previous):
 
 
 def recommendation(a):
-    # Buy-side opinion only. Neither volatility nor an unvalidated signal is a probability.
-    if a.get('sell') or a.get('reason')=='个人退出计划优先':return '★☆☆☆☆ 不宜买入'
-    if a.get('buy'):return '★★★★☆ 建议买入'
-    if a.get('reason')=='已偏离开盘价，不追':return '★★☆☆☆ 不建议追价'
+    # Strength of the stated action, never a forecast of its success rate.
+    if a.get('sell') and a.get('reason')=='个人退出计划优先':return '★★★★★'
+    if a.get('sell') or a.get('buy'):return '★★★★☆'
+    if a.get('reason')=='已偏离开盘价，不追':return '★★☆☆☆ 不追价'
     return ''
+
+
+def move(price,previous):
+    return f'{price/previous-1:+.2%}' if price and previous and previous>0 else ''
+
+
+def amount_text(value):
+    return f'约 {value/10000:.2f} 万元' if value>=10000 else f'约 {value:,.0f} 元'
 
 
 def action_lines(rows):
     lines=[]
-    pending={}
     for row in rows:
         a=row['live']
         name=f"{row['name']}（{row['code']}）"
-        trigger=a.get('buy_price') or a.get('sell_price')
-        change=f" · 较昨收 {trigger/a['previous']-1:+.2%}" if trigger and a.get('previous') else ''
-        if rating:=recommendation(a):
-            name+=' '+rating
+        if rating:=recommendation(a):name+=' '+rating
+        previous=a.get('previous')
         if a.get('buy'):
             units=a['buy']
             amount=a['buy_price']*units
-            pct=f" · 可用现金的{a['cash_fraction']:.1%}" if a.get('cash_fraction') else ''
-            lines.append(f"{name}\n限价 {a['buy_price']:.3f} 买 {units:,} 份，约 {amount:,.0f} 元{pct}{change}\n"
-                         f"{a['reason']}，压力损失约 {a['risk_cny']:,.0f} 元。{a['sell_text']}")
+            ratio=a.get('equity_fraction')
+            weight=f"{ratio*10:.2f}".rstrip('0').rstrip('.')+'成仓' if ratio else ''
+            change=move(a['buy_price'],previous)
+            lines.append(f"{name}\n较昨收 {change} 限价买入{weight}，{amount_text(amount)}（{units:,} 份），不追价。\n"
+                         f"{a['reason']}。{a['sell_text']}")
         elif a.get('sell'):
             units=a['sell']
-            pct=f"减仓 {a['sell_fraction']:.0%}，" if a.get('sell_fraction') else ''
-            price=row['price']
-            lines.append(f"{name}\n{a['reason']} · {a['sell_price']:.3f} 元{change}\n"
-                         f"{pct}卖 {units:,} 份，按 {price:.3f} 元约 {price*units:,.0f} 元")
-        elif a.get('sell_price') or '触发退出' in a['sell_text'] or '达到退出价' in a['sell_text']:
-            lines.append(f"{name}\n不买。{a['sell_text']}{change}")
+            pct='清仓' if a.get('sell_fraction')==1 else f"减仓 {a['sell_fraction']:.1%}" if a.get('sell_fraction') else '卖出'
+            change=move(row['price'],previous)
+            trigger='当前'
+            if a['reason']=='个人退出计划优先':
+                trigger='已触及退出线 '+move(a['sell_price'],previous)+'，当前'
+            lines.append(f"{name}\n{trigger}较昨收 {change}，{pct}，{amount_text(row['price']*units)}（{units:,} 份）。\n{a['reason']}")
         else:
             sell=a['sell_text']
             label={'未持有':'空仓观望','未触发退出，不卖':'持仓不动，不加仓',
                    '未核实今日持仓':'不买，卖出需核对今天的持仓','无已验证卖点':'不加仓，暂无策略卖点'}.get(sell,'不买，'+sell)
-            pending.setdefault(label,[]).append(name)
-    for label,names in pending.items():
-        lines.append('\n'.join(names)+'\n'+label)
+            if a.get('sell_price'):
+                threshold=move(a['sell_price'],previous)
+                if '已触及' in sell:label=f'已触及退出线 {threshold}，先核对可卖份额'
+                else:label='不买。'+(sell.replace(f"{a['sell_price']:.3f}",'昨收 '+threshold) if threshold else '退出线待核对昨收')
+            reason=a['reason']
+            if reason=='无已验证策略':reason='暂无通过验证的入场策略'
+            if reason=='已偏离开盘价，不追':reason=''
+            lines.append(name+'\n'+label+('。'+reason if reason else ''))
     return lines
 
 
@@ -72,10 +84,6 @@ def format_call(stamp, rows, missing, verified=False):
     lines=[stamp+' 实盘建议 · 尾盘']
     if rows and all('live' in r for r in rows):
         lines.extend(action_lines(rows))
-        if all('未完成独立验证' in r['live']['reason'] or r['live']['reason']=='无已验证策略' for r in rows):
-            lines.append('没有通过验证的买价，今天买入 0 份。')
-        elif not any(r['live'].get('sell') or r['live'].get('buy') for r in rows):
-            lines.extend(dict.fromkeys(r['live']['reason'] for r in rows if not r['live'].get('sell_price')))
     elif rows:
         lines.append('缺少实盘计划，不给买卖指令。')
     if missing:
@@ -124,13 +132,13 @@ def decision(store, now, *, scheduled=True, alerts=True):
     watches=store.watches()
     advice=decisions(store,watches,now)
     if opening:
-        active=[w for w in watches if w['enabled'] and (advice[w['code']]['buy'] or
+        active=[w for w in watches if w['enabled'] and advice[w['code']].get('previous') and (advice[w['code']]['buy'] or
                 (advice[w['code']]['sell'] and advice[w['code']]['reason']!='个人退出计划优先'))]
         if active and not any(a['reason']=='个人退出计划优先' for a in advice.values()):
             identity='trade-open-'+day
             key='intraday:'+identity
             lines=[now.strftime('%H:%M')+' 实盘建议',*action_lines([
-                dict(name=w['name'],code=w['code'],price=advice[w['code']].get('buy_price') or advice[w['code']]['sell_price'],
+                dict(name=w['name'],code=w['code'],price=advice[w['code']]['quote_price'],
                      live=advice[w['code']]) for w in active])]
             record=dict(created=now.isoformat(),identity=identity,text='\n'.join(lines),
                         quotes=[dict(code=w['code'],name=w['name'],price=advice[w['code']].get('buy_price') or
@@ -171,7 +179,7 @@ def decision(store, now, *, scheduled=True, alerts=True):
             valid[-1].update(confirm=level,floor=p['value']-p['width'])
     # Merge an exit at 14:50 into that report. A later new exit still has its own key.
     for row in valid:
-        if not row.get('sell'):
+        if not row.get('sell') or not row['live'].get('sell') or not row['live'].get('previous'):
             continue
         identity=f"trade-alert-{day}-{row['code']}-{row['exit_at']}"
         key='intraday:'+identity
@@ -211,7 +219,7 @@ def decision(store, now, *, scheduled=True, alerts=True):
         ref=opening.get('prices',{}).get(row['code'])
         stop=row['live'].get('sell_price')
         if ref and stop and (ref['price']<=stop)!=(row['price']<=stop):
-            text+=f"\n{row['name']}（{row['code']}）竞价 {ref['price']:.3f} → 现在 {row['price']:.3f}，"+('已到退出线。' if row['price']<=stop else '已回到退出线上方。')
+            text+=f"\n{row['name']}（{row['code']}）竞价 {move(ref['price'],ref['previous'])} → 现在 {move(row['price'],ref['previous'])}，"+('已到退出线。' if row['price']<=stop else '已回到退出线上方。')
     from .dashboard import pool_update
     pool,changes=pool_update(store,now)
     record=dict(created=now.isoformat(),quotes=valid,text='\n'.join([text,*changes]),focus=focus,pool=pool)

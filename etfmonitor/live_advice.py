@@ -129,6 +129,20 @@ def size(cfg, stress, price, cash, target):
     return lots*100,round(lots*100*price*loss,2)
 
 
+def account_equity(store,owner,now):
+    total=owner['cash']
+    for pos in owner.get('positions',[]):
+        data=store.cache(pos['code']) or {}
+        q=data.get('quote') or {}
+        if (q.get('date')!=now.date().isoformat() or q.get('code',pos['code'])!=pos['code']
+                or q.get('stale') or q.get('refresh_error') or data.get('quote_error') or data.get('stale')
+                or not positive(q.get('price')) or not positive(pos.get('quantity'))
+                or not q.get('timestamp') or not 0<=(now-datetime.fromisoformat(q['timestamp'])).total_seconds()<=120):
+            return None
+        total+=q['price']*pos['quantity']
+    return total
+
+
 def decisions(store, watches, now):
     day=now.date().isoformat()
     owner=store.setting('portfolio:owner') or {}
@@ -149,7 +163,7 @@ def decisions(store, watches, now):
                    and positive(q.get('price')) and q.get('timestamp')
                    and 0<=(now-datetime.fromisoformat(q['timestamp'])).total_seconds()<=120)
             if fresh and positive(q.get('previous')):
-                action['previous']=q['previous']
+                action.update(previous=q['previous'],quote_price=q['price'])
             if pos and pos.get('exit_at'):
                 stop=pos['exit_at']
                 qty=pos.get('available')
@@ -192,6 +206,10 @@ def decisions(store, watches, now):
             if q['price']!=price:
                 action.update(reason='已偏离开盘价，不追')
                 continue
+            equity=account_equity(store,owner,now)
+            if not positive(equity) or not action.get('previous'):
+                action.update(reason='待核对账户总资产和昨收')
+                continue
             units,risk=size(cfg,stress,price,cash,target)
             if not units:
                 action.update(reason='可用现金或风险额度不足一手')
@@ -200,7 +218,7 @@ def decisions(store, watches, now):
             exit_rule={'regression_trend':'斜率转负、跌破20日指数均线或满30日',
                        'momentum_acceleration':'10日动量转负、跌破20日指数均线、触发保护线或满20日'}.get(
                            cfg['strategy'],'跌破自适应均线、触发保护线或满20日')
-            action.update(buy=units,cash_fraction=price*units/owner['cash'],buy_price=price,risk_cny=risk,
+            action.update(buy=units,equity_fraction=price*units/equity,cash_fraction=price*units/owner['cash'],buy_price=price,risk_cny=risk,
                           buy_text=f"限价 {price:.3f} 买 {units} 份 · 压力损失估算 {risk:.2f} 元",
                           sell_text='收盘'+exit_rule+'，次日开盘退出')
         except (KeyError,ValueError,TypeError,OSError,IndexError,ArithmeticError,ImportError):

@@ -214,7 +214,7 @@ def format_brief(store,day,key,r):
 
 def opening_note(store,now):
     """Use the precomputed close review plus today's auction, never yesterday's open."""
-    from .tail import action_lines
+    from .tail import action_lines,move
     from .live_advice import decisions
 
     import json
@@ -247,28 +247,18 @@ def opening_note(store,now):
     if len(prices)<len(rows) and now.strftime('%H:%M:%S')<'09:25:45':return
     if not prices and not any((store.cache(w['code']).get('quote') or {}).get('date')==day for w in watches):return
     lines=['09:25 开盘计划']
-    if all('未完成独立验证' in a['reason'] or a['reason']=='无已验证策略' for a in actions.values()):
-        lines+=action_lines(rows)
-        lines.append('没有通过验证的买价，今天买入 0 份。')
-    else:
-        for r in rows:
-            mark=prices.get(r['code'])
-            a=r['live']
-            if a.get('sell_price'):continue
-            if mark and a['reason'] in ('仅按开盘信号执行，不追价','等待当日持仓和有效开盘报价'):
-                lines.append(f"{instrument_label(r)} 竞价 {mark['price']:.3f}，09:30 仅按开盘价核对信号，偏离开盘价或未收到买入份额就不买。")
-            else:
-                lines.append(f"{instrument_label(r)} 不买，{a['reason']}。")
-        lines.extend(action_lines([r for r in rows if r['live'].get('sell_price')]))
     for row in rows:
-        code=row['code']
-        mark=prices.get(code)
-        stop=row['live'].get('sell_price')
-        if not mark or not stop:continue
-        price=mark['price']
-        distance=price/stop-1
-        note='已到退出线，开盘复核可卖份额' if distance<=0 else f'高于退出线 {distance:.1%}'
-        lines.append(f"{instrument_label(row)} 竞价 {price:.3f}，{note}。")
+        mark=prices.get(row['code'])
+        a=row['live']
+        if mark:a['previous']=mark['previous']
+        stop=a.get('sell_price')
+        if mark and not stop and a['reason'] in ('仅按开盘信号执行，不追价','等待当日持仓和有效开盘报价'):
+            lines.append(f"{instrument_label(row)} 竞价 {move(mark['price'],mark['previous'])}，09:30 仅按开盘价核对信号，偏离开盘价或未收到买入份额就不买。")
+            continue
+        lines+=action_lines([row])
+        if mark and stop:
+            note='已到退出线，开盘复核可卖份额' if mark['price']<=stop else '未到退出线'
+            lines.append(f"竞价 {move(mark['price'],mark['previous'])}，{note}。")
     if len(prices)<len(rows):lines.append('部分竞价未更新，等开盘报价。' if prices else '竞价未更新，等开盘报价。')
     focus=(pre.get('thread') or {}).get('focus',[])
     from .dashboard import pool_update
@@ -298,16 +288,5 @@ def bulletins(store,now,jobs):
         if record and fresh(record['created']):
             kind='tail' if record.get('identity') else 'close'
             out.append(dict(id=record.get('identity',f'brief-{day}-close'),type=kind,text=record['text']))
-    if not store.setting('assistant:monitor',{}).get('enabled'):return out
-    for j in jobs:
-        k=j['kind']
-        if k in BRIEFS or k not in types or j['status']!='complete' or not fresh(j['finished']) or j['created']<since or j['expires']<=now.isoformat():continue
-        result=j['result'] or {}
-        line=(result.get('analysis') or '').strip().split('。')[0].split('\n')[0].strip('* ')
-        if not line or any(s in line for s in ('stale=', 'get_quote','冻结','PushPlus','timestamp=',
-                  '买入','卖出','补仓','减仓','加仓','建仓','清仓','止损','仓位','满仓','下单')):continue
-        event=j.get('source_event') or {}
-        item=next((w for w in store.watches() if w['code']==event.get('code')),event) if k!='observation' else {}
-        title='定时研判' if k=='observation' else '事件研判 '+instrument_label(item)
-        out.append(dict(id='digest-'+j['id'],type=k,text=j['created'][11:16]+' '+title+'\n'+line[:90]+('…' if len(line)>90 else '')))
+    # Observations stay in the journal. Only structured orders can interrupt the user.
     return out

@@ -99,8 +99,7 @@ class Tests(unittest.TestCase):
                  expires=(self.now+timedelta(minutes=10)).isoformat(),status='complete',
                  result=dict(analysis='价格回升。冻结日志'),source_event=dict(code='159516'))
         msgs=bulletins(self.m.store,self.now,[job])
-        self.assertEqual(len(msgs),1)
-        self.assertTrue(msgs[0]['text'].endswith('价格回升'))
+        self.assertEqual(msgs,[])  # observation stays in the dashboard
         job['result']['analysis']='买入123份'
         self.assertEqual(bulletins(self.m.store,self.now,[job]),[])
         self.m.configure(dict(channels=[]))

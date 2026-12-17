@@ -83,7 +83,7 @@ const decisionPage=(()=>{
   const live=w?.live;
   if(live)html+='<h3>实盘建议</h3>'+(live.rating?'<strong>'+esc(w.name)+'（'+esc(w.code)+'） '+esc(live.rating)+'</strong>':'')+line('买',live.buy_text)+line('卖',live.sell_text)+line('依据',live.reason);
   const tracked=state.tracking?.rows?.find(r=>r.code===w.code);
-  if(tracked?.reason)html+=line('入选',tracked.reason)+line('五日跟踪',(tracked.sessions?.[4]?.slice(5)||'第5日')+' 收盘核对表现，入选不触发买卖');
+  if(tracked?.reason)html+=line('入选',tracked.reason)+line('五日跟踪',(tracked.sessions?.[4]?.slice(5)||'第5日')+' 收盘核对是否跑赢沪深300ETF（510300）。跑赢也不自动转实盘，须单独登记策略并通过独立验证和风险审核。');
   if(!live&&w?.owner_exit>0&&w.data?.quote?.date===state.server_time.slice(0,10))
    html+='<h3>我的退出计划</h3>'+line('盘中卖出','价格 ≤ '+w.owner_exit.toFixed(3));
   if(s&&!live){
