@@ -7,6 +7,29 @@ from etfmonitor.daily import journal
 
 
 class TailTests(unittest.TestCase):
+    def test_pool_and_ratings(self):
+        from etfmonitor.opportunities import register,calls
+        from etfmonitor.dashboard import pool_update
+        from etfmonitor.tail import action_lines
+        with TemporaryDirectory() as tmp:
+            s=Store(tmp)
+            t=datetime.fromisoformat('2026-12-17T09:25:05+08:00')
+            register(s,'partial',t.isoformat(),'515050','strong','fixture')
+            s.set_setting('fixture',dict(picks=[dict(code='515050',name='通信ETF华夏',relative5=.03,relative20=.06)]))
+            pool,changes=pool_update(s,t)
+            self.assertIn('通信ETF华夏（515050）',changes[-1])
+            self.assertIn('跑赢',changes[-1])
+            s.set_setting('opening:v1:2026-12-17',dict(pool=pool,created=t.isoformat()))
+            later=t.replace(hour=14)
+            self.assertEqual(pool_update(s,later)[1],[])
+            key,row=calls(s)[0]
+            s.set_setting(key,dict(row,outcome=dict(change=.02,benchmark=.03)))
+            self.assertIn('五日到期，相对沪深300ETF（510300）-1.00',pool_update(s,later)[1][-1])
+            row=dict(name='通信ETF华夏',code='515050',live=dict(reason='无已验证策略',sell_text='未持有'))
+            self.assertNotIn('★',action_lines([row])[0])
+            row['live']['reason']='已偏离开盘价，不追'
+            self.assertTrue(action_lines([row])[0].startswith('通信ETF华夏（515050） ★★☆☆☆'))
+
     def test_opening_auction_and_no_close(self):
         with TemporaryDirectory() as tmp:
             s=Store(tmp)

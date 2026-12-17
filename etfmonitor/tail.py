@@ -31,7 +31,7 @@ def recommendation(a):
     if a.get('sell') or a.get('reason')=='个人退出计划优先':return '★☆☆☆☆ 不宜买入'
     if a.get('buy'):return '★★★★☆ 建议买入'
     if a.get('reason')=='已偏离开盘价，不追':return '★★☆☆☆ 不建议追价'
-    return '★★★☆☆ 不评价'
+    return ''
 
 
 def action_lines(rows):
@@ -42,37 +42,29 @@ def action_lines(rows):
         name=f"{row['name']}（{row['code']}）"
         trigger=a.get('buy_price') or a.get('sell_price')
         change=f" · 较昨收 {trigger/a['previous']-1:+.2%}" if trigger and a.get('previous') else ''
-        if a.get('buy') or a.get('sell') or a.get('sell_price'):
-            name+=' '+recommendation(a)
+        if rating:=recommendation(a):
+            name+=' '+rating
         if a.get('buy'):
             units=a['buy']
             amount=a['buy_price']*units
             pct=f" · 可用现金的{a['cash_fraction']:.1%}" if a.get('cash_fraction') else ''
-            lines.append(f"{name} 限价 {a['buy_price']:.3f} 买 {units:,} 份，约 {amount:,.0f} 元{pct}{change}\n"
+            lines.append(f"{name}\n限价 {a['buy_price']:.3f} 买 {units:,} 份，约 {amount:,.0f} 元{pct}{change}\n"
                          f"{a['reason']}，压力损失约 {a['risk_cny']:,.0f} 元。{a['sell_text']}")
         elif a.get('sell'):
             units=a['sell']
             pct=f"减仓 {a['sell_fraction']:.0%}，" if a.get('sell_fraction') else ''
             price=row['price']
-            lines.append(f"{name} {a['reason']} · {a['sell_price']:.3f} 元{change}\n"
+            lines.append(f"{name}\n{a['reason']} · {a['sell_price']:.3f} 元{change}\n"
                          f"{pct}卖 {units:,} 份，按 {price:.3f} 元约 {price*units:,.0f} 元")
         elif a.get('sell_price') or '触发退出' in a['sell_text'] or '达到退出价' in a['sell_text']:
-            lines.append(f"{name} 不买。{a['sell_text']}{change}")
+            lines.append(f"{name}\n不买。{a['sell_text']}{change}")
         else:
             sell=a['sell_text']
             label={'未持有':'空仓观望','未触发退出，不卖':'持仓不动，不加仓',
                    '未核实今日持仓':'不买，卖出需核对今天的持仓','无已验证卖点':'不加仓，暂无策略卖点'}.get(sell,'不买，'+sell)
             pending.setdefault(label,[]).append(name)
     for label,names in pending.items():
-        if len(names)==len(rows) and len(rows)>1:
-            lines.append(f'跟踪的 {len(names)} 只均{label}')
-        else:
-            lines.append('、'.join(names)+' · '+label)
-    if pending:
-        ratings=list(dict.fromkeys(recommendation(row['live']) for row in rows if not any(row['live'].get(k) for k in ('buy','sell','sell_price'))))
-        if len(ratings)==1:lines.append('买入评级 '+ratings[0])
-        else:
-            lines.extend(f"{r['name']}（{r['code']}） "+recommendation(r['live']) for r in rows if not any(r['live'].get(k) for k in ('buy','sell','sell_price')))
+        lines.append('\n'.join(names)+'\n'+label)
     return lines
 
 
@@ -81,7 +73,7 @@ def format_call(stamp, rows, missing, verified=False):
     if rows and all('live' in r for r in rows):
         lines.extend(action_lines(rows))
         if all('未完成独立验证' in r['live']['reason'] or r['live']['reason']=='无已验证策略' for r in rows):
-            lines.append('近期策略 · 入场规则还在验证，不追涨、不补仓。')
+            lines.append('没有通过验证的买价，今天买入 0 份。')
         elif not any(r['live'].get('sell') or r['live'].get('buy') for r in rows):
             lines.extend(dict.fromkeys(r['live']['reason'] for r in rows if not r['live'].get('sell_price')))
     elif rows:
@@ -220,7 +212,9 @@ def decision(store, now, *, scheduled=True, alerts=True):
         stop=row['live'].get('sell_price')
         if ref and stop and (ref['price']<=stop)!=(row['price']<=stop):
             text+=f"\n{row['name']}（{row['code']}）竞价 {ref['price']:.3f} → 现在 {row['price']:.3f}，"+('已到退出线。' if row['price']<=stop else '已回到退出线上方。')
-    record=dict(created=now.isoformat(),quotes=valid,text=text,focus=focus)
+    from .dashboard import pool_update
+    pool,changes=pool_update(store,now)
+    record=dict(created=now.isoformat(),quotes=valid,text='\n'.join([text,*changes]),focus=focus,pool=pool)
     with store.connect() as db:
         db.execute('INSERT OR IGNORE INTO settings VALUES (?,?)',(key,json.dumps(record,ensure_ascii=False)))
     return store.setting(key)

@@ -158,7 +158,7 @@ function renderTracked(){
  const html='<div class="tracking-head"><strong>系统追踪 '+rows.length+'</strong><button data-review>5日复盘 ›</button></div>'+
   '<div class="tracking-rows">'+rows.map(r=>{
    const saved=state.watches.some(w=>!w.ephemeral&&w.code===r.code);
-   return '<div class="tracking-row"><button class="tracked-name" data-open="'+esc(r.code)+'" aria-pressed="'+(r.code===selected)+'"><strong>'+esc(r.name)+'</strong><small>'+esc(r.code)+' · '+esc(r.since.slice(5,10))+' '+(r.source==='agent'?'研判':'初筛')+'</small></button>'+
+   return '<div class="tracking-row"><button class="tracked-name" data-open="'+esc(r.code)+'" aria-pressed="'+(r.code===selected)+'"><strong>'+esc(r.name)+'</strong><small>'+esc(r.code)+' · '+esc(r.since.slice(5,10))+' → '+esc(r.sessions?.[4]?.slice(5)||'第5日')+'</small></button>'+
     '<button data-fav="'+esc(r.code)+'" '+(saved?'disabled':'')+' aria-label="'+(saved?'已在自选':'加入自选')+esc(r.name+r.code)+'">'+(saved?'已自选':'＋自选')+'</button></div>';
   }).join('')+'</div>';
  if(trackedBox.dataset.html!==html){trackedBox.innerHTML=html;trackedBox.dataset.html=html}

@@ -152,7 +152,9 @@ def decisions(store, watches, now):
                 action['previous']=q['previous']
             if pos and pos.get('exit_at'):
                 stop=pos['exit_at']
-                action.update(sell_text=f"按个人计划 ≤ {stop:.3f} 卖出可卖份额",sell_price=stop)
+                qty=pos.get('available')
+                sale='核对可卖份额后卖出' if qty is None else f'卖出 {qty:,} 份' if qty else '今日可卖 0 份'
+                action.update(sell_text=f"按个人计划 ≤ {stop:.3f} {sale}",sell_price=stop)
                 if fresh and q['price']<=stop:
                     units=pos.get('available')
                     if units==0:

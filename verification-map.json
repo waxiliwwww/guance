@@ -550,6 +550,12 @@
       "timeout": 60
     },
     {
+      "id": "research-snapshot",
+      "inputs": ["etfmonitor/research_snapshot.py", "tests/test_research_snapshot.py"],
+      "command": ["{python}", "-m", "unittest", "tests.test_research_snapshot"],
+      "timeout": 90
+    },
+    {
       "id": "live-advice",
       "inputs": ["etfmonitor/live_advice.py", "etfmonitor/tail.py", "tests/test_tail.py", "tests/test_live_advice.py"],
       "command": ["{python}", "-m", "unittest", "tests.test_live_advice", "tests.test_tail"],

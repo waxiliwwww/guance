@@ -249,9 +249,16 @@ def opening_note(store,now):
     lines=['09:25 开盘计划']
     if all('未完成独立验证' in a['reason'] or a['reason']=='无已验证策略' for a in actions.values()):
         lines+=action_lines(rows)
-        lines.append('策略还在验证，开盘不追、不补。')
+        lines.append('没有通过验证的买价，今天买入 0 份。')
     else:
-        lines.append('等 09:30 核对开盘价和可用仓位，未触发不买。')
+        for r in rows:
+            mark=prices.get(r['code'])
+            a=r['live']
+            if a.get('sell_price'):continue
+            if mark and a['reason'] in ('仅按开盘信号执行，不追价','等待当日持仓和有效开盘报价'):
+                lines.append(f"{instrument_label(r)} 竞价 {mark['price']:.3f}，09:30 仅按开盘价核对信号，偏离开盘价或未收到买入份额就不买。")
+            else:
+                lines.append(f"{instrument_label(r)} 不买，{a['reason']}。")
         lines.extend(action_lines([r for r in rows if r['live'].get('sell_price')]))
     for row in rows:
         code=row['code']
@@ -264,15 +271,9 @@ def opening_note(store,now):
         lines.append(f"{instrument_label(row)} 竞价 {price:.3f}，{note}。")
     if len(prices)<len(rows):lines.append('部分竞价未更新，等开盘报价。' if prices else '竞价未更新，等开盘报价。')
     focus=(pre.get('thread') or {}).get('focus',[])
-    if pre.get('thread'):
-        changes=[line for line in pre['thread'].get('lines',[]) if '结束跟踪' in line or line.startswith('新增')]
-        lines.extend(changes[:2])
-        for comment in (pre.get('deep_analysis') or '').splitlines():
-            if (len(comment)<=65 and any(n in comment for n in focus) and re.search('跌破|突破|失效|若',comment)
-                    and not re.search('观察|买|卖|加仓|减仓|清仓|胜率|建议|移出|撤销|取消',comment)):
-                lines.append(comment)
-                break
-    record=dict(created=now.isoformat(),text='\n'.join(lines),prices=prices,focus=focus)
+    from .dashboard import pool_update
+    pool,changes=pool_update(store,now)
+    record=dict(created=now.isoformat(),text='\n'.join(lines+changes),prices=prices,focus=focus,pool=pool)
     with store.connect() as db:
         db.execute('INSERT OR IGNORE INTO settings VALUES (?,?)',(key,json.dumps(record,ensure_ascii=False)))
     return store.setting(key)

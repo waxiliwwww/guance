@@ -52,6 +52,13 @@ class SnapshotUpdateTests(unittest.TestCase):
         return s.update_snapshot(self.root,self.versions,now=kwargs.pop('now',self.now),provider=kwargs.pop('provider',self.provider),
                                  action_provider=kwargs.pop('action_provider',self.action_provider),**kwargs)
 
+    def test_version_path_stays_bounded(self):
+        path=self.root/'manifest.json'
+        m=json.loads(path.read_text('utf8'))
+        m['version']+='.update-2026-12-10-12345678'*6
+        self.write('manifest.json',m)
+        self.assertEqual(Path(self.update()['snapshot_path']).name.count('.update-'),1)
+
     def source_bytes(self):
         return {str(p.relative_to(self.root)).replace('\\','/'):p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
 

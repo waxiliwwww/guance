@@ -289,7 +289,7 @@ def update_snapshot(source_snapshot, versions_root, *, codes=None, now=None,
         asset = updated['assets'][code]; data['updated_from_manifest_sha256'] = parent_hash
         content = _json(data); (stage / asset['file']).write_bytes(content)
         asset['source_sha256'] = _hash(content); asset['last'] = data['series']['raw'][-1]['date']
-    version_name = manifest['version'] + '.update-' + target + '-' + identifier[:8]
+    version_name = manifest['version'].split('.update-',1)[0] + '.update-' + target + '-' + identifier[:8]
     destination = versions / version_name
     updated.update(version=version_name, cutoff=target, closed_through=target,
                    snapshot_update=dict(parent_manifest_sha256=parent_hash, appended_by_code=appended,
